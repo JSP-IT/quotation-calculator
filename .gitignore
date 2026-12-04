@@ -482,12 +482,6 @@ $RECYCLE.BIN/
 *.swp
 
 # Local data
-data/
-*.db
-*.db-shm
-*.db-wal
-
-# Local data
 App_Data/
 *.db
 *.db-shm

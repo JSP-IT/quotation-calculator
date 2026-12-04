@@ -1,0 +1,175 @@
+using QuotationCalculator.Core.Pricing;
+
+namespace QuotationCalculator.Web.Data;
+
+public enum UserRole
+{
+    User = 0,
+    Admin = 1,
+}
+
+public enum QuoteStatus
+{
+    Draft = 0,
+    Sent = 1,
+    Accepted = 2,
+    Rejected = 3,
+}
+
+public sealed class AppUser
+{
+    public int Id { get; set; }
+
+    /// <summary>Lower-case e-mail address used for signing in.</summary>
+    public string Email { get; set; } = string.Empty;
+
+    public string DisplayName { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public UserRole Role { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>Changes whenever the password, role or status changes; signs out existing sessions.</summary>
+    public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
+
+    public int FailedSignIns { get; set; }
+    public DateTimeOffset? LockedUntil { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? LastSignInAt { get; set; }
+}
+
+/// <summary>Company details, branding and pricing defaults. There is exactly one row (Id 1).</summary>
+public sealed class CompanySettings
+{
+    public const int SingletonId = 1;
+
+    public int Id { get; set; } = SingletonId;
+    public string CompanyName { get; set; } = string.Empty;
+    public string BusinessId { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string Website { get; set; } = string.Empty;
+    public byte[]? Logo { get; set; }
+    public string? LogoContentType { get; set; }
+
+    /// <summary>Accent colour of the PDF and the user interface, #rrggbb.</summary>
+    public string AccentColor { get; set; } = "#1f5f8b";
+
+    /// <summary>ISO 4217 currency code shown on quotations.</summary>
+    public string CurrencyCode { get; set; } = "EUR";
+
+    public int CurrencyDecimals { get; set; } = 2;
+    public int ValidityDays { get; set; } = 30;
+    public string QuoteNumberPrefix { get; set; } = "Q";
+
+    /// <summary>Margin at or above which a quotation is shown as healthy.</summary>
+    public decimal TargetMarginPercent { get; set; } = 25m;
+
+    /// <summary>Margin below which a quotation is shown as a warning.</summary>
+    public decimal MinimumMarginPercent { get; set; } = 10m;
+
+    public decimal DefaultMarkupPercent { get; set; } = 25m;
+    public string DefaultLanguage { get; set; } = "fi";
+    public string DefaultTerms { get; set; } = string.Empty;
+    public string PdfFooter { get; set; } = string.Empty;
+    public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");
+}
+
+public sealed class VatRate
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal RatePercent { get; set; }
+    public bool IsDefault { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int SortOrder { get; set; }
+}
+
+public sealed class Customer
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string BusinessId { get; set; } = string.Empty;
+    public string ContactPerson { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+
+    /// <summary>Preferred language of documents sent to the customer ("fi" or "en").</summary>
+    public string Language { get; set; } = "fi";
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public List<Quotation> Quotations { get; set; } = [];
+}
+
+public sealed class Quotation
+{
+    public int Id { get; set; }
+    public string Number { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public int? CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    public QuoteStatus Status { get; set; }
+    public DateOnly IssueDate { get; set; }
+    public DateOnly ValidUntil { get; set; }
+
+    /// <summary>Language of the PDF document ("fi" or "en").</summary>
+    public string Language { get; set; } = "fi";
+
+    public string CurrencyCode { get; set; } = "EUR";
+    public int CurrencyDecimals { get; set; } = 2;
+    public DiscountType DiscountType { get; set; }
+    public decimal DiscountValue { get; set; }
+    public string Introduction { get; set; } = string.Empty;
+    public string Terms { get; set; } = string.Empty;
+
+    /// <summary>Notes for the team only; never printed.</summary>
+    public string InternalNotes { get; set; } = string.Empty;
+
+    // Totals cached at save time for lists and the dashboard. The editor and the PDF always recalculate.
+    public decimal NetTotal { get; set; }
+    public decimal TotalIncludingVat { get; set; }
+    public decimal Profit { get; set; }
+    public decimal? MarginPercent { get; set; }
+
+    public int? CreatedById { get; set; }
+    public AppUser? CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");
+    public List<QuoteLine> Lines { get; set; } = [];
+    public List<QuoteScenario> Scenarios { get; set; } = [];
+}
+
+public sealed class QuoteLine
+{
+    public int Id { get; set; }
+    public int QuotationId { get; set; }
+    public int SortOrder { get; set; }
+    public LineKind Kind { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public decimal Quantity { get; set; } = 1m;
+    public string Unit { get; set; } = string.Empty;
+    public decimal UnitCost { get; set; }
+    public PricingMethod Pricing { get; set; }
+    public decimal PricingValue { get; set; }
+    public decimal DiscountPercent { get; set; }
+
+    /// <summary>VAT rate copied from the configured rates when chosen, so later changes to rates do not alter saved quotations.</summary>
+    public decimal VatRatePercent { get; set; }
+}
+
+public sealed class QuoteScenario
+{
+    public int Id { get; set; }
+    public int QuotationId { get; set; }
+    public int SortOrder { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal CostChangePercent { get; set; }
+    public decimal PriceChangePercent { get; set; }
+    public bool OverrideDiscount { get; set; }
+    public DiscountType DiscountType { get; set; }
+    public decimal DiscountValue { get; set; }
+}
