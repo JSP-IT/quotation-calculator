@@ -9,7 +9,7 @@ RUN dotnet restore src/QuotationCalculator.Web/QuotationCalculator.Web.csproj
 COPY src/ src/
 RUN dotnet publish src/QuotationCalculator.Web/QuotationCalculator.Web.csproj -c Release -o /app --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
 RUN mkdir -p /data && chown "$APP_UID" /data && chmod 700 /data
