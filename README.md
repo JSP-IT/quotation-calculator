@@ -1,5 +1,284 @@
 # Quotation Calculator
 
-Quotation and profit-margin calculator for small and medium-sized businesses.
+[![CI](https://github.com/JSP-IT/quotation-calculator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JSP-IT/quotation-calculator/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/JSP-IT/quotation-calculator)](https://github.com/JSP-IT/quotation-calculator/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Work in progress. See the open pull request for the first version.
+A self-hosted **quotation and pricing calculator** for small businesses that sell products, materials, services and
+labour. Build a quotation row by row from purchase costs, price each row with a **markup**, a **margin** or a fixed
+price, apply row and quotation discounts, and see the **totals excluding and including VAT** and the **profit
+margin** update as you type. Compare **pricing scenarios** before sending, then download a branded **PDF** in
+Finnish or English.
+
+Runs on your own server with a single SQLite file. No paid services, external APIs or telemetry.
+
+![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
+
+> **Status: v0.1.0.** First release. See the [changelog](CHANGELOG.md).
+
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Calculation rules](#calculation-rules)
+- [Configuration](#configuration)
+- [Roles and permissions](#roles-and-permissions)
+- [Architecture](#architecture)
+- [Security](#security)
+- [Backup and restore](#backup-and-restore)
+- [Development](#development)
+- [License](#license)
+
+## Features
+
+- **Quotations**: number (`Q-2026-0001`), title, customer, issue date, validity, status (draft, sent, accepted,
+  rejected; expired is shown automatically), introduction, terms and internal notes. Create, edit, **duplicate**,
+  search, filter by status and delete.
+- **Rows for every kind of sale**: product, material, service and labour rows with quantity, unit, unit cost and
+  VAT rate. Up to 500 rows per quotation, reorderable.
+- **Markup and margin kept apart**: price each row with a markup on cost, a margin on price or a fixed price.
+  Switching the method keeps the unit price and converts the figure. Both markup and margin are shown for every row
+  and for the whole quotation.
+- **Discounts**: a percentage discount per row, and a percentage or fixed-amount discount for the whole quotation,
+  allocated to the rows to the cent.
+- **Configurable VAT**: the administrator maintains the VAT rates; nothing is built in for any country. Rows with
+  different rates are totalled per rate. Saved quotations keep the rate they were made with.
+- **Live totals and profitability**: subtotal, discounts, total excluding VAT, VAT per rate, total including VAT,
+  cost, profit, margin and markup. A margin indicator compares the result with the company's minimum and target
+  margins and warns about rows sold below cost.
+- **Pricing scenarios**: up to ten "what if" scenarios per quotation (supplier costs +8 %, prices −3 %, a different
+  discount) compared side by side with the quotation, without changing it.
+- **Professional PDF**: an A4 quotation with your logo, accent colour, company and customer details, rows,
+  discounts, VAT breakdown, totals, terms and footer, in Finnish or English. Costs, margins and internal notes are
+  never printed.
+- **Customers**: name, business ID, contact person, email, phone, address and quotation language.
+- **Dashboard**: quotation counts by status, open and won value, recent quotations and open quotations below the
+  minimum margin.
+- **Company branding**: name, business ID, contact details, logo (PNG or JPEG), accent colour, default terms and
+  PDF footer; currency, decimals, quotation number prefix, validity, default markup and margin targets.
+- **Exact arithmetic**: decimal numbers throughout, with [documented rounding rules](docs/calculations.md).
+- **Finnish and English**: interface, validation messages, numbers, dates and PDFs. Each quotation has its own
+  language, independent of the user's interface language.
+- **Users**: administrators and users, first-run setup, user management and password change.
+- **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
+  symbols as well as colour, and a responsive layout down to phone width.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Quotation list](docs/screenshots/quotes.png) |
+| **Dashboard**: status counts, open and won value, quotations that need attention. | **Quotations**: search and filter by status, with totals and margins. |
+| ![Pricing scenarios](docs/screenshots/scenarios.png) | ![PDF quotation](docs/screenshots/pdf.png) |
+| **Scenarios**: compare cost and price changes with the current quotation. | **PDF**: a branded A4 quotation ([sample](docs/sample-quotation.pdf)). |
+| ![Finnish quotation editor](docs/screenshots/quote-editor-fi.png) | ![Company settings](docs/screenshots/settings.png) |
+| **In Finnish**: the whole interface, numbers and dates. | **Settings**: company details, branding, VAT rates and pricing defaults. |
+| ![Customers](docs/screenshots/customers.png) | ![Editor on a phone](docs/screenshots/mobile-editor.png) |
+| **Customers** with their preferred quotation language. | **Responsive** layout on a phone. |
+
+## Quick start
+
+### Docker (recommended)
+
+```bash
+git clone https://github.com/JSP-IT/quotation-calculator.git
+cd quotation-calculator
+docker compose up -d --build
+```
+
+Open <http://localhost:8080> and create the first administrator account on the setup page. Data is kept in the
+`quotation-data` volume. The container runs as a non-root user and has a health check.
+
+To try the application with sample data, set `QuotationCalculator__SeedDemoData: "true"` in `docker-compose.yml`
+before the first start (see [Sample data](#sample-data)).
+
+### From a release
+
+Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+1. Download `quotation-calculator-v0.1.0.tar.gz` (or `.zip`) from the
+   [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
+2. Extract it and start the application:
+
+   ```bash
+   cd quotation-calculator-v0.1.0
+   ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
+   ```
+
+The database is created in `App_Data` next to the application unless you set `QuotationCalculator__DataDirectory`.
+
+### From source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+```bash
+dotnet run --project src/QuotationCalculator.Web --launch-profile http
+```
+
+The development profile (<http://localhost:5221>) seeds the sample data into an empty database.
+
+### Sample data
+
+With `SeedDemoData` enabled, an empty database gets an example company, VAT rates, three customers and three
+quotations: a sent English quotation with two scenarios, an accepted Finnish one with a fixed discount, and a draft
+below the minimum margin.
+
+| Account | Password | Role |
+| --- | --- | --- |
+| `admin@example.com` | `admin-demo-2026` | Administrator |
+| `user@example.com` | `user-demo-2026` | User |
+
+The sample VAT rates are examples only. **Never use the demo accounts in production.**
+
+## Usage
+
+1. **Settings** (administrator): enter the company details, upload a logo, pick the accent colour, and add the VAT
+   rates you use, marking one as the default. Set the currency, the quotation number prefix, the validity period,
+   the default markup and the minimum and target margins.
+2. **Customers**: add the customers, each with the language their quotations should be in.
+3. **New quotation**: choose the customer, add rows and enter each row's cost and pricing. Totals, VAT and the
+   margin update as you type; invalid values are highlighted with an explanation.
+4. **Scenarios**: add scenarios to see how cost increases, price changes or a different discount would affect the
+   total and the margin.
+5. **Save** and **download the PDF**, or **duplicate** the quotation as the basis for a new one. Update the status
+   when the customer answers.
+
+Numbers can be typed with a comma or a dot as the decimal separator.
+
+## Calculation rules
+
+All figures use exact decimal arithmetic and are rounded to the currency's minor unit (cents for EUR) at fixed
+steps, with halves rounded away from zero:
+
+```
+unit price (markup)  = round(unit cost × (1 + markup % / 100))
+unit price (margin)  = round(unit cost / (1 − margin % / 100))
+row gross            = round(unit price × quantity)
+row net              = row gross − round(row gross × row discount % / 100)
+total excl. VAT      = Σ row net − quotation discount
+VAT                  = Σ over rates of round(taxable amount at the rate × rate / 100)
+total incl. VAT      = total excl. VAT + VAT
+cost                 = Σ round(unit cost × quantity)
+profit               = total excl. VAT − cost
+margin %             = profit / total excl. VAT × 100
+markup %             = profit / cost × 100
+```
+
+A 25 % markup is a 20 % margin: markup is measured against the cost, margin against the price.
+
+**Example:** a row with a unit cost of 38.90 and a 35 % markup has a unit price of 52.515 → **52.52**, and 24 units
+make 1 260.48. The sample "Meeting room renovation" quotation has a subtotal of 5 548.55, a 5 % discount of 277.43,
+a total of **5 271.12 excl. VAT**, VAT 25.5 % of 1 344.14 and a total of **6 615.26 incl. VAT**, with a 20.4 %
+margin.
+
+See **[docs/calculations.md](docs/calculations.md)** for every rule, the discount allocation, scenarios,
+validation limits and more worked examples.
+
+## Configuration
+
+Settings are read from `appsettings.json` and environment variables (`QuotationCalculator__<Name>`).
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `QuotationCalculator__DataDirectory` | `App_Data` (`/data` in Docker) | Folder for the SQLite database `quotations.db` and the cookie encryption keys. |
+| `QuotationCalculator__SeedDemoData` | `false` | Fill an empty database with sample users, customers and quotations. For evaluation only. |
+| `QuotationCalculator__SecureCookies` | `false` | Send cookies over HTTPS only. Set to `true` in production behind TLS. |
+| `QuotationCalculator__ForwardedHeaders` | `false` | Trust `X-Forwarded-For` and `X-Forwarded-Proto` from a reverse proxy. Enable only behind a proxy that sets them. |
+| `ASPNETCORE_URLS` | `http://+:8080` in Docker | Address and port to listen on. |
+
+Company details, branding, VAT rates, currency and pricing defaults are set in the application under **Settings**.
+
+## Roles and permissions
+
+| | User | Administrator |
+| --- | :---: | :---: |
+| View the dashboard, quotations and customers | ✓ | ✓ |
+| Create, edit, duplicate and delete quotations; download PDFs | ✓ | ✓ |
+| Create, edit and delete customers | ✓ | ✓ |
+| Company details, branding, VAT rates and pricing defaults | | ✓ |
+| Manage users and roles | | ✓ |
+
+The quotation tool is shared: every signed-in user sees every quotation, including costs and margins. There is
+always at least one active administrator.
+
+## Architecture
+
+```
+src/
+  QuotationCalculator.Core/     Pricing engine, validation and scenarios (no dependencies)
+  QuotationCalculator.Web/      Blazor Web App (interactive server rendering)
+    Components/                 Pages, layout and shared components
+    Services/                   Quotations, customers, settings, users
+    Data/                       EF Core entities, DbContext, migrations, sample data
+    Pdf/                        PDF quotation (PDFsharp/MigraDoc, embedded Lato font)
+    Localization/               Finnish and English texts and number formatting
+    Auth/                       Cookie sessions and session revalidation
+tests/
+  QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
+  QuotationCalculator.Web.Tests/    Services, components, PDF and HTTP integration tests
+```
+
+- **.NET 10**, ASP.NET Core Blazor with interactive server rendering; the sign-in, setup and error pages are static
+  server-rendered forms.
+- **SQLite** through EF Core, with migrations applied at start-up. Money is stored as exact decimal text.
+- **PDFsharp/MigraDoc 6.2.4** (MIT) for PDFs, with the Lato font embedded so that the output is identical on every
+  platform.
+- The pricing engine is a pure library shared by the editor, the PDF, the dashboard and the tests.
+
+## Security
+
+- Passwords are hashed with the ASP.NET Core Identity password hasher (PBKDF2). Accounts are locked for 15 minutes
+  after five failed sign-ins, and sign-in and setup are rate-limited per IP address.
+- Encrypted `HttpOnly`, `SameSite=Strict` session cookies, invalidated within a minute when a user is disabled,
+  their role changes or their password is reset.
+- Roles are enforced on the server; anti-forgery tokens protect every form; a strict Content-Security-Policy allows
+  no inline scripts or styles and no external resources.
+- Every amount, quantity and percentage is validated on the server, and logos must be real PNG or JPEG images.
+- The data directory is readable by the application user only. Nothing is sent to external services.
+
+See [SECURITY.md](SECURITY.md) for deployment recommendations and how to report a vulnerability.
+
+## Backup and restore
+
+All data is in the data directory: `quotations.db` (with its `-wal` and `-shm` files while the application runs)
+and the `keys` folder.
+
+```bash
+# Docker: stop the application, archive the volume, start again
+docker compose stop
+docker run --rm -v quotation-calculator_quotation-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/quotation-backup.tar.gz -C /data .
+docker compose start
+```
+
+To restore, stop the application and extract the archive into the data directory. While the application is
+running, `sqlite3 quotations.db ".backup backup.db"` takes a consistent copy of the database. If the `keys` folder
+is lost, users only need to sign in again.
+
+## Development
+
+```bash
+dotnet build
+dotnet test --solution QuotationCalculator.slnx
+dotnet run --project src/QuotationCalculator.Web --launch-profile http
+```
+
+- Tests use xUnit v3 on Microsoft.Testing.Platform, and bUnit for components; the integration tests run the whole
+  application in memory with a temporary database.
+- Database changes: `dotnet tool restore`, then
+  `dotnet ef migrations add <Name> --project src/QuotationCalculator.Web --output-dir Data/Migrations`.
+- Screenshots and the sample PDF: start the application with the sample data, then run
+  `npm install --no-save playwright-core && node scripts/screenshots.mjs`. It uses Microsoft Edge; set
+  `BROWSER_CHANNEL=chrome` to use Chrome.
+- Dependency licenses: `python3 scripts/check-licenses.py` after a restore (see
+  [docs/dependency-licenses.md](docs/dependency-licenses.md)).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+## License
+
+[MIT](LICENSE) © 2026 JSP-IT. The embedded Lato font is licensed under the
+[SIL Open Font License 1.1](src/QuotationCalculator.Web/Fonts/OFL.txt). Third-party licenses are listed in
+[docs/dependency-licenses.md](docs/dependency-licenses.md).
