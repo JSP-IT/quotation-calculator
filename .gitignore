@@ -482,7 +482,10 @@ $RECYCLE.BIN/
 *.swp
 
 # Local data
-data/
+App_Data/
 *.db
 *.db-shm
 *.db-wal
+TestResults/
+docs/screenshots/*.tmp.png
+node_modules/

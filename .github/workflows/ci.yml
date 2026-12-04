@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Verification only. This workflow never publishes or deploys anything.
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet restore QuotationCalculator.slnx
+      # Analyzers and code style run as part of the build; warnings are errors.
+      - run: dotnet build QuotationCalculator.slnx --no-restore -c Release
+      - run: dotnet test --solution QuotationCalculator.slnx --no-build -c Release
+      - name: No vulnerable packages
+        run: |
+          dotnet list QuotationCalculator.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then echo "::error::Vulnerable packages found"; exit 1; fi
+      - name: Check dependency licenses
+        run: python3 scripts/check-licenses.py
+      - name: Migrations match the model
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project src/QuotationCalculator.Web --no-build --configuration Release
+      - name: Release notes exist for the version
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          test -f ".github/release-notes-v$version.md" || { echo "::error::.github/release-notes-v$version.md is missing"; exit 1; }
+          grep -q "## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no entry for $version"; exit 1; }
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t quotation-calculator:ci .
+      - name: Smoke test
+        run: |
+          docker run -d --name qc -p 8080:8080 quotation-calculator:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health; then break; fi
+            sleep 1
+          done
+          # A fresh installation sends visitors to the first-run setup page.
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8080/login)" = "http://127.0.0.1:8080/setup"
+          test "$(docker inspect -f '{{.Config.User}}' qc)" != ""
+          test "$(docker exec qc id -u)" != "0"
+          docker rm -f qc

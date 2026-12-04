@@ -1,0 +1,8 @@
+<span class="status-badge status-@(Expired ? "expired" : Status.ToString().ToLowerInvariant())">
+    @(Expired ? L["status.Expired"] : L["status." + Status])
+</span>
+
+@code {
+    [Parameter] public QuoteStatus Status { get; set; }
+    [Parameter] public bool Expired { get; set; }
+}

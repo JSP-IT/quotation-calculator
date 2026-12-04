@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QuotationCalculator.Core/QuotationCalculator.Core.csproj" />
+    <Project Path="src/QuotationCalculator.Web/QuotationCalculator.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuotationCalculator.Core.Tests/QuotationCalculator.Core.Tests.csproj" />
+    <Project Path="tests/QuotationCalculator.Web.Tests/QuotationCalculator.Web.Tests.csproj" />
+  </Folder>
+</Solution>

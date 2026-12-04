@@ -1,0 +1,87 @@
+@page "/quotes"
+@attribute [Authorize]
+@inject QuoteService Quotes
+@inject SettingsService Settings
+
+<PageTitle>@L["nav.quotes"] · @L["app.name"]</PageTitle>
+
+<div class="page-header">
+    <h1>@L["nav.quotes"]</h1>
+    <a class="button primary" href="quotes/new">@L["quotes.new"]</a>
+</div>
+
+<div class="toolbar" role="search">
+    <div class="field inline grow">
+        <label for="search">@L["common.search"]</label>
+        <input id="search" type="search" @bind="search" @bind:event="oninput" @bind:after="LoadAsync" placeholder="@L["quotes.searchPlaceholder"]" />
+    </div>
+    <div class="field inline">
+        <label for="status">@L["field.Status"]</label>
+        <select id="status" @bind="statusFilter" @bind:after="LoadAsync">
+            <option value="">@L["quotes.allStatuses"]</option>
+            @foreach (var s in Enum.GetValues<QuoteStatus>())
+            {
+                <option value="@s">@L["status." + s]</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (quotes is null || company is null)
+{
+    <p class="muted" role="status">@L["common.loading"]</p>
+}
+else if (quotes.Count == 0)
+{
+    <div class="empty-state">
+        <p>@(string.IsNullOrWhiteSpace(search) && statusFilter is null ? L["quotes.empty"] : L["common.noMatches"])</p>
+    </div>
+}
+else
+{
+    <p class="visually-hidden" role="status">@L["common.resultCount", quotes.Count]</p>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">@L["field.Number"]</th>
+                    <th scope="col">@L["field.Title"]</th>
+                    <th scope="col">@L["field.Customer"]</th>
+                    <th scope="col">@L["field.IssueDate"]</th>
+                    <th scope="col">@L["field.Status"]</th>
+                    <th scope="col" class="num">@L["summary.netTotal"]</th>
+                    <th scope="col" class="num">@L["summary.margin"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var q in quotes)
+                {
+                    <tr>
+                        <td><a href="quotes/@q.Id">@q.Number</a></td>
+                        <td>@q.Title</td>
+                        <td>@(q.CustomerName ?? "–")</td>
+                        <td>@Formatter.Date(q.IssueDate)</td>
+                        <td><StatusBadge Status="q.Status" Expired="q.IsExpired(Quotes.Today)" /></td>
+                        <td class="num">@Formatter.Money(q.NetTotal, q.CurrencyCode, q.CurrencyDecimals)</td>
+                        <td class="num"><MarginIndicator Compact Margin="q.MarginPercent" Target="company.TargetMarginPercent" Minimum="company.MinimumMarginPercent" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<QuoteSummary>? quotes;
+    private CompanySettings? company;
+    private string? search;
+    private QuoteStatus? statusFilter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        company = await Settings.GetAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => quotes = await Quotes.ListAsync(search, statusFilter);
+}

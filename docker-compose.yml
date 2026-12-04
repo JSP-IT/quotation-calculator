@@ -1,0 +1,20 @@
+services:
+  quotation-calculator:
+    build: .
+    image: quotation-calculator:local
+    ports:
+      # Bound to localhost: put a TLS reverse proxy in front for access from other machines.
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Fill an empty database with demo users and quotations (admin@example.com / admin-demo-2026).
+      # Leave false in production and create the administrator on the first-run setup page instead.
+      QuotationCalculator__SeedDemoData: "false"
+      # Behind a reverse proxy that terminates TLS, enable both:
+      QuotationCalculator__ForwardedHeaders: "false"
+      QuotationCalculator__SecureCookies: "false"
+    volumes:
+      - quotation-data:/data
+    restart: unless-stopped
+
+volumes:
+  quotation-data:

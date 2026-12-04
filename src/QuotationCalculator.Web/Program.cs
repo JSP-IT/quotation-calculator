@@ -1,0 +1,139 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using QuotationCalculator.Web;
+using QuotationCalculator.Web.Auth;
+using QuotationCalculator.Web.Components;
+using QuotationCalculator.Web.Data;
+using QuotationCalculator.Web.Endpoints;
+using QuotationCalculator.Web.Localization;
+using QuotationCalculator.Web.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+var options = builder.Configuration.GetSection(AppOptions.Section).Get<AppOptions>() ?? new AppOptions();
+var dataDirectory = Path.GetFullPath(options.DataDirectory, builder.Environment.ContentRootPath);
+Directory.CreateDirectory(dataDirectory);
+if (!OperatingSystem.IsWindows())
+{
+    File.SetUnixFileMode(dataDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+}
+
+builder.Services.AddSingleton(options);
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddDbContextFactory<AppDbContext>(o =>
+    o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? $"Data Source={Path.Combine(dataDirectory, "quotations.db")}"));
+
+builder.Services.AddDataProtection()
+    .SetApplicationName("quotation-calculator")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
+
+builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<SettingsService>();
+builder.Services.AddScoped<CustomerService>();
+builder.Services.AddScoped<QuoteService>();
+builder.Services.AddSingleton<Localizer>();
+builder.Services.AddScoped<CookieSessionEvents>();
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(o =>
+    {
+        o.Cookie.Name = "qc_auth";
+        o.Cookie.HttpOnly = true;
+        o.Cookie.SameSite = SameSiteMode.Strict;
+        o.Cookie.SecurePolicy = options.SecureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+        o.LoginPath = "/login";
+        o.AccessDeniedPath = "/";
+        o.ReturnUrlParameter = "returnUrl";
+        o.ExpireTimeSpan = TimeSpan.FromHours(8);
+        o.SlidingExpiration = true;
+        o.EventsType = typeof(CookieSessionEvents);
+    });
+builder.Services.AddAuthorization();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingAuthStateProvider>();
+builder.Services.AddAntiforgery(o =>
+{
+    o.Cookie.Name = "qc_af";
+    o.Cookie.SecurePolicy = options.SecureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+});
+
+// Sign-in and first-run setup attempts: 10 per minute per client address.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        HttpMethods.IsPost(context.Request.Method) && context.Request.Path.Value is "/login" or "/setup"
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+            : RateLimitPartition.GetNoLimiter(string.Empty));
+});
+
+builder.Services.Configure<RequestLocalizationOptions>(o =>
+{
+    var cultures = new[] { new CultureInfo("fi-FI"), new CultureInfo("en-GB") };
+    o.DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture("fi-FI");
+    o.SupportedCultures = cultures;
+    o.SupportedUICultures = cultures;
+    o.FallBackToParentCultures = true;
+    o.FallBackToParentUICultures = true;
+});
+
+if (options.ForwardedHeaders)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+    });
+}
+
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents(o => o.DetailedErrors = builder.Environment.IsDevelopment());
+
+var app = builder.Build();
+
+await DatabaseInitializer.InitializeAsync(app.Services, options.SeedDemoData);
+
+if (options.ForwardedHeaders)
+{
+    app.UseForwardedHeaders();
+}
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/error", createScopeForErrors: true);
+    if (options.SecureCookies)
+    {
+        app.UseHsts();
+    }
+}
+
+app.UseSecurityHeaders();
+// Friendly 404 pages for page requests only. Re-executing a rejected POST would replay its form through the
+// antiforgery check and turn a 400 into a 500.
+app.UseWhen(
+    context => HttpMethods.IsGet(context.Request.Method),
+    branch => branch.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
+app.UseRequestLocalization();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+app.MapStaticAssets();
+app.MapAppEndpoints();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+await app.RunAsync();
+
+/// <summary>Entry point, public for integration tests.</summary>
+public partial class Program;

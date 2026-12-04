@@ -1,0 +1,11 @@
+@{ var error = Errors.FirstOrDefault(e => e.Field == Field); }
+@if (error is not null)
+{
+    <span class="field-error" id="@Id">@L["error." + error.Code]</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FieldError> Errors { get; set; } = [];
+    [Parameter, EditorRequired] public string Field { get; set; } = string.Empty;
+    [Parameter] public string? Id { get; set; }
+}

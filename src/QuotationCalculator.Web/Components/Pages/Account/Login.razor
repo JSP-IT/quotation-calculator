@@ -1,0 +1,97 @@
+@page "/login"
+@layout AuthLayout
+@attribute [ExcludeFromInteractiveRouting]
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using QuotationCalculator.Web.Endpoints
+@inject UserService Users
+@inject NavigationManager Navigation
+
+<PageTitle>@L["login.title"] · @L["app.name"]</PageTitle>
+
+<h1>@L["login.title"]</h1>
+
+@if (Changed == 1 && message is null)
+{
+    <div class="alert alert-success" role="status">@L["login.passwordChanged"]</div>
+}
+@if (message is not null)
+{
+    <div class="alert alert-error" role="alert">@message</div>
+}
+
+<EditForm Model="Input" method="post" OnSubmit="SignInAsync" FormName="login" class="form-stack" novalidate>
+    <div class="field">
+        <label for="email">@L["field.Email"]</label>
+        <InputText id="email" @bind-Value="Input.Email" type="email" autocomplete="username" required />
+    </div>
+    <div class="field">
+        <label for="password">@L["field.Password"]</label>
+        <InputText id="password" @bind-Value="Input.Password" type="password" autocomplete="current-password" required />
+    </div>
+    <input type="hidden" name="Input.ReturnUrl" value="@Input.ReturnUrl" />
+    <button type="submit" class="button primary wide">@L["login.submit"]</button>
+</EditForm>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private LoginInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    private string? QueryReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "changed")]
+    private int? Changed { get; set; }
+
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        Input.ReturnUrl ??= QueryReturnUrl;
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            if (HttpContext.User.Identity?.IsAuthenticated == true)
+            {
+                Navigation.NavigateTo(AppEndpoints.SafeReturnUrl(Input.ReturnUrl));
+            }
+            else if (!await Users.AnyUsersAsync())
+            {
+                Navigation.NavigateTo("setup");
+            }
+        }
+    }
+
+    private async Task SignInAsync()
+    {
+        var result = await Users.SignInAsync(Input.Email, Input.Password);
+        switch (result.Outcome)
+        {
+            case SignInOutcome.Success:
+                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, AppClaims.CreatePrincipal(result.User!),
+                    new AuthenticationProperties { IsPersistent = false });
+                Navigation.NavigateTo(AppEndpoints.SafeReturnUrl(Input.ReturnUrl), forceLoad: true);
+                break;
+            case SignInOutcome.LockedOut:
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                message = L["login.locked"];
+                break;
+            default:
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                message = L["login.invalid"];
+                break;
+        }
+
+        Input.Password = string.Empty;
+    }
+
+    private sealed class LoginInput
+    {
+        public string? Email { get; set; }
+        public string? Password { get; set; }
+        public string? ReturnUrl { get; set; }
+    }
+}

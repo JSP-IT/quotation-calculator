@@ -1,0 +1,21 @@
+@inherits LayoutComponentBase
+
+<main class="auth-page" id="main">
+    <div class="auth-card">
+        <div class="auth-brand"><Logo /><span>@L["app.name"]</span></div>
+        @Body
+        <nav class="auth-language" aria-label="@L["nav.language"]">
+            @foreach (var lang in Localizer.Languages)
+            {
+                <a href="culture/@lang?returnUrl=@Uri.EscapeDataString(ReturnPath)" lang="@lang" aria-current="@(lang == Localizer.CurrentLanguage ? "true" : null)">@L["language." + lang]</a>
+            }
+        </nav>
+    </div>
+</main>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string ReturnPath => HttpContext is null ? "/" : HttpContext.Request.Path + HttpContext.Request.QueryString;
+}
