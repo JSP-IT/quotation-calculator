@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # PDFsharp 6.5.0 and later are AGPL-3.0-only; 6.2.x is the last MIT release. See docs/dependency-licenses.md.
+      - dependency-name: "PDFsharp*"
+        versions: [">= 6.3.0"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
