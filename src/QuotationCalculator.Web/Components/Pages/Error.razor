@@ -1,0 +1,24 @@
+@page "/error"
+@using System.Diagnostics
+@layout AuthLayout
+@attribute [ExcludeFromInteractiveRouting]
+
+<PageTitle>@L["error.title"] · @L["app.name"]</PageTitle>
+
+<h1>@L["error.title"]</h1>
+<p>@L["error.unexpected"]</p>
+@if (!string.IsNullOrEmpty(RequestId))
+{
+    <p class="muted small">@L["error.requestId"] <code>@RequestId</code></p>
+}
+<p><a href="/">@L["nav.dashboard"]</a></p>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

@@ -1,0 +1,195 @@
+@page "/customers"
+@attribute [Authorize]
+@inject CustomerService Customers
+
+<PageTitle>@L["nav.customers"] · @L["app.name"]</PageTitle>
+
+<div class="page-header">
+    <h1>@L["nav.customers"]</h1>
+    <button type="button" class="button primary" @onclick="New">@L["customers.new"]</button>
+</div>
+
+<div class="visually-hidden" role="status" aria-live="polite">@notice</div>
+
+@if (editing is not null)
+{
+    <section class="card form-card" aria-labelledby="customer-form-heading">
+        <h2 id="customer-form-heading">@(editing.Id == 0 ? L["customers.new"] : L["customers.edit", editing.Name])</h2>
+        <ErrorList Errors="errors" />
+        <form class="form-grid" @onsubmit="SaveAsync" novalidate>
+            <div class="field span-2">
+                <label for="c-name">@L["field.Name"]</label>
+                <input id="c-name" @bind="editing.Name" maxlength="200" required aria-invalid="@Invalid("Name")" />
+            </div>
+            <div class="field">
+                <label for="c-bid">@L["field.BusinessId"]</label>
+                <input id="c-bid" @bind="editing.BusinessId" maxlength="50" />
+            </div>
+            <div class="field">
+                <label for="c-contact">@L["field.ContactPerson"]</label>
+                <input id="c-contact" @bind="editing.ContactPerson" maxlength="100" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="c-email">@L["field.Email"]</label>
+                <input id="c-email" type="email" @bind="editing.Email" maxlength="254" autocomplete="off" aria-invalid="@Invalid("Email")" />
+            </div>
+            <div class="field">
+                <label for="c-phone">@L["field.Phone"]</label>
+                <input id="c-phone" type="tel" @bind="editing.Phone" maxlength="50" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="c-lang">@L["field.Language"]</label>
+                <select id="c-lang" @bind="editing.Language">
+                    @foreach (var lang in Localizer.Languages)
+                    {
+                        <option value="@lang">@L["language." + lang]</option>
+                    }
+                </select>
+            </div>
+            <div class="field span-2">
+                <label for="c-address">@L["field.Address"]</label>
+                <textarea id="c-address" rows="3" @bind="editing.Address" maxlength="500"></textarea>
+            </div>
+            <div class="field span-2">
+                <label for="c-notes">@L["field.Notes"]</label>
+                <textarea id="c-notes" rows="2" @bind="editing.Notes" maxlength="2000"></textarea>
+            </div>
+            <div class="button-row span-2">
+                <button type="submit" class="button primary">@L["action.save"]</button>
+                <button type="button" class="button" @onclick="Cancel">@L["action.cancel"]</button>
+            </div>
+        </form>
+    </section>
+}
+
+<div class="toolbar" role="search">
+    <div class="field inline grow">
+        <label for="search">@L["common.search"]</label>
+        <input id="search" type="search" @bind="search" @bind:event="oninput" @bind:after="LoadAsync" placeholder="@L["customers.searchPlaceholder"]" />
+    </div>
+</div>
+
+@if (deleteError is not null)
+{
+    <div class="alert alert-error" role="alert">@deleteError</div>
+}
+
+@if (list is null)
+{
+    <p class="muted" role="status">@L["common.loading"]</p>
+}
+else if (list.Count == 0)
+{
+    <div class="empty-state"><p>@(string.IsNullOrWhiteSpace(search) ? L["customers.empty"] : L["common.noMatches"])</p></div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">@L["field.Name"]</th>
+                    <th scope="col">@L["field.ContactPerson"]</th>
+                    <th scope="col">@L["field.Email"]</th>
+                    <th scope="col">@L["field.Phone"]</th>
+                    <th scope="col" class="num">@L["nav.quotes"]</th>
+                    <th scope="col"><span class="visually-hidden">@L["common.actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in list)
+                {
+                    <tr>
+                        <th scope="row">@c.Name @if (c.BusinessId.Length > 0) { <span class="muted small">@c.BusinessId</span> }</th>
+                        <td>@c.ContactPerson</td>
+                        <td>@c.Email</td>
+                        <td>@c.Phone</td>
+                        <td class="num">@c.QuotationCount</td>
+                        <td class="row-actions">
+                            <button type="button" class="button small" @onclick="() => EditAsync(c.Id)" aria-label="@L["customers.editNamed", c.Name]">@L["action.edit"]</button>
+                            @if (confirmDeleteId == c.Id)
+                            {
+                                <button type="button" class="button small danger" @onclick="() => DeleteAsync(c.Id)">@L["action.confirmDelete"]</button>
+                                <button type="button" class="button small" @onclick="() => confirmDeleteId = null">@L["action.cancel"]</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="button small danger-outline" @onclick="() => AskDelete(c)" aria-label="@L["customers.deleteNamed", c.Name]">@L["action.delete"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<CustomerSummary>? list;
+    private Customer? editing;
+    private IReadOnlyList<FieldError> errors = [];
+    private string? search;
+    private string? notice;
+    private string? deleteError;
+    private int? confirmDeleteId;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync() => list = await Customers.ListAsync(search);
+
+    private string? Invalid(string field) => errors.Any(e => e.Field == field) ? "true" : null;
+
+    private void New()
+    {
+        editing = new Customer { Language = Localizer.CurrentLanguage };
+        errors = [];
+    }
+
+    private async Task EditAsync(int id)
+    {
+        editing = await Customers.GetAsync(id);
+        errors = [];
+    }
+
+    private void Cancel()
+    {
+        editing = null;
+        errors = [];
+    }
+
+    private async Task SaveAsync()
+    {
+        var result = await Customers.SaveAsync(editing!);
+        if (!result.Succeeded)
+        {
+            errors = result.Errors;
+            return;
+        }
+
+        notice = L["customers.saved", result.Value!.Name];
+        editing = null;
+        errors = [];
+        await LoadAsync();
+    }
+
+    private void AskDelete(CustomerSummary c)
+    {
+        deleteError = null;
+        if (c.QuotationCount > 0)
+        {
+            deleteError = L["customers.inUse", c.Name, c.QuotationCount];
+            return;
+        }
+
+        confirmDeleteId = c.Id;
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        var result = await Customers.DeleteAsync(id);
+        confirmDeleteId = null;
+        deleteError = result.Succeeded ? null : L["error." + result.Errors[0].Code];
+        notice = result.Succeeded ? L["customers.deleted"] : null;
+        await LoadAsync();
+    }
+}

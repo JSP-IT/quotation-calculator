@@ -1,0 +1,174 @@
+@page "/users"
+@attribute [Authorize(Roles = AppClaims.AdminRole)]
+@inject UserService Users
+
+<PageTitle>@L["nav.users"] · @L["app.name"]</PageTitle>
+
+<div class="page-header">
+    <h1>@L["nav.users"]</h1>
+</div>
+
+<div class="visually-hidden" role="status" aria-live="polite">@notice</div>
+@if (notice is not null)
+{
+    <div class="alert alert-success" aria-hidden="true">@notice</div>
+}
+<ErrorList Errors="errors" />
+
+@if (users is null)
+{
+    <p class="muted" role="status">@L["common.loading"]</p>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col">@L["field.DisplayName"]</th>
+                    <th scope="col">@L["field.Email"]</th>
+                    <th scope="col">@L["field.Role"]</th>
+                    <th scope="col">@L["field.IsActive"]</th>
+                    <th scope="col">@L["users.lastSignIn"]</th>
+                    <th scope="col"><span class="visually-hidden">@L["common.actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in users)
+                {
+                    <tr>
+                        <th scope="row">@u.DisplayName</th>
+                        <td>@u.Email</td>
+                        <td>
+                            <select value="@u.Role" @onchange="e => SetRoleAsync(u, e)" aria-label="@L["users.roleOf", u.DisplayName]">
+                                @foreach (var r in Enum.GetValues<UserRole>())
+                                {
+                                    <option value="@r">@L["role." + r]</option>
+                                }
+                            </select>
+                        </td>
+                        <td>@(u.IsActive ? L["common.yes"] : L["common.no"])</td>
+                        <td>@(u.LastSignInAt is { } t ? t.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) : "–")</td>
+                        <td class="row-actions">
+                            <button type="button" class="button small" @onclick="() => SetActiveAsync(u, !u.IsActive)">@(u.IsActive ? L["users.deactivate"] : L["users.activate"])</button>
+                            <button type="button" class="button small" @onclick="() => StartReset(u)" aria-label="@L["users.resetPasswordOf", u.DisplayName]">@L["users.resetPassword"]</button>
+                        </td>
+                    </tr>
+                    @if (resetUserId == u.Id)
+                    {
+                        <tr>
+                            <td colspan="6">
+                                <form class="inline-fields" @onsubmit="ResetAsync" novalidate>
+                                    <div class="field grow">
+                                        <label for="reset-pw">@L["users.newPasswordFor", u.DisplayName]</label>
+                                        <input id="reset-pw" type="password" autocomplete="new-password" @bind="resetPassword" />
+                                    </div>
+                                    <button type="submit" class="button primary">@L["action.save"]</button>
+                                    <button type="button" class="button" @onclick="() => resetUserId = null">@L["action.cancel"]</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <section class="card" aria-labelledby="new-user-heading">
+        <h2 id="new-user-heading">@L["users.add"]</h2>
+        <form class="form-grid" @onsubmit="CreateAsync" novalidate>
+            <div class="field">
+                <label for="u-name">@L["field.DisplayName"]</label>
+                <input id="u-name" @bind="input.DisplayName" maxlength="100" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="u-email">@L["field.Email"]</label>
+                <input id="u-email" type="email" @bind="input.Email" maxlength="254" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="u-role">@L["field.Role"]</label>
+                <select id="u-role" @bind="input.Role">
+                    @foreach (var r in Enum.GetValues<UserRole>())
+                    {
+                        <option value="@r">@L["role." + r]</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="u-pw">@L["field.Password"]</label>
+                <input id="u-pw" type="password" @bind="input.Password" autocomplete="new-password" aria-describedby="u-pw-help" />
+                <span class="help" id="u-pw-help">@L["setup.passwordHelp", UserService.MinPasswordLength]</span>
+            </div>
+            <div class="button-row span-2">
+                <button type="submit" class="button primary">@L["users.add"]</button>
+            </div>
+        </form>
+    </section>
+}
+
+@code {
+    private List<AppUser>? users;
+    private NewUser input = new();
+    private IReadOnlyList<FieldError> errors = [];
+    private string? notice;
+    private int? resetUserId;
+    private string resetPassword = string.Empty;
+
+    protected override async Task OnInitializedAsync() => users = await Users.ListAsync();
+
+    private async Task Apply(Task<ServiceResult> operation, string successKey)
+    {
+        var result = await operation;
+        errors = result.Errors;
+        notice = result.Succeeded ? L[successKey] : null;
+        users = await Users.ListAsync();
+    }
+
+    private async Task SetRoleAsync(AppUser user, ChangeEventArgs e)
+    {
+        if (Enum.TryParse<UserRole>(e.Value?.ToString(), out var role))
+        {
+            await Apply(Users.SetRoleAsync(user.Id, role), "users.updated");
+        }
+    }
+
+    private Task SetActiveAsync(AppUser user, bool active) => Apply(Users.SetActiveAsync(user.Id, active), "users.updated");
+
+    private void StartReset(AppUser user)
+    {
+        resetUserId = user.Id;
+        resetPassword = string.Empty;
+    }
+
+    private async Task ResetAsync()
+    {
+        await Apply(Users.ResetPasswordAsync(resetUserId!.Value, resetPassword), "users.passwordReset");
+        if (errors.Count == 0)
+        {
+            resetUserId = null;
+        }
+
+        resetPassword = string.Empty;
+    }
+
+    private async Task CreateAsync()
+    {
+        var result = await Users.CreateAsync(new UserInput(input.Email, input.DisplayName, input.Role, input.Password));
+        errors = result.Errors;
+        input.Password = string.Empty;
+        if (result.Succeeded)
+        {
+            notice = L["users.created", result.Value!.Email];
+            input = new();
+            users = await Users.ListAsync();
+        }
+    }
+
+    private sealed class NewUser
+    {
+        public string Email { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+        public UserRole Role { get; set; } = UserRole.User;
+        public string Password { get; set; } = string.Empty;
+    }
+}

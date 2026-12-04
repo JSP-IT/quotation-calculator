@@ -1,0 +1,83 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.Mvc;
+using QuotationCalculator.Web.Localization;
+using QuotationCalculator.Web.Pdf;
+using QuotationCalculator.Web.Services;
+
+namespace QuotationCalculator.Web.Endpoints;
+
+public static class AppEndpoints
+{
+    public static void MapAppEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/health", () => Results.Text("ok")).AllowAnonymous();
+
+        app.MapPost("/account/logout", async (HttpContext http, [FromForm] string? returnUrl) =>
+        {
+            await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return Results.LocalRedirect("/login");
+        });
+
+        app.MapGet("/culture/{language}", (HttpContext http, string language, string? returnUrl) =>
+        {
+            if (!Localizer.IsSupported(language))
+            {
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Unsupported language.");
+            }
+
+            var culture = Localizer.CultureFor(language).Name;
+            http.Response.Cookies.Append(
+                CookieRequestCultureProvider.DefaultCookieName,
+                CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(culture)),
+                new CookieOptions { MaxAge = TimeSpan.FromDays(365), HttpOnly = true, SameSite = SameSiteMode.Lax, IsEssential = true, Secure = http.Request.IsHttps });
+            return Results.LocalRedirect(SafeReturnUrl(returnUrl));
+        }).AllowAnonymous();
+
+        app.MapGet("/branding/theme.css", async (SettingsService settings, CancellationToken ct) =>
+        {
+            var s = await settings.GetAsync(ct);
+            // The colour is validated as #rrggbb when saved, so it is safe to embed.
+            return Results.Text($":root{{--accent:{s.AccentColor};}}\n", "text/css");
+        }).AllowAnonymous();
+
+        app.MapGet("/branding/logo", async (SettingsService settings, CancellationToken ct) =>
+        {
+            var s = await settings.GetAsync(ct);
+            return s.Logo is null || s.LogoContentType is null ? Results.NotFound() : Results.File(s.Logo, s.LogoContentType);
+        }).RequireAuthorization();
+
+        app.MapGet("/quotes/{id:int}/pdf", async (int id, string? lang, bool? download, QuoteService quotes, SettingsService settings, CancellationToken ct) =>
+        {
+            var quote = await quotes.GetAsync(id, ct);
+            if (quote is null)
+            {
+                return Results.NotFound();
+            }
+
+            var language = Localizer.IsSupported(lang) ? lang! : quote.Language;
+            var (result, errors) = QuoteMapper.TryCalculate(quote);
+            if (result is null)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "The quotation has errors: " + string.Join(", ", errors.Select(e => $"{e.Field} {e.Code}")));
+            }
+
+            var pdf = QuotePdfRenderer.Render(quote, result, await settings.GetAsync(ct), language);
+            return Results.File(pdf, "application/pdf", download == true ? FileName(quote.Number) : null);
+        }).RequireAuthorization();
+    }
+
+    /// <summary>Allows only local paths such as "/quotes/1"; anything else goes to the start page.</summary>
+    public static string SafeReturnUrl(string? returnUrl) =>
+        !string.IsNullOrEmpty(returnUrl) && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal)
+        && !returnUrl.StartsWith("/\\", StringComparison.Ordinal) && !returnUrl.Contains('\n', StringComparison.Ordinal)
+            ? returnUrl
+            : "/";
+
+    private static string FileName(string number)
+    {
+        var safe = new string(number.Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray());
+        return (safe.Length == 0 ? "quotation" : safe) + ".pdf";
+    }
+}

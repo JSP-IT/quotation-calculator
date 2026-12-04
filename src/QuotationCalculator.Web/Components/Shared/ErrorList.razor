@@ -1,0 +1,23 @@
+@if (Errors.Count > 0)
+{
+    <div class="alert alert-error" role="alert">
+        @if (Errors.Count == 1)
+        {
+            <p>@Messages.Describe(L, Errors[0])</p>
+        }
+        else
+        {
+            <p>@L["error.fixFollowing"]</p>
+            <ul>
+                @foreach (var e in Errors)
+                {
+                    <li>@Messages.Describe(L, e)</li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FieldError> Errors { get; set; } = [];
+}

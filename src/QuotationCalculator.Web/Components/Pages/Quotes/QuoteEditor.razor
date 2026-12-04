@@ -1,0 +1,775 @@
+@page "/quotes/new"
+@page "/quotes/{Id:int}"
+@attribute [Authorize]
+@inject QuoteService Quotes
+@inject SettingsService Settings
+@inject CustomerService Customers
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@PageTitleText · @L["app.name"]</PageTitle>
+
+@if (notFound)
+{
+    <div class="page-header"><h1>@L["quotes.notFound"]</h1></div>
+    <p><a href="quotes">@L["quotes.backToList"]</a></p>
+}
+else if (quote is null || company is null)
+{
+    <p class="muted" role="status">@L["common.loading"]</p>
+}
+else
+{
+    <NavigationLock ConfirmExternalNavigation="dirty" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
+
+    <div class="page-header editor-header">
+        <div>
+            <a class="breadcrumb" href="quotes">← @L["nav.quotes"]</a>
+            <h1>
+                @(quote.Id == 0 ? L["quotes.new"] : quote.Number)
+                @if (quote.Id != 0)
+                {
+                    <StatusBadge Status="quote.Status" Expired="quote.Status == QuoteStatus.Sent && quote.ValidUntil < Quotes.Today" />
+                }
+            </h1>
+        </div>
+        <div class="header-actions">
+            @if (dirty)
+            {
+                <span class="dirty-flag">@L["quotes.unsaved"]</span>
+            }
+            @if (quote.Id != 0)
+            {
+                @if (dirty)
+                {
+                    <button type="button" class="button" disabled title="@L["quotes.saveFirst"]">@L["quotes.pdf"]</button>
+                }
+                else
+                {
+                    <a class="button" href="quotes/@quote.Id/pdf" target="_blank" rel="noopener">@L["quotes.pdf"]</a>
+                }
+                <button type="button" class="button" @onclick="DuplicateAsync" disabled="@dirty" title="@(dirty ? L["quotes.saveFirst"] : null)">@L["quotes.duplicate"]</button>
+                <button type="button" class="button danger-outline" @onclick="() => confirmDelete = true">@L["action.delete"]</button>
+            }
+            <button type="button" class="button primary" @onclick="SaveAsync" disabled="@saving">@L["action.save"]</button>
+        </div>
+    </div>
+
+    <div class="visually-hidden" role="status" aria-live="polite">@notice</div>
+    @if (notice is not null)
+    {
+        <div class="alert alert-success" aria-hidden="true">@notice</div>
+    }
+
+    @if (concurrency)
+    {
+        <div class="alert alert-error" role="alert">
+            <p>@L["quotes.concurrency"]</p>
+            <button type="button" class="button small" @onclick="ReloadAsync">@L["quotes.reload"]</button>
+        </div>
+    }
+    else
+    {
+        <ErrorList Errors="saveErrors" />
+    }
+
+    @if (confirmDelete)
+    {
+        <div class="alert alert-error" role="alertdialog" aria-labelledby="delete-q">
+            <p id="delete-q">@L["quotes.deleteConfirm", quote.Number]</p>
+            <div class="button-row">
+                <button type="button" class="button danger" @onclick="DeleteAsync">@L["action.delete"]</button>
+                <button type="button" class="button" @onclick="() => confirmDelete = false">@L["action.cancel"]</button>
+            </div>
+        </div>
+    }
+
+    <div class="editor-grid">
+        <div class="editor-main">
+            <section class="card" aria-labelledby="details-heading">
+                <h2 id="details-heading">@L["quotes.details"]</h2>
+                <div class="form-grid">
+                    <div class="field span-2">
+                        <label for="title">@L["field.Title"]</label>
+                        <input id="title" @bind="quote.Title" @bind:event="oninput" @bind:after="Changed" maxlength="200" aria-invalid="@Invalid("Title")" aria-describedby="title-error" />
+                        <FieldMessage Errors="saveErrors" Field="Title" Id="title-error" />
+                    </div>
+                    <div class="field">
+                        <label for="customer">@L["field.Customer"]</label>
+                        <select id="customer" @bind="quote.CustomerId" @bind:after="CustomerChangedAsync">
+                            <option value="">@L["quotes.noCustomer"]</option>
+                            @foreach (var c in customers)
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </select>
+                        @if (SelectedCustomer is { } sc)
+                        {
+                            <span class="help">@string.Join(" · ", new[] { sc.ContactPerson, sc.Email, sc.Phone }.Where(v => !string.IsNullOrWhiteSpace(v)))</span>
+                        }
+                        else
+                        {
+                            <a class="help" href="customers">@L["quotes.manageCustomers"]</a>
+                        }
+                    </div>
+                    <div class="field">
+                        <label for="status">@L["field.Status"]</label>
+                        <select id="status" @bind="quote.Status" @bind:after="Changed">
+                            @foreach (var s in Enum.GetValues<QuoteStatus>())
+                            {
+                                <option value="@s">@L["status." + s]</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="issue">@L["field.IssueDate"]</label>
+                        <input id="issue" type="date" @bind="quote.IssueDate" @bind:after="Changed" />
+                    </div>
+                    <div class="field">
+                        <label for="valid">@L["field.ValidUntil"]</label>
+                        <input id="valid" type="date" @bind="quote.ValidUntil" @bind:after="Changed" aria-invalid="@Invalid("ValidUntil")" aria-describedby="valid-error" />
+                        <FieldMessage Errors="saveErrors" Field="ValidUntil" Id="valid-error" />
+                    </div>
+                    <div class="field">
+                        <label for="language">@L["field.Language"]</label>
+                        <select id="language" @bind="quote.Language" @bind:after="Changed" aria-describedby="language-help">
+                            @foreach (var lang in Localizer.Languages)
+                            {
+                                <option value="@lang">@L["language." + lang]</option>
+                            }
+                        </select>
+                        <span class="help" id="language-help">@L["quotes.languageHelp"]</span>
+                    </div>
+                    <div class="field">
+                        <span class="label">@L["field.Currency"]</span>
+                        <span class="readonly-value">@quote.CurrencyCode</span>
+                    </div>
+                    <div class="field span-2">
+                        <label for="intro">@L["field.Introduction"]</label>
+                        <textarea id="intro" rows="3" @bind="quote.Introduction" @bind:event="oninput" @bind:after="Changed" maxlength="4000"></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="rows-heading">
+                <h2 id="rows-heading">@L["quotes.rows"] <span class="count">(@quote.Lines.Count)</span></h2>
+                @if (rates.Count == 0)
+                {
+                    <div class="alert alert-warning">@L["quotes.noVatRates"]</div>
+                }
+                @if (quote.Lines.Count == 0)
+                {
+                    <p class="muted">@L["quotes.noRows"]</p>
+                }
+                <ol class="line-list">
+                    @for (var i = 0; i < quote.Lines.Count; i++)
+                    {
+                        var index = i;
+                        var line = quote.Lines[index];
+                        var calc = result is not null && index < result.Lines.Count ? result.Lines[index] : null;
+                        var p = $"l{index}";
+                        var lineErrors = VisibleErrors.Where(e => e.Field.StartsWith($"Lines[{index}].", StringComparison.Ordinal)).ToList();
+                        <li class="line-item @(lineErrors.Count > 0 ? "has-error" : null)" @key="line" aria-label="@L["quotes.rowLabel", index + 1]">
+                            <div class="line-top">
+                                <span class="line-number" aria-hidden="true">@(index + 1)</span>
+                                <div class="field kind">
+                                    <label for="@p-kind">@L["field.Kind"]</label>
+                                    <select id="@p-kind" @bind="line.Kind" @bind:after="Changed">
+                                        @foreach (var k in Enum.GetValues<LineKind>())
+                                        {
+                                            <option value="@k">@L["kind." + k]</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="field grow">
+                                    <label for="@p-desc">@L["field.Description"]</label>
+                                    <input id="@p-desc" @bind="line.Description" @bind:event="oninput" @bind:after="Changed" maxlength="500" aria-invalid="@Invalid($"Lines[{index}].Description")" />
+                                </div>
+                                <div class="line-actions">
+                                    <button type="button" class="icon-button" @onclick="() => Move(index, -1)" disabled="@(index == 0)" aria-label="@L["quotes.moveUp", index + 1]"><span aria-hidden="true">↑</span></button>
+                                    <button type="button" class="icon-button" @onclick="() => Move(index, 1)" disabled="@(index == quote.Lines.Count - 1)" aria-label="@L["quotes.moveDown", index + 1]"><span aria-hidden="true">↓</span></button>
+                                    <button type="button" class="icon-button" @onclick="() => CopyLine(index)" aria-label="@L["quotes.copyRow", index + 1]"><span aria-hidden="true">⧉</span></button>
+                                    <button type="button" class="icon-button danger" @onclick="() => RemoveLine(index)" aria-label="@L["quotes.removeRow", index + 1]"><span aria-hidden="true">✕</span></button>
+                                </div>
+                            </div>
+                            <div class="line-fields">
+                                <div class="field">
+                                    <label for="@p-qty">@L["field.Quantity"]</label>
+                                    <NumberInput Id="@($"{p}-qty")" @bind-Value="line.Quantity" @bind-Value:after="Changed" Invalid="@HasError($"Lines[{index}].Quantity")" />
+                                </div>
+                                <div class="field unit">
+                                    <label for="@p-unit">@L["field.Unit"]</label>
+                                    <input id="@p-unit" @bind="line.Unit" @bind:event="oninput" @bind:after="Changed" maxlength="20" list="units" />
+                                </div>
+                                <div class="field">
+                                    <label for="@p-cost">@L["field.UnitCost"]</label>
+                                    <NumberInput Id="@($"{p}-cost")" @bind-Value="line.UnitCost" @bind-Value:after="Changed" Invalid="@HasError($"Lines[{index}].UnitCost")" />
+                                </div>
+                                <div class="field">
+                                    <label for="@p-pricing">@L["field.Pricing"]</label>
+                                    <select id="@p-pricing" value="@line.Pricing" @onchange="e => ChangePricing(line, e)">
+                                        @foreach (var m in Enum.GetValues<PricingMethod>())
+                                        {
+                                            <option value="@m">@L["pricing." + m]</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="@p-value">@L["pricingValue." + line.Pricing]</label>
+                                    <NumberInput Id="@($"{p}-value")" @bind-Value="line.PricingValue" @bind-Value:after="Changed" Invalid="@HasError($"Lines[{index}].PricingValue")" />
+                                </div>
+                                <div class="field">
+                                    <label for="@p-disc">@L["field.DiscountPercent"]</label>
+                                    <NumberInput Id="@($"{p}-disc")" @bind-Value="line.DiscountPercent" @bind-Value:after="Changed" Invalid="@HasError($"Lines[{index}].DiscountPercent")" />
+                                </div>
+                                <div class="field">
+                                    <label for="@p-vat">@L["field.VatRatePercent"]</label>
+                                    <select id="@p-vat" value="@Formatter.Invariant(line.VatRatePercent)" @onchange="e => SetVat(line, e)">
+                                        @foreach (var r in VatOptions(line))
+                                        {
+                                            <option value="@Formatter.Invariant(r.Rate)">@r.Label</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="line-figures">
+                                @if (calc is not null)
+                                {
+                                    <span><span class="figure-label">@L["line.unitPrice"]</span> @Money(calc.UnitPrice)</span>
+                                    <span><span class="figure-label">@L["line.cost"]</span> @Money(calc.CostTotal)</span>
+                                    <span><span class="figure-label">@L["line.net"]</span> <strong>@Money(calc.NetAmount)</strong></span>
+                                    <span><span class="figure-label">@L["line.margin"]</span> <MarginIndicator Compact Margin="calc.MarginPercent" Target="company.TargetMarginPercent" Minimum="company.MinimumMarginPercent" /></span>
+                                }
+                            </div>
+                            @if (lineErrors.Count > 0)
+                            {
+                                <ul class="line-errors">
+                                    @foreach (var e in lineErrors)
+                                    {
+                                        <li>@Messages.Describe(L, e)</li>
+                                    }
+                                </ul>
+                            }
+                        </li>
+                    }
+                </ol>
+                <datalist id="units">
+                    @foreach (var u in UnitSuggestions)
+                    {
+                        <option value="@u"></option>
+                    }
+                </datalist>
+                <div class="button-row">
+                    <button type="button" class="button" @onclick="() => AddLine(LineKind.Product)">+ @L["kind.Product"]</button>
+                    <button type="button" class="button" @onclick="() => AddLine(LineKind.Material)">+ @L["kind.Material"]</button>
+                    <button type="button" class="button" @onclick="() => AddLine(LineKind.Service)">+ @L["kind.Service"]</button>
+                    <button type="button" class="button" @onclick="() => AddLine(LineKind.Labor)">+ @L["kind.Labor"]</button>
+                </div>
+
+                <div class="discount-row">
+                    <div class="field">
+                        <label for="qdisc-type">@L["field.Discount"]</label>
+                        <select id="qdisc-type" @bind="quote.DiscountType" @bind:after="Changed">
+                            @foreach (var d in Enum.GetValues<DiscountType>())
+                            {
+                                <option value="@d">@L["discount." + d]</option>
+                            }
+                        </select>
+                    </div>
+                    @if (quote.DiscountType != DiscountType.None)
+                    {
+                        <div class="field">
+                            <label for="qdisc-value">@(quote.DiscountType == DiscountType.Percent ? L["discount.valuePercent"] : L["discount.valueAmount", quote.CurrencyCode])</label>
+                            <NumberInput Id="qdisc-value" @bind-Value="quote.DiscountValue" @bind-Value:after="Changed" Invalid="@HasError("Discount.Value")" DescribedBy="qdisc-error" />
+                        </div>
+                    }
+                    <div class="field-errors" id="qdisc-error">
+                        @foreach (var e in VisibleErrors.Where(e => e.Field.StartsWith("Discount", StringComparison.Ordinal)))
+                        {
+                            <span class="field-error">@Messages.Describe(L, e)</span>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="scenario-heading">
+                <h2 id="scenario-heading">@L["scenario.title"]</h2>
+                <p class="muted">@L["scenario.intro"]</p>
+                @for (var i = 0; i < quote.Scenarios.Count; i++)
+                {
+                    var index = i;
+                    var s = quote.Scenarios[index];
+                    var p = $"s{index}";
+                    <fieldset class="scenario-row" @key="s">
+                        <legend class="visually-hidden">@L["error.scenario", index + 1]</legend>
+                        <div class="field grow">
+                            <label for="@p-name">@L["field.Name"]</label>
+                            <input id="@p-name" @bind="s.Name" @bind:event="oninput" @bind:after="Changed" maxlength="100" />
+                        </div>
+                        <div class="field">
+                            <label for="@p-cost">@L["field.CostChangePercent"]</label>
+                            <NumberInput Id="@($"{p}-cost")" @bind-Value="s.CostChangePercent" @bind-Value:after="Changed" />
+                        </div>
+                        <div class="field">
+                            <label for="@p-price">@L["field.PriceChangePercent"]</label>
+                            <NumberInput Id="@($"{p}-price")" @bind-Value="s.PriceChangePercent" @bind-Value:after="Changed" />
+                        </div>
+                        <label class="checkbox">
+                            <input type="checkbox" @bind="s.OverrideDiscount" @bind:after="Changed" />
+                            <span>@L["scenario.overrideDiscount"]</span>
+                        </label>
+                        @if (s.OverrideDiscount)
+                        {
+                            <div class="field">
+                                <label for="@p-dtype">@L["field.Discount"]</label>
+                                <select id="@p-dtype" @bind="s.DiscountType" @bind:after="Changed">
+                                    @foreach (var d in Enum.GetValues<DiscountType>())
+                                    {
+                                        <option value="@d">@L["discount." + d]</option>
+                                    }
+                                </select>
+                            </div>
+                            @if (s.DiscountType != DiscountType.None)
+                            {
+                                <div class="field">
+                                    <label for="@p-dvalue">@(s.DiscountType == DiscountType.Percent ? L["discount.valuePercent"] : L["discount.valueAmount", quote.CurrencyCode])</label>
+                                    <NumberInput Id="@($"{p}-dvalue")" @bind-Value="s.DiscountValue" @bind-Value:after="Changed" />
+                                </div>
+                            }
+                        }
+                        <button type="button" class="icon-button danger" @onclick="() => RemoveScenario(index)" aria-label="@L["scenario.remove", index + 1]"><span aria-hidden="true">✕</span></button>
+                    </fieldset>
+                }
+                <div class="button-row">
+                    <button type="button" class="button" @onclick="AddScenario" disabled="@(quote.Scenarios.Count >= QuoteService.MaxScenarios)">+ @L["scenario.add"]</button>
+                </div>
+
+                @if (quote.Scenarios.Count > 0 && scenarioResults.Count > 0)
+                {
+                    <div class="table-wrap">
+                        <table class="data-table compare-table">
+                            <caption class="visually-hidden">@L["scenario.comparison"]</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">@L["scenario.name"]</th>
+                                    <th scope="col" class="num">@L["summary.netTotal"]</th>
+                                    <th scope="col" class="num">@L["summary.totalInclVat"]</th>
+                                    <th scope="col" class="num">@L["summary.costs"]</th>
+                                    <th scope="col" class="num">@L["summary.profit"]</th>
+                                    <th scope="col" class="num">@L["summary.margin"]</th>
+                                    <th scope="col" class="num">@L["scenario.profitChange"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var sr in scenarioResults)
+                                {
+                                    <tr class="@(sr.IsBase ? "base-row" : null)">
+                                        <th scope="row">@(string.IsNullOrWhiteSpace(sr.Name) ? "–" : sr.Name)</th>
+                                        @if (sr.Result is { } r)
+                                        {
+                                            <td class="num">@Money(r.NetTotal)</td>
+                                            <td class="num">@Money(r.TotalIncludingVat)</td>
+                                            <td class="num">@Money(r.CostTotal)</td>
+                                            <td class="num">@Money(r.Profit)</td>
+                                            <td class="num"><MarginIndicator Compact Margin="r.MarginPercent" Target="company.TargetMarginPercent" Minimum="company.MinimumMarginPercent" /></td>
+                                            <td class="num">@(sr.IsBase || BaseProfit is null ? "–" : SignedMoney(r.Profit - BaseProfit.Value))</td>
+                                        }
+                                        else
+                                        {
+                                            <td colspan="6" class="field-error">@string.Join("; ", sr.Errors.Select(e => Messages.Describe(L, new FieldError(e.Field, e.Code))))</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            <section class="card" aria-labelledby="terms-heading">
+                <h2 id="terms-heading">@L["quotes.termsAndNotes"]</h2>
+                <div class="field">
+                    <label for="terms">@L["field.Terms"]</label>
+                    <textarea id="terms" rows="4" @bind="quote.Terms" @bind:event="oninput" @bind:after="Changed" maxlength="4000"></textarea>
+                </div>
+                <div class="field">
+                    <label for="notes">@L["field.InternalNotes"]</label>
+                    <textarea id="notes" rows="3" @bind="quote.InternalNotes" @bind:event="oninput" @bind:after="Changed" maxlength="4000" aria-describedby="notes-help"></textarea>
+                    <span class="help" id="notes-help">@L["quotes.internalNotesHelp"]</span>
+                </div>
+            </section>
+        </div>
+
+        <aside class="editor-summary" aria-labelledby="summary-heading">
+            <div class="card summary-card">
+                <h2 id="summary-heading">@L["summary.title"]</h2>
+                @if (result is null)
+                {
+                    <div class="alert alert-warning">@L["summary.fixErrors"]</div>
+                }
+                else
+                {
+                    <dl class="totals">
+                        <div><dt>@L["summary.costs"]</dt><dd>@Money(result.CostTotal)</dd></div>
+                        @if (result.RowDiscountTotal != 0m)
+                        {
+                            <div><dt>@L["summary.gross"]</dt><dd>@Money(result.GrossTotal)</dd></div>
+                            <div><dt>@L["summary.rowDiscounts"]</dt><dd>@Money(-result.RowDiscountTotal)</dd></div>
+                        }
+                        @if (result.QuoteDiscountTotal != 0m)
+                        {
+                            <div><dt>@L["summary.subtotal"]</dt><dd>@Money(result.Subtotal)</dd></div>
+                            <div><dt>@L["summary.quoteDiscount"]</dt><dd>@Money(-result.QuoteDiscountTotal)</dd></div>
+                        }
+                        <div class="total-strong"><dt>@L["summary.netTotal"]</dt><dd>@Money(result.NetTotal)</dd></div>
+                        @foreach (var v in result.Vat)
+                        {
+                            <div><dt>@L["summary.vatLine", Formatter.Rate(v.RatePercent), Money(v.TaxableAmount)]</dt><dd>@Money(v.VatAmount)</dd></div>
+                        }
+                        <div class="total-grand"><dt>@L["summary.totalInclVat"]</dt><dd>@Money(result.TotalIncludingVat)</dd></div>
+                    </dl>
+
+                    <h3>@L["summary.profitability"]</h3>
+                    <MarginIndicator Margin="result.MarginPercent" Target="company.TargetMarginPercent" Minimum="company.MinimumMarginPercent" />
+                    <dl class="totals">
+                        <div><dt>@L["summary.profit"]</dt><dd class="@(result.Profit < 0 ? "negative" : null)">@Money(result.Profit)</dd></div>
+                        <div><dt>@L["summary.markup"]</dt><dd>@Formatter.Percent(result.MarkupPercent)</dd></div>
+                    </dl>
+                    @if (result.HasNegativeMargin)
+                    {
+                        <div class="alert alert-error">@L["summary.loss"]</div>
+                    }
+                }
+                <p class="help">@L["summary.help"]</p>
+            </div>
+        </aside>
+    </div>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Quotation? quote;
+    private CompanySettings? company;
+    private List<VatRate> rates = [];
+    private List<CustomerSummary> customers = [];
+    private QuoteResult? result;
+    private IReadOnlyList<ScenarioResult> scenarioResults = [];
+    private IReadOnlyList<FieldError> calcErrors = [];
+    private IReadOnlyList<FieldError> saveErrors = [];
+    private bool dirty;
+    private bool saving;
+    private bool notFound;
+    private bool concurrency;
+    private bool confirmDelete;
+    private bool submitted;
+    private bool loaded;
+    private string? notice;
+    private int? loadedId;
+
+    private string PageTitleText => quote is null || quote.Id == 0 ? L["quotes.new"] : $"{quote.Number} {quote.Title}";
+
+    private CustomerSummary? SelectedCustomer => customers.FirstOrDefault(c => c.Id == quote?.CustomerId);
+
+    private decimal? BaseProfit => scenarioResults.FirstOrDefault(r => r.IsBase)?.Result?.Profit;
+
+    private IEnumerable<string> UnitSuggestions => quote?.Language == Localizer.Finnish
+        ? ["kpl", "h", "m", "m²", "m³", "kg", "erä", "pv", "kk"]
+        : ["pcs", "h", "m", "m²", "m³", "kg", "lot", "day", "month"];
+
+    /// <summary>
+    /// Calculation errors are shown while typing; a missing description and the header fields only after a save attempt.
+    /// </summary>
+    private IEnumerable<FieldError> VisibleErrors => submitted
+        ? saveErrors.Concat(calcErrors).DistinctBy(e => (e.Field, e.Code))
+        : calcErrors;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loaded && loadedId == Id)
+        {
+            return;
+        }
+
+        company = await Settings.GetAsync();
+        rates = await Settings.GetVatRatesAsync(activeOnly: true);
+        customers = await Customers.ListAsync();
+        await LoadAsync(Id);
+    }
+
+    private async Task LoadAsync(int? id)
+    {
+        loaded = true;
+        loadedId = id;
+        concurrency = false;
+        confirmDelete = false;
+        saveErrors = [];
+        submitted = false;
+        if (id is null)
+        {
+            quote = await Quotes.NewAsync();
+            AddLine(LineKind.Product);
+        }
+        else
+        {
+            quote = await Quotes.GetAsync(id.Value);
+            notFound = quote is null;
+        }
+
+        dirty = false;
+        Recalculate();
+    }
+
+    private async Task ReloadAsync()
+    {
+        notice = null;
+        await LoadAsync(quote?.Id is > 0 ? quote.Id : null);
+    }
+
+    private void Changed()
+    {
+        dirty = true;
+        notice = null;
+        Recalculate();
+    }
+
+    private void Recalculate()
+    {
+        if (quote is null)
+        {
+            return;
+        }
+
+        var input = QuoteMapper.ToInput(quote, preview: true);
+        var errors = QuoteValidator.Validate(input);
+        calcErrors = [.. errors.Select(e => new FieldError(e.Field, e.Code))];
+        result = errors.Count == 0 ? PricingEngine.Calculate(input) : null;
+        scenarioResults = result is null || quote.Scenarios.Count == 0
+            ? []
+            : ScenarioCalculator.Compare(input, L["scenario.base"], quote.Scenarios.Select(QuoteMapper.ToScenario));
+    }
+
+    private bool HasError(string field) => VisibleErrors.Any(e => e.Field == field);
+
+    private string? Invalid(string field) => HasError(field) ? "true" : null;
+
+    private string Money(decimal value) => Formatter.Money(value, quote!.CurrencyCode, quote.CurrencyDecimals);
+
+    private string SignedMoney(decimal value) => (value > 0 ? "+" : string.Empty) + Money(value);
+
+    private List<(decimal Rate, string Label)> VatOptions(QuoteLine line)
+    {
+        var options = rates.Select(r => (r.RatePercent, $"{Formatter.Rate(r.RatePercent)} – {r.Name}")).ToList();
+        if (!options.Any(o => o.RatePercent == line.VatRatePercent))
+        {
+            // The row keeps the rate it was saved with even if the rate is no longer configured.
+            options.Add((line.VatRatePercent, L["quotes.vatNotConfigured", Formatter.Rate(line.VatRatePercent)]));
+        }
+
+        return options;
+    }
+
+    private void SetVat(QuoteLine line, ChangeEventArgs e)
+    {
+        if (decimal.TryParse(e.Value?.ToString(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var rate))
+        {
+            line.VatRatePercent = rate;
+            Changed();
+        }
+    }
+
+    /// <summary>Switching the pricing method keeps the current unit price by converting the value.</summary>
+    private void ChangePricing(QuoteLine line, ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<PricingMethod>(e.Value?.ToString(), out var method) || method == line.Pricing || quote is null)
+        {
+            return;
+        }
+
+        var input = QuoteMapper.ToLineInput(line, preview: true);
+        decimal? price = QuoteValidator.ValidateLine(input).Count == 0
+            ? PricingEngine.UnitPrice(input, new RoundingOptions(quote.CurrencyDecimals))
+            : null;
+        line.Pricing = method;
+        if (price is { } p)
+        {
+            line.PricingValue = method switch
+            {
+                PricingMethod.FixedPrice => p,
+                PricingMethod.Markup when line.UnitCost > 0m => Math.Clamp(Math.Round((p - line.UnitCost) / line.UnitCost * 100m, 2), -100m, QuoteValidator.MaxMarkupPercent),
+                PricingMethod.Margin when p > 0m => Math.Clamp(Math.Round((p - line.UnitCost) / p * 100m, 2), -1000m, 99.99m),
+                PricingMethod.Markup => company!.DefaultMarkupPercent,
+                _ => 0m,
+            };
+        }
+
+        Changed();
+    }
+
+    private void AddLine(LineKind kind)
+    {
+        if (quote is null)
+        {
+            return;
+        }
+
+        var defaultRate = rates.FirstOrDefault(r => r.IsDefault) ?? rates.FirstOrDefault();
+        var fi = quote.Language == Localizer.Finnish;
+        quote.Lines.Add(new QuoteLine
+        {
+            SortOrder = quote.Lines.Count,
+            Kind = kind,
+            Quantity = 1m,
+            Unit = kind == LineKind.Labor ? "h" : fi ? "kpl" : "pcs",
+            Pricing = kind == LineKind.Labor ? PricingMethod.FixedPrice : PricingMethod.Markup,
+            PricingValue = kind == LineKind.Labor ? 0m : company?.DefaultMarkupPercent ?? 0m,
+            VatRatePercent = defaultRate?.RatePercent ?? 0m,
+        });
+        Changed();
+    }
+
+    private void CopyLine(int index)
+    {
+        var l = quote!.Lines[index];
+        quote.Lines.Insert(index + 1, new QuoteLine
+        {
+            Kind = l.Kind,
+            Description = l.Description,
+            Quantity = l.Quantity,
+            Unit = l.Unit,
+            UnitCost = l.UnitCost,
+            Pricing = l.Pricing,
+            PricingValue = l.PricingValue,
+            DiscountPercent = l.DiscountPercent,
+            VatRatePercent = l.VatRatePercent,
+        });
+        Renumber();
+    }
+
+    private void RemoveLine(int index)
+    {
+        quote!.Lines.RemoveAt(index);
+        Renumber();
+    }
+
+    private void Move(int index, int delta)
+    {
+        var target = index + delta;
+        if (quote is null || target < 0 || target >= quote.Lines.Count)
+        {
+            return;
+        }
+
+        (quote.Lines[index], quote.Lines[target]) = (quote.Lines[target], quote.Lines[index]);
+        Renumber();
+    }
+
+    private void Renumber()
+    {
+        for (var i = 0; i < quote!.Lines.Count; i++)
+        {
+            quote.Lines[i].SortOrder = i;
+        }
+
+        Changed();
+    }
+
+    private void AddScenario()
+    {
+        quote!.Scenarios.Add(new QuoteScenario
+        {
+            SortOrder = quote.Scenarios.Count,
+            Name = L["scenario.defaultName", quote.Scenarios.Count + 1],
+            CostChangePercent = 5m,
+        });
+        Changed();
+    }
+
+    private void RemoveScenario(int index)
+    {
+        quote!.Scenarios.RemoveAt(index);
+        for (var i = 0; i < quote.Scenarios.Count; i++)
+        {
+            quote.Scenarios[i].SortOrder = i;
+        }
+
+        Changed();
+    }
+
+    private async Task CustomerChangedAsync()
+    {
+        // A new quotation follows the customer's preferred document language.
+        if (quote is { Id: 0, CustomerId: { } customerId } && await Customers.GetAsync(customerId) is { } customer)
+        {
+            quote.Language = customer.Language;
+        }
+
+        Changed();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (quote is null)
+        {
+            return;
+        }
+
+        saving = true;
+        submitted = true;
+        notice = null;
+        var user = (await AuthState).User;
+        var saved = await Quotes.SaveAsync(quote, user.UserId());
+        saving = false;
+        if (!saved.Succeeded)
+        {
+            saveErrors = saved.Errors;
+            concurrency = saved.Errors.Any(e => e.Code == ErrorCodes.Concurrency);
+            return;
+        }
+
+        dirty = false;
+        if (quote.Id == 0)
+        {
+            Navigation.NavigateTo($"quotes/{saved.Value}", replace: true);
+        }
+        else
+        {
+            await LoadAsync(saved.Value);
+        }
+
+        notice = L["quotes.saved"];
+    }
+
+    private async Task DuplicateAsync()
+    {
+        var user = (await AuthState).User;
+        var number = quote!.Number;
+        var copy = await Quotes.DuplicateAsync(quote.Id, user.UserId(), L["quotes.copySuffix"]);
+        if (copy.Succeeded)
+        {
+            Navigation.NavigateTo($"quotes/{copy.Value}");
+            notice = L["quotes.duplicated", number];
+        }
+        else
+        {
+            saveErrors = copy.Errors;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Quotes.DeleteAsync(quote!.Id);
+        dirty = false;
+        Navigation.NavigateTo("quotes");
+    }
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (dirty && !await JS.InvokeAsync<bool>("confirm", L["quotes.leaveConfirm"]))
+        {
+            context.PreventNavigation();
+        }
+    }
+}

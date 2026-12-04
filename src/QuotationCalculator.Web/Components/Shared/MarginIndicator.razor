@@ -1,0 +1,51 @@
+@* Shows a margin with a status the user can read without relying on colour. *@
+@if (Compact)
+{
+    <span class="margin-badge @StatusClass" title="@StatusText">
+        <span aria-hidden="true">@Symbol</span> @Formatter.Percent(Margin)
+        <span class="visually-hidden">(@StatusText)</span>
+    </span>
+}
+else
+{
+    <div class="margin-indicator @StatusClass">
+        <div class="margin-figure">
+            <span class="margin-value">@Formatter.Percent(Margin)</span>
+            <span class="margin-status"><span aria-hidden="true">@Symbol</span> @StatusText</span>
+        </div>
+        <meter min="0" max="100" low="@Formatter.Invariant(Minimum)" high="@Formatter.Invariant(Target)" optimum="100"
+               value="@Formatter.Invariant(Math.Clamp(Margin ?? 0m, 0m, 100m))" aria-label="@L["margin.meterLabel"]"></meter>
+        <div class="margin-scale">
+            <span>@L["margin.minimum"] @Formatter.Percent(Minimum)</span>
+            <span>@L["margin.target"] @Formatter.Percent(Target)</span>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public decimal? Margin { get; set; }
+    [Parameter] public decimal Target { get; set; } = 25m;
+    [Parameter] public decimal Minimum { get; set; } = 10m;
+    [Parameter] public bool Compact { get; set; }
+
+    public static string Status(decimal? margin, decimal target, decimal minimum) => margin switch
+    {
+        null => "none",
+        < 0m => "negative",
+        _ when margin < minimum => "low",
+        _ when margin < target => "fair",
+        _ => "good",
+    };
+
+    private string CurrentStatus => Status(Margin, Target, Minimum);
+    private string StatusClass => "margin-" + CurrentStatus;
+    private string StatusText => L["margin." + CurrentStatus];
+    private string Symbol => CurrentStatus switch
+    {
+        "good" => "✓",
+        "fair" => "●",
+        "low" => "!",
+        "negative" => "✕",
+        _ => "–",
+    };
+}

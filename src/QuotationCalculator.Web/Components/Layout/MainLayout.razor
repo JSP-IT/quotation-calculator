@@ -1,0 +1,62 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<a class="skip-link" href="@SkipHref">@L["nav.skip"]</a>
+<div class="shell">
+    <header class="topbar">
+        <button type="button" class="icon-button menu-toggle" aria-expanded="@(menuOpen ? "true" : "false")" aria-controls="sidebar" @onclick="() => menuOpen = !menuOpen">
+            <span aria-hidden="true">☰</span><span class="visually-hidden">@L["nav.menu"]</span>
+        </button>
+        <a class="brand" href="">
+            <Logo />
+            <span>@L["app.name"]</span>
+        </a>
+        <div class="topbar-actions">
+            <div class="language-switch" role="group" aria-label="@L["nav.language"]">
+                @foreach (var lang in Localizer.Languages)
+                {
+                    <button type="button" class="@(lang == Localizer.CurrentLanguage ? "active" : null)" aria-pressed="@(lang == Localizer.CurrentLanguage ? "true" : "false")"
+                            lang="@lang" @onclick="() => SetLanguage(lang)">@lang.ToUpperInvariant()</button>
+                }
+            </div>
+            <AuthorizeView>
+                <a class="user-link" href="account" title="@L["nav.account"]">@context.User.Identity?.Name</a>
+                <form method="post" action="account/logout">
+                    <AntiforgeryToken />
+                    <button type="submit" class="button ghost small">@L["nav.signOut"]</button>
+                </form>
+            </AuthorizeView>
+        </div>
+    </header>
+    <nav id="sidebar" class="sidebar @(menuOpen ? "open" : null)" aria-label="@L["nav.main"]" @onclick="() => menuOpen = false">
+        <NavLink href="" Match="NavLinkMatch.All">@L["nav.dashboard"]</NavLink>
+        <NavLink href="quotes">@L["nav.quotes"]</NavLink>
+        <NavLink href="customers">@L["nav.customers"]</NavLink>
+        <AuthorizeView Roles="@AppClaims.AdminRole">
+            <div class="nav-section">@L["nav.admin"]</div>
+            <NavLink href="settings">@L["nav.settings"]</NavLink>
+            <NavLink href="users">@L["nav.users"]</NavLink>
+        </AuthorizeView>
+    </nav>
+    <main id="main" tabindex="-1">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    @L["error.unhandled"]
+    <a href="." class="reload">@L["error.reload"]</a>
+    <button type="button" class="dismiss" aria-label="@L["action.close"]">×</button>
+</div>
+
+@code {
+    private bool menuOpen;
+
+    private string SkipHref => Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0] + "#main";
+
+    private void SetLanguage(string language)
+    {
+        var returnUrl = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"culture/{language}?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+}

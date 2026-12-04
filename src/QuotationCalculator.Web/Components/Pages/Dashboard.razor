@@ -1,0 +1,115 @@
+@page "/"
+@attribute [Authorize]
+@inject QuoteService Quotes
+@inject SettingsService Settings
+
+<PageTitle>@L["nav.dashboard"] · @L["app.name"]</PageTitle>
+
+<div class="page-header">
+    <h1>@L["nav.dashboard"]</h1>
+    <a class="button primary" href="quotes/new">@L["quotes.new"]</a>
+</div>
+
+@if (stats is null || company is null)
+{
+    <p class="muted" role="status">@L["common.loading"]</p>
+}
+else
+{
+    @if (noVatRates)
+    {
+        <div class="alert alert-warning" role="status">
+            <p>@L["dashboard.noVatRates"]</p>
+            <AuthorizeView Roles="@AppClaims.AdminRole"><a href="settings#vat">@L["dashboard.configureVat"]</a></AuthorizeView>
+        </div>
+    }
+
+    <section class="stat-grid" aria-label="@L["dashboard.keyFigures"]">
+        <div class="stat-card">
+            <span class="stat-label">@L["dashboard.openValue"]</span>
+            <span class="stat-value">@Money(stats.OpenValue)</span>
+            <span class="stat-note">@L["dashboard.openCount", stats.CountByStatus[QuoteStatus.Sent] - stats.ExpiredCount]</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">@L["dashboard.acceptedValue"]</span>
+            <span class="stat-value">@Money(stats.AcceptedValueThisYear)</span>
+            <span class="stat-note">@L["dashboard.acceptedCount", stats.CountByStatus[QuoteStatus.Accepted]]</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">@L["dashboard.averageMargin"]</span>
+            <span class="stat-value"><MarginIndicator Compact Margin="stats.AverageMargin" Target="company.TargetMarginPercent" Minimum="company.MinimumMarginPercent" /></span>
+            <span class="stat-note">@L["dashboard.averageMarginNote"]</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">@L["dashboard.drafts"]</span>
+            <span class="stat-value">@stats.CountByStatus[QuoteStatus.Draft]</span>
+            <span class="stat-note">@L["dashboard.expired", stats.ExpiredCount]</span>
+        </div>
+    </section>
+
+    <div class="two-column">
+        <section class="card" aria-labelledby="recent-heading">
+            <h2 id="recent-heading">@L["dashboard.recent"]</h2>
+            @if (stats.Recent.Count == 0)
+            {
+                <p class="muted">@L["dashboard.empty"]</p>
+            }
+            else
+            {
+                <ul class="quote-list">
+                    @foreach (var q in stats.Recent)
+                    {
+                        <li>
+                            <a href="quotes/@q.Id">
+                                <span class="quote-list-main"><strong>@q.Number</strong> @q.Title</span>
+                                <span class="quote-list-meta">@(q.CustomerName ?? L["quotes.noCustomer"]) · @Formatter.Date(q.IssueDate)</span>
+                            </a>
+                            <span class="quote-list-side">
+                                <StatusBadge Status="q.Status" Expired="q.IsExpired(Quotes.Today)" />
+                                <span class="amount">@Formatter.Money(q.NetTotal, q.CurrencyCode, q.CurrencyDecimals)</span>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+        <section class="card" aria-labelledby="low-heading">
+            <h2 id="low-heading">@L["dashboard.lowMargin"]</h2>
+            <p class="muted small">@L["dashboard.lowMarginNote", Formatter.Percent(company.MinimumMarginPercent)]</p>
+            @if (stats.LowMargin.Count == 0)
+            {
+                <p class="muted">@L["dashboard.lowMarginNone"]</p>
+            }
+            else
+            {
+                <ul class="quote-list">
+                    @foreach (var q in stats.LowMargin)
+                    {
+                        <li>
+                            <a href="quotes/@q.Id">
+                                <span class="quote-list-main"><strong>@q.Number</strong> @q.Title</span>
+                                <span class="quote-list-meta">@(q.CustomerName ?? L["quotes.noCustomer"])</span>
+                            </a>
+                            <MarginIndicator Compact Margin="q.MarginPercent" Target="company.TargetMarginPercent" Minimum="company.MinimumMarginPercent" />
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private DashboardStats? stats;
+    private CompanySettings? company;
+    private bool noVatRates;
+
+    protected override async Task OnInitializedAsync()
+    {
+        company = await Settings.GetAsync();
+        noVatRates = (await Settings.GetVatRatesAsync(activeOnly: true)).Count == 0;
+        stats = await Quotes.GetDashboardAsync();
+    }
+
+    private string Money(decimal value) => Formatter.Money(value, company!.CurrencyCode, company.CurrencyDecimals);
+}

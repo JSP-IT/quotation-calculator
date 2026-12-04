@@ -1,0 +1,300 @@
+@page "/settings"
+@attribute [Authorize(Roles = AppClaims.AdminRole)]
+@inject SettingsService Settings
+
+<PageTitle>@L["nav.settings"] · @L["app.name"]</PageTitle>
+
+<div class="page-header">
+    <h1>@L["nav.settings"]</h1>
+</div>
+
+<div class="visually-hidden" role="status" aria-live="polite">@notice</div>
+@if (notice is not null)
+{
+    <div class="alert alert-success" aria-hidden="true">@notice</div>
+}
+
+@if (model is null)
+{
+    <p class="muted" role="status">@L["common.loading"]</p>
+}
+else
+{
+    <ErrorList Errors="errors" />
+    <form @onsubmit="SaveAsync" novalidate>
+        <section class="card" aria-labelledby="company-heading">
+            <h2 id="company-heading">@L["settings.company"]</h2>
+            <div class="form-grid">
+                <div class="field span-2">
+                    <label for="s-name">@L["field.CompanyName"]</label>
+                    <input id="s-name" @bind="model.CompanyName" maxlength="200" required aria-invalid="@Invalid("CompanyName")" />
+                </div>
+                <div class="field">
+                    <label for="s-bid">@L["field.BusinessId"]</label>
+                    <input id="s-bid" @bind="model.BusinessId" maxlength="50" />
+                </div>
+                <div class="field">
+                    <label for="s-email">@L["field.Email"]</label>
+                    <input id="s-email" type="email" @bind="model.Email" maxlength="254" aria-invalid="@Invalid("Email")" />
+                </div>
+                <div class="field">
+                    <label for="s-phone">@L["field.Phone"]</label>
+                    <input id="s-phone" type="tel" @bind="model.Phone" maxlength="50" />
+                </div>
+                <div class="field">
+                    <label for="s-web">@L["field.Website"]</label>
+                    <input id="s-web" @bind="model.Website" maxlength="200" />
+                </div>
+                <div class="field span-2">
+                    <label for="s-address">@L["field.Address"]</label>
+                    <textarea id="s-address" rows="3" @bind="model.Address" maxlength="500"></textarea>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="branding-heading">
+            <h2 id="branding-heading">@L["settings.branding"]</h2>
+            <div class="form-grid">
+                <div class="field">
+                    <label for="s-accent">@L["field.AccentColor"]</label>
+                    <input id="s-accent" type="color" @bind="model.AccentColor" aria-invalid="@Invalid("AccentColor")" />
+                </div>
+                <div class="field span-2">
+                    <span class="label" id="logo-label">@L["field.Logo"]</span>
+                    <div class="logo-row">
+                        @if (hasLogo)
+                        {
+                            <img class="logo-preview" src="branding/logo?v=@logoVersion" alt="@L["settings.logoAlt"]" />
+                        }
+                        else
+                        {
+                            <span class="muted">@L["settings.noLogo"]</span>
+                        }
+                        <InputFile id="s-logo" OnChange="UploadLogoAsync" accept="image/png,image/jpeg" aria-labelledby="logo-label" aria-describedby="logo-help" />
+                        @if (hasLogo)
+                        {
+                            <button type="button" class="button small danger-outline" @onclick="RemoveLogoAsync">@L["settings.removeLogo"]</button>
+                        }
+                    </div>
+                    <span class="help" id="logo-help">@L["settings.logoHelp", SettingsService.MaxLogoBytes / 1024]</span>
+                    @if (logoError is not null)
+                    {
+                        <span class="field-error" role="alert">@logoError</span>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="pricing-heading">
+            <h2 id="pricing-heading">@L["settings.quotations"]</h2>
+            <div class="form-grid">
+                <div class="field">
+                    <label for="s-currency">@L["field.CurrencyCode"]</label>
+                    <input id="s-currency" @bind="model.CurrencyCode" maxlength="3" aria-describedby="currency-help" aria-invalid="@Invalid("CurrencyCode")" />
+                    <span class="help" id="currency-help">@L["settings.currencyHelp"]</span>
+                </div>
+                <div class="field">
+                    <label for="s-decimals">@L["field.CurrencyDecimals"]</label>
+                    <select id="s-decimals" @bind="model.CurrencyDecimals">
+                        @for (var d = 0; d <= 4; d++)
+                        {
+                            <option value="@d">@d</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="s-validity">@L["field.ValidityDays"]</label>
+                    <input id="s-validity" type="number" min="1" max="365" @bind="model.ValidityDays" aria-invalid="@Invalid("ValidityDays")" />
+                </div>
+                <div class="field">
+                    <label for="s-prefix">@L["field.QuoteNumberPrefix"]</label>
+                    <input id="s-prefix" @bind="model.QuoteNumberPrefix" maxlength="10" aria-describedby="prefix-help" aria-invalid="@Invalid("QuoteNumberPrefix")" />
+                    <span class="help" id="prefix-help">@L["settings.prefixHelp", model.QuoteNumberPrefix, DateTime.Today.Year]</span>
+                </div>
+                <div class="field">
+                    <label for="s-lang">@L["field.DefaultLanguage"]</label>
+                    <select id="s-lang" @bind="model.DefaultLanguage">
+                        @foreach (var lang in Localizer.Languages)
+                        {
+                            <option value="@lang">@L["language." + lang]</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="s-markup">@L["field.DefaultMarkupPercent"]</label>
+                    <NumberInput Id="s-markup" @bind-Value="model.DefaultMarkupPercent" Invalid="@(Invalid("DefaultMarkupPercent") is not null)" />
+                </div>
+                <div class="field">
+                    <label for="s-target">@L["field.TargetMarginPercent"]</label>
+                    <NumberInput Id="s-target" @bind-Value="model.TargetMarginPercent" Invalid="@(Invalid("TargetMarginPercent") is not null)" />
+                </div>
+                <div class="field">
+                    <label for="s-min">@L["field.MinimumMarginPercent"]</label>
+                    <NumberInput Id="s-min" @bind-Value="model.MinimumMarginPercent" Invalid="@(Invalid("MinimumMarginPercent") is not null)" DescribedBy="min-help" />
+                    <span class="help" id="min-help">@L["settings.marginHelp"]</span>
+                </div>
+                <div class="field span-2">
+                    <label for="s-terms">@L["field.DefaultTerms"]</label>
+                    <textarea id="s-terms" rows="3" @bind="model.DefaultTerms" maxlength="4000"></textarea>
+                </div>
+                <div class="field span-2">
+                    <label for="s-footer">@L["field.PdfFooter"]</label>
+                    <input id="s-footer" @bind="model.PdfFooter" maxlength="500" />
+                </div>
+            </div>
+            <div class="button-row">
+                <button type="submit" class="button primary">@L["action.save"]</button>
+            </div>
+        </section>
+    </form>
+
+    <section class="card" id="vat" aria-labelledby="vat-heading">
+        <h2 id="vat-heading">@L["settings.vatRates"]</h2>
+        <p class="muted">@L["settings.vatIntro"]</p>
+        @if (rates.Count == 0)
+        {
+            <div class="alert alert-warning">@L["dashboard.noVatRates"]</div>
+        }
+        <ErrorList Errors="vatErrors" />
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["field.Name"]</th>
+                        <th scope="col" class="num">@L["field.RatePercent"]</th>
+                        <th scope="col">@L["field.IsDefault"]</th>
+                        <th scope="col">@L["field.IsActive"]</th>
+                        <th scope="col"><span class="visually-hidden">@L["common.actions"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in rates)
+                    {
+                        <tr>
+                            <th scope="row">@r.Name</th>
+                            <td class="num">@Formatter.Rate(r.RatePercent)</td>
+                            <td>@(r.IsDefault ? L["common.yes"] : "")</td>
+                            <td>@(r.IsActive ? L["common.yes"] : L["common.no"])</td>
+                            <td class="row-actions">
+                                <button type="button" class="button small" @onclick="() => EditRate(r)" aria-label="@L["settings.editRate", r.Name]">@L["action.edit"]</button>
+                                <button type="button" class="button small danger-outline" @onclick="() => DeleteRateAsync(r.Id)" aria-label="@L["settings.deleteRate", r.Name]">@L["action.delete"]</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <form class="vat-form" @onsubmit="SaveRateAsync" novalidate>
+            <h3>@(rate.Id == 0 ? L["settings.addRate"] : L["settings.editRate", rate.Name])</h3>
+            <div class="inline-fields">
+                <div class="field grow">
+                    <label for="v-name">@L["field.Name"]</label>
+                    <input id="v-name" @bind="rate.Name" maxlength="60" />
+                </div>
+                <div class="field">
+                    <label for="v-rate">@L["field.RatePercent"]</label>
+                    <NumberInput Id="v-rate" @bind-Value="rate.RatePercent" />
+                </div>
+                <label class="checkbox"><input type="checkbox" @bind="rate.IsDefault" /> <span>@L["field.IsDefault"]</span></label>
+                <label class="checkbox"><input type="checkbox" @bind="rate.IsActive" /> <span>@L["field.IsActive"]</span></label>
+                <button type="submit" class="button primary">@L["action.save"]</button>
+                @if (rate.Id != 0)
+                {
+                    <button type="button" class="button" @onclick="() => rate = new VatRate()">@L["action.cancel"]</button>
+                }
+            </div>
+        </form>
+    </section>
+}
+
+@code {
+    private CompanySettings? model;
+    private List<VatRate> rates = [];
+    private VatRate rate = new();
+    private IReadOnlyList<FieldError> errors = [];
+    private IReadOnlyList<FieldError> vatErrors = [];
+    private string? notice;
+    private string? logoError;
+    private bool hasLogo;
+    private int logoVersion;
+
+    protected override async Task OnInitializedAsync()
+    {
+        model = await Settings.GetAsync();
+        hasLogo = model.Logo is not null;
+        model.Logo = null;
+        rates = await Settings.GetVatRatesAsync();
+    }
+
+    private string? Invalid(string field) => errors.Any(e => e.Field == field) ? "true" : null;
+
+    private async Task SaveAsync()
+    {
+        notice = null;
+        var result = await Settings.SaveAsync(model!);
+        errors = result.Errors;
+        if (result.Succeeded)
+        {
+            model!.ConcurrencyStamp = result.Value!.ConcurrencyStamp;
+            notice = L["settings.saved"];
+        }
+    }
+
+    private async Task UploadLogoAsync(InputFileChangeEventArgs e)
+    {
+        logoError = null;
+        notice = null;
+        if (e.File.Size > SettingsService.MaxLogoBytes)
+        {
+            logoError = L["error." + ErrorCodes.FileTooLarge];
+            return;
+        }
+
+        using var memory = new MemoryStream();
+        await using (var stream = e.File.OpenReadStream(SettingsService.MaxLogoBytes))
+        {
+            await stream.CopyToAsync(memory);
+        }
+
+        var result = await Settings.SetLogoAsync(memory.ToArray());
+        if (!result.Succeeded)
+        {
+            logoError = L["error." + result.Errors[0].Code];
+            return;
+        }
+
+        hasLogo = true;
+        logoVersion++;
+        model!.ConcurrencyStamp = (await Settings.GetAsync()).ConcurrencyStamp;
+        notice = L["settings.logoSaved"];
+    }
+
+    private async Task RemoveLogoAsync()
+    {
+        await Settings.RemoveLogoAsync();
+        hasLogo = false;
+        model!.ConcurrencyStamp = (await Settings.GetAsync()).ConcurrencyStamp;
+        notice = L["settings.logoRemoved"];
+    }
+
+    private void EditRate(VatRate r) => rate = new VatRate { Id = r.Id, Name = r.Name, RatePercent = r.RatePercent, IsDefault = r.IsDefault, IsActive = r.IsActive };
+
+    private async Task SaveRateAsync()
+    {
+        var result = await Settings.SaveVatRateAsync(rate);
+        vatErrors = result.Errors;
+        if (result.Succeeded)
+        {
+            rate = new VatRate();
+            rates = await Settings.GetVatRatesAsync();
+            notice = L["settings.rateSaved"];
+        }
+    }
+
+    private async Task DeleteRateAsync(int id)
+    {
+        await Settings.DeleteVatRateAsync(id);
+        rates = await Settings.GetVatRatesAsync();
+        notice = L["settings.rateDeleted"];
+    }
+}

@@ -1,0 +1,132 @@
+@page "/setup"
+@layout AuthLayout
+@attribute [ExcludeFromInteractiveRouting]
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using Microsoft.EntityFrameworkCore
+@inject UserService Users
+@inject SettingsService Settings
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject TimeProvider Clock
+@inject NavigationManager Navigation
+
+<PageTitle>@L["setup.title"] · @L["app.name"]</PageTitle>
+
+<h1>@L["setup.title"]</h1>
+<p class="muted">@L["setup.intro"]</p>
+
+<ErrorList Errors="errors" />
+
+<EditForm Model="Input" method="post" OnSubmit="CreateAsync" FormName="setup" class="form-stack" novalidate>
+    <div class="field">
+        <label for="company">@L["field.CompanyName"]</label>
+        <InputText id="company" @bind-Value="Input.CompanyName" autocomplete="organization" required />
+    </div>
+    <div class="field">
+        <label for="name">@L["field.DisplayName"]</label>
+        <InputText id="name" @bind-Value="Input.DisplayName" autocomplete="name" required />
+    </div>
+    <div class="field">
+        <label for="email">@L["field.Email"]</label>
+        <InputText id="email" @bind-Value="Input.Email" type="email" autocomplete="username" required />
+    </div>
+    <div class="field">
+        <label for="password">@L["field.Password"]</label>
+        <InputText id="password" @bind-Value="Input.Password" type="password" autocomplete="new-password" required aria-describedby="password-help" />
+        <span class="help" id="password-help">@L["setup.passwordHelp", UserService.MinPasswordLength]</span>
+    </div>
+    <div class="field">
+        <label for="confirm">@L["field.Confirmation"]</label>
+        <InputText id="confirm" @bind-Value="Input.Confirmation" type="password" autocomplete="new-password" required />
+    </div>
+    <div class="field">
+        <label for="language">@L["field.DefaultLanguage"]</label>
+        <InputSelect id="language" @bind-Value="Input.Language">
+            @foreach (var lang in Localizer.Languages)
+            {
+                <option value="@lang">@L["language." + lang]</option>
+            }
+        </InputSelect>
+    </div>
+    <label class="checkbox">
+        <InputCheckbox @bind-Value="Input.SampleData" />
+        <span>@L["setup.sampleData"]</span>
+    </label>
+    <button type="submit" class="button primary wide">@L["setup.submit"]</button>
+</EditForm>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private SetupInput Input { get; set; } = default!;
+
+    private IReadOnlyList<FieldError> errors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        if (await Users.AnyUsersAsync())
+        {
+            Navigation.NavigateTo("login");
+            return;
+        }
+
+        Input.Language ??= Localizer.CurrentLanguage;
+    }
+
+    private async Task CreateAsync()
+    {
+        var list = new List<FieldError>();
+        if (string.IsNullOrWhiteSpace(Input.CompanyName))
+        {
+            list.Add(new(nameof(Input.CompanyName), ErrorCodes.Required));
+        }
+
+        if (Input.Password != Input.Confirmation)
+        {
+            list.Add(new(nameof(Input.Confirmation), ErrorCodes.PasswordMismatch));
+        }
+
+        ServiceResult<AppUser>? created = null;
+        if (list.Count == 0)
+        {
+            created = await Users.CreateFirstAdminAsync(new UserInput(Input.Email ?? string.Empty, Input.DisplayName ?? string.Empty, UserRole.Admin, Input.Password ?? string.Empty));
+            list.AddRange(created.Errors);
+        }
+
+        if (list.Count > 0 || created?.Value is null)
+        {
+            errors = list;
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            Input.Password = Input.Confirmation = string.Empty;
+            return;
+        }
+
+        var settings = await Settings.GetAsync();
+        settings.CompanyName = Input.CompanyName!.Trim();
+        settings.DefaultLanguage = Localizer.IsSupported(Input.Language) ? Input.Language! : Localizer.Finnish;
+        await Settings.SaveAsync(settings);
+
+        if (Input.SampleData)
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await DemoData.SeedAsync(db, Clock, hasher: null, includeUsers: false);
+        }
+
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, AppClaims.CreatePrincipal(created.Value));
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+
+    private sealed class SetupInput
+    {
+        public string? CompanyName { get; set; }
+        public string? DisplayName { get; set; }
+        public string? Email { get; set; }
+        public string? Password { get; set; }
+        public string? Confirmation { get; set; }
+        public string? Language { get; set; }
+        public bool SampleData { get; set; }
+    }
+}

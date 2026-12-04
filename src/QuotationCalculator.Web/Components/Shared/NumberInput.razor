@@ -1,0 +1,73 @@
+@*
+    A decimal input that accepts both "1,5" and "1.5" and never rewrites what the user is typing. The bound value only
+    changes when the text is a valid number; invalid text is marked with aria-invalid.
+*@
+<input id="@Id" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="num-input @Class"
+       value="@text" @oninput="OnInput" @onchange="OnChange"
+       aria-invalid="@(invalid || Invalid ? "true" : null)" aria-describedby="@DescribedBy" aria-label="@AriaLabel" />
+
+@code {
+    [Parameter] public decimal Value { get; set; }
+    [Parameter] public EventCallback<decimal> ValueChanged { get; set; }
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool Invalid { get; set; }
+    [Parameter] public string? DescribedBy { get; set; }
+    [Parameter] public string? AriaLabel { get; set; }
+
+    private string? text;
+    private decimal lastValue;
+    private bool invalid;
+
+    protected override void OnParametersSet()
+    {
+        if (text is null || Value != lastValue)
+        {
+            text = Display(Value);
+            lastValue = Value;
+            invalid = false;
+        }
+    }
+
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        text = e.Value?.ToString() ?? string.Empty;
+        if (TryParse(text, out var value))
+        {
+            invalid = false;
+            lastValue = value;
+            await ValueChanged.InvokeAsync(value);
+        }
+        else
+        {
+            invalid = true;
+        }
+    }
+
+    private void OnChange()
+    {
+        if (!invalid)
+        {
+            text = Display(lastValue);
+        }
+    }
+
+    public static string Display(decimal value)
+    {
+        var invariant = Formatter.Invariant(value);
+        return Localizer.CurrentLanguage == Localizer.Finnish ? invariant.Replace('.', ',') : invariant;
+    }
+
+    public static bool TryParse(string? text, out decimal value)
+    {
+        value = 0m;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        var cleaned = text.Trim().Replace(" ", string.Empty, StringComparison.Ordinal).Replace("\u00a0", string.Empty, StringComparison.Ordinal)
+            .Replace("\u2212", "-", StringComparison.Ordinal).Replace(',', '.');
+        return decimal.TryParse(cleaned, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value);
+    }
+}

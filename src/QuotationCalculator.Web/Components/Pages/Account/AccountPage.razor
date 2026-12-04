@@ -1,0 +1,59 @@
+@page "/account"
+@attribute [Authorize]
+@inject UserService Users
+@inject NavigationManager Navigation
+
+<PageTitle>@L["nav.account"] · @L["app.name"]</PageTitle>
+
+<div class="page-header">
+    <h1>@L["nav.account"]</h1>
+</div>
+
+<section class="card form-card narrow" aria-labelledby="pw-heading">
+    <h2 id="pw-heading">@L["account.changePassword"]</h2>
+    <p class="muted">@L["account.changePasswordHelp"]</p>
+    <ErrorList Errors="errors" />
+    <form class="form-stack" @onsubmit="ChangeAsync" novalidate>
+        <div class="field">
+            <label for="current">@L["field.CurrentPassword"]</label>
+            <input id="current" type="password" autocomplete="current-password" @bind="current" />
+        </div>
+        <div class="field">
+            <label for="new">@L["field.NewPassword"]</label>
+            <input id="new" type="password" autocomplete="new-password" @bind="next" aria-describedby="new-help" />
+            <span class="help" id="new-help">@L["setup.passwordHelp", UserService.MinPasswordLength]</span>
+        </div>
+        <div class="field">
+            <label for="confirm">@L["field.Confirmation"]</label>
+            <input id="confirm" type="password" autocomplete="new-password" @bind="confirmation" />
+        </div>
+        <button type="submit" class="button primary">@L["account.changePassword"]</button>
+    </form>
+</section>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private string current = string.Empty;
+    private string next = string.Empty;
+    private string confirmation = string.Empty;
+    private IReadOnlyList<FieldError> errors = [];
+
+    private async Task ChangeAsync()
+    {
+        var id = (await AuthState).User.UserId();
+        if (id is null)
+        {
+            return;
+        }
+
+        var result = await Users.ChangePasswordAsync(id.Value, current, next, confirmation);
+        errors = result.Errors;
+        current = next = confirmation = string.Empty;
+        if (result.Succeeded)
+        {
+            // The password change signs out every session, including this one.
+            Navigation.NavigateTo("login?changed=1", forceLoad: true);
+        }
+    }
+}
