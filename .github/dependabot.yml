@@ -12,6 +12,14 @@ updates:
       # PDFsharp 6.5.0 and later are AGPL-3.0-only; 6.2.x is the last MIT release. See docs/dependency-licenses.md.
       - dependency-name: "PDFsharp*"
         versions: [">= 6.3.0"]
+      # Packages that follow the .NET major version: moving to a new .NET release is a deliberate upgrade
+      # (target framework, global.json, Docker images), not a routine dependency update.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.Security.Cryptography.Pkcs"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -20,3 +28,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # The images must match the target framework (.NET 10); see the note above.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
