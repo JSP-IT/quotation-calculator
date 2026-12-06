@@ -78,7 +78,8 @@ public static partial class SingleSignOn
                     context.ProtocolMessage.RedirectUri = suite.RedirectUri;
                     return Task.CompletedTask;
                 },
-                OnTokenValidated = TokenValidatedAsync,
+                OnTokenValidated = KeepIdToken,
+                OnTicketReceived = TicketReceivedAsync,
                 OnRemoteFailure = RemoteFailureAsync,
             };
         });
@@ -211,7 +212,24 @@ public static partial class SingleSignOn
         return false;
     }
 
-    private static async Task TokenValidatedAsync(TokenValidatedContext context)
+    /// <summary>Keeps the ID token with the session, for signing out at the provider.</summary>
+    private static Task KeepIdToken(TokenValidatedContext context)
+    {
+        var idToken = context.TokenEndpointResponse?.IdToken ?? context.ProtocolMessage?.IdToken;
+        if (!string.IsNullOrEmpty(idToken))
+        {
+            context.Properties ??= new AuthenticationProperties();
+            context.Properties.StoreTokens([new AuthenticationToken { Name = IdTokenName, Value = idToken }]);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Links the person to a local user once the response has passed every check, the nonce included (the handler
+    /// checks the nonce only after the TokenValidated event), and replaces the provider's claims with the app's own.
+    /// </summary>
+    private static async Task TicketReceivedAsync(TicketReceivedContext context)
     {
         var http = context.HttpContext;
         var suite = http.RequestServices.GetRequiredService<SuiteSettings>();
@@ -234,15 +252,10 @@ public static partial class SingleSignOn
             return;
         }
 
-        // The same session as after a password sign-in, plus the ID token for signing out at the provider.
+        // The same session as after a password sign-in, with the ID token kept above.
         context.Principal = AppClaims.CreatePrincipal(user);
         context.Properties ??= new AuthenticationProperties();
         context.Properties.IsPersistent = false;
-        var idToken = context.TokenEndpointResponse?.IdToken ?? context.ProtocolMessage?.IdToken;
-        if (!string.IsNullOrEmpty(idToken))
-        {
-            context.Properties.StoreTokens([new AuthenticationToken { Name = IdTokenName, Value = idToken }]);
-        }
     }
 
     private static async Task RemoteFailureAsync(RemoteFailureContext context)

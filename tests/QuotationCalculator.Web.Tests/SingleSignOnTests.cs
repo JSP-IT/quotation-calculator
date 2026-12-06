@@ -422,6 +422,9 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
         Assert.Equal(HttpStatusCode.BadRequest, callback.StatusCode);
         Assert.Contains("Kertakirjautuminen ei onnistunut", await TextAsync(callback), StringComparison.Ordinal);
         Assert.False(SetsSessionCookie(callback));
+        // Nothing is linked or created before every check has passed.
+        using var scope = app.Services.CreateScope();
+        Assert.DoesNotContain(await scope.ServiceProvider.GetRequiredService<UserService>().ListAsync(Ct), u => u.OidcSubject == "sub-bad");
     }
 
     [Fact]
