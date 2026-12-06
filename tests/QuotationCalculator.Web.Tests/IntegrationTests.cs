@@ -1,9 +1,13 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using QuotationCalculator.Web.Suite;
 
 namespace QuotationCalculator.Web.Tests;
 
@@ -14,11 +18,30 @@ public sealed class AppFactory : WebApplicationFactory<Program>
 
     public bool SeedDemoData { get; init; } = true;
 
+    /// <summary>More configuration, such as the single sign-on settings (OIDC_ISSUER and so on).</summary>
+    public IDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>A fake single sign-on provider that answers the app's back-channel requests in memory.</summary>
+    public FakeOidcProvider? Provider { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("QuotationCalculator:DataDirectory", dataDirectory);
         builder.UseSetting("QuotationCalculator:SeedDemoData", SeedDemoData ? "true" : "false");
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
+
+        if (Provider is { } provider)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.Configure<OpenIdConnectOptions>(SingleSignOn.Scheme, o => o.BackchannelHttpHandler = provider);
+                services.Configure<JwtBearerOptions>(SingleSignOn.BearerScheme, o => o.BackchannelHttpHandler = provider);
+            });
+        }
     }
 
     public HttpClient Client() => CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });

@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject UserService Users
 @inject NavigationManager Navigation
+@inject SuiteSettings Suite
 
 <PageTitle>@L["nav.account"] · @L["app.name"]</PageTitle>
 
@@ -9,6 +10,12 @@
     <h1>@L["nav.account"]</h1>
 </div>
 
+@if (user is null)
+{
+    <p class="muted" role="status">@L["common.loading"]</p>
+}
+else if (Suite.LocalLogin && user.HasPassword)
+{
 <section class="card form-card narrow" aria-labelledby="pw-heading">
     <h2 id="pw-heading">@L["account.changePassword"]</h2>
     <p class="muted">@L["account.changePasswordHelp"]</p>
@@ -30,6 +37,14 @@
         <button type="submit" class="button primary">@L["account.changePassword"]</button>
     </form>
 </section>
+}
+else if (user.OidcSubject is not null)
+{
+    <section class="card form-card narrow" aria-labelledby="sign-in-heading">
+        <h2 id="sign-in-heading">@L["account.signIn"]</h2>
+        <p>@L["account.ssoNote"]</p>
+    </section>
+}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
@@ -38,11 +53,19 @@
     private string next = string.Empty;
     private string confirmation = string.Empty;
     private IReadOnlyList<FieldError> errors = [];
+    private AppUser? user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var id = (await AuthState).User.UserId();
+        user = id is null ? null : await Users.FindAsync(id.Value);
+    }
 
     private async Task ChangeAsync()
     {
         var id = (await AuthState).User.UserId();
-        if (id is null)
+        // With single sign-on only, passwords are managed at the provider.
+        if (id is null || !Suite.LocalLogin)
         {
             return;
         }

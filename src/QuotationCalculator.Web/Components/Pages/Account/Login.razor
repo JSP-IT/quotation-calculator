@@ -5,6 +5,7 @@
 @using Microsoft.AspNetCore.Authentication.Cookies
 @using QuotationCalculator.Web.Endpoints
 @inject UserService Users
+@inject SuiteSettings Suite
 @inject NavigationManager Navigation
 
 <PageTitle>@L["login.title"] · @L["app.name"]</PageTitle>
@@ -20,6 +21,19 @@
     <div class="alert alert-error" role="alert">@message</div>
 }
 
+@if (Suite.Enabled)
+{
+    @* A plain link: the sign-in leaves the app for the provider. *@
+    <a class="button primary wide" href="@($"auth/oidc/login?next={Uri.EscapeDataString(AppEndpoints.SafeReturnUrl(Input.ReturnUrl))}")" data-enhance-nav="false">
+        @(Suite.ProviderName.Length > 0 ? L["sso.buttonNamed", Suite.ProviderName] : L["sso.button"])
+    </a>
+    @if (Suite.LocalLogin)
+    {
+        <p class="muted auth-divider">@L["sso.orPassword"]</p>
+    }
+}
+@if (Suite.LocalLogin)
+{
 <EditForm Model="Input" method="post" OnSubmit="SignInAsync" FormName="login" class="form-stack" novalidate>
     <div class="field">
         <label for="email">@L["field.Email"]</label>
@@ -32,6 +46,7 @@
     <input type="hidden" name="Input.ReturnUrl" value="@Input.ReturnUrl" />
     <button type="submit" class="button primary wide">@L["login.submit"]</button>
 </EditForm>
+}
 
 @code {
     [CascadingParameter]
@@ -58,7 +73,7 @@
             {
                 Navigation.NavigateTo(AppEndpoints.SafeReturnUrl(Input.ReturnUrl));
             }
-            else if (!await Users.AnyUsersAsync())
+            else if (Suite.LocalLogin && !await Users.AnyUsersAsync())
             {
                 Navigation.NavigateTo("setup");
             }
@@ -67,6 +82,11 @@
 
     private async Task SignInAsync()
     {
+        if (!Suite.LocalLogin)
+        {
+            return;
+        }
+
         var result = await Users.SignInAsync(Input.Email, Input.Password);
         switch (result.Outcome)
         {

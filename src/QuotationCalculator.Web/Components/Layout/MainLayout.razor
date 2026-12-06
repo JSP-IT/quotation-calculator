@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
+@inject SuiteSettings Suite
 
 <a class="skip-link" href="@SkipHref">@L["nav.skip"]</a>
 <div class="shell">
@@ -7,6 +8,10 @@
         <button type="button" class="icon-button menu-toggle" aria-expanded="@(menuOpen ? "true" : "false")" aria-controls="sidebar" @onclick="() => menuOpen = !menuOpen">
             <span aria-hidden="true">☰</span><span class="visually-hidden">@L["nav.menu"]</span>
         </button>
+        @if (Suite.SuiteUrl.Length > 0)
+        {
+            <a class="suite-link" href="@(Suite.SuiteUrl + "/")">@L["sso.suiteLink"]</a>
+        }
         <a class="brand" href="">
             <Logo />
             <span>@L["app.name"]</span>

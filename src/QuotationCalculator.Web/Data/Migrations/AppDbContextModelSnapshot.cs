@@ -48,6 +48,10 @@ namespace QuotationCalculator.Web.Data.Migrations
                     b.Property<long?>("LockedUntil")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("OidcSubject")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -63,6 +67,9 @@ namespace QuotationCalculator.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("OidcSubject")
                         .IsUnique();
 
                     b.ToTable("Users");

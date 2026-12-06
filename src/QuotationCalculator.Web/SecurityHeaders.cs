@@ -10,13 +10,21 @@ public static class SecurityHeaders
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
         "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
-    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
-        app.Use(async (context, next) =>
+    /// <param name="signOutOrigin">
+    /// The single sign-on provider's origin, or empty. Signing out redirects the sign-out form to the provider, which
+    /// form-action must allow.
+    /// </param>
+    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app, string signOutOrigin = "")
+    {
+        var policy = string.IsNullOrEmpty(signOutOrigin)
+            ? ContentSecurityPolicy
+            : ContentSecurityPolicy.Replace("form-action 'self'", "form-action 'self' " + signOutOrigin, StringComparison.Ordinal);
+        return app.Use(async (context, next) =>
         {
             context.Response.OnStarting(() =>
             {
                 var h = context.Response.Headers;
-                h.ContentSecurityPolicy = ContentSecurityPolicy;
+                h.ContentSecurityPolicy = policy;
                 h.XContentTypeOptions = "nosniff";
                 h.XFrameOptions = "DENY";
                 h["Referrer-Policy"] = "no-referrer";
@@ -26,4 +34,5 @@ public static class SecurityHeaders
             });
             await next();
         });
+    }
 }

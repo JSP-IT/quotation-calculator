@@ -14,7 +14,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.1.0.** First release. See the [changelog](CHANGELOG.md).
+> **Status: v0.2.0.** Adds single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -25,6 +25,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - [Calculation rules](#calculation-rules)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
+- [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -62,6 +63,8 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Finnish and English**: interface, validation messages, numbers, dates and PDFs. Each quotation has its own
   language, independent of the user's interface language.
 - **Users**: administrators and users, first-run setup, user management and password change.
+- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary for the
+  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard.
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
 
@@ -94,16 +97,19 @@ Open <http://localhost:8080> and create the first administrator account on the s
 To try the application with sample data, set `QuotationCalculator__SeedDemoData: "true"` in `docker-compose.yml`
 before the first start (see [Sample data](#sample-data)).
 
+Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.2.0`, or `0.2` for the latest 0.2 release).
+
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-1. Download `quotation-calculator-v0.1.0.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.2.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.1.0
+   cd quotation-calculator-v0.2.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -187,6 +193,13 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `QuotationCalculator__SecureCookies` | `false` | Send cookies over HTTPS only. Set to `true` in production behind TLS. |
 | `QuotationCalculator__ForwardedHeaders` | `false` | Trust `X-Forwarded-For` and `X-Forwarded-Proto` from a reverse proxy. Enable only behind a proxy that sets them. |
 | `ASPNETCORE_URLS` | `http://+:8080` in Docker | Address and port to listen on. |
+| `PUBLIC_URL` | – | The address people use, for example `https://quotes.example.com`. Needed with `OIDC_ISSUER`: the sign-in redirect address and the summary links are built from it. |
+| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
+| `OIDC_CLIENT_ID` | `quotation-calculator` | The application's client id at the provider. |
+| `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP Business Suite`. |
+| `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the setup page and user and password management when single sign-on is on. |
+| `SUITE_URL` | – | Address of the JSP Business Suite dashboard, linked from the header. |
 
 Company details, branding, VAT rates, currency and pricing defaults are set in the application under **Settings**.
 
@@ -201,7 +214,39 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 | Manage users and roles | | ✓ |
 
 The quotation tool is shared: every signed-in user sees every quotation, including costs and margins. There is
-always at least one active administrator.
+always at least one active administrator (with single sign-on, the provider decides the roles; see below).
+
+## Single sign-on and JSP Business Suite
+
+The application can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
+other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
+you: one sign-in for all the suite's apps, and the suite dashboard shows the application's numbers.
+
+Register the application at the provider as a confidential client with:
+
+- redirect URI `PUBLIC_URL/auth/oidc/callback`, post-logout redirect URI `PUBLIC_URL/`;
+- PKCE (`S256`) and the scopes `openid profile email`;
+- the person's roles for the client in the claim `resource_access.<client id>.roles` (Keycloak's client roles):
+  `user` or `admin`. With several roles the most privileged one counts.
+
+Then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `PUBLIC_URL` (see
+[Configuration](#configuration)). The sign-in page gets a single sign-on button. A provider on plain `http` (a
+local test suite, for example) works only when `OIDC_ISSUER` itself starts with `http://`.
+
+- **People and roles.** At each sign-in the application finds the person's user by the provider's subject, or links
+  an existing user with the same email address if the provider has verified it, or creates a new user. The name,
+  email address and role come from the provider at every sign-in, and a role set by an administrator in the
+  application is replaced at the next sign-in. A person without either role gets no access. A user deactivated in
+  the application stays out.
+- **Single sign-on only.** With `AUTH_LOCAL_LOGIN=false` there is no password sign-in and no first-run setup page:
+  people, passwords and roles are managed at the provider. The first person with the `admin` role administers the
+  application.
+- **Signing out** also ends the session at the provider.
+- **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the numbers of draft quotations,
+  sent quotations awaiting an answer, quotations expiring within 7 days and quotations accepted this month, each
+  linked to the filtered quotation list. It accepts only the provider's access tokens whose audience includes the
+  application's client. See the suite's
+  [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
 ## Architecture
 
@@ -215,6 +260,7 @@ src/
     Pdf/                        PDF quotation (PDFsharp/MigraDoc, embedded Lato font)
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
+    Suite/                      Single sign-on (OpenID Connect) and the JSP Business Suite summary
 tests/
   QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
   QuotationCalculator.Web.Tests/    Services, components, PDF and HTTP integration tests
@@ -229,10 +275,14 @@ tests/
 
 ## Security
 
+- Single sign-on uses the authorization code flow with PKCE, `state` and `nonce`; ID tokens are checked for their
+  signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
+  application's client. With single sign-on on, the session cookie is `SameSite=Lax`, because the session starts
+  on the provider's cross-site redirect back to the application.
 - Passwords are hashed with the ASP.NET Core Identity password hasher (PBKDF2). Accounts are locked for 15 minutes
   after five failed sign-ins, and sign-in and setup are rate-limited per IP address.
-- Encrypted `HttpOnly`, `SameSite=Strict` session cookies, invalidated within a minute when a user is disabled,
-  their role changes or their password is reset.
+- Encrypted `HttpOnly`, `SameSite=Strict` session cookies (`SameSite=Lax` with single sign-on), invalidated within
+  a minute when a user is disabled, their role changes or their password is reset.
 - Roles are enforced on the server; anti-forgery tokens protect every form; a strict Content-Security-Policy allows
   no inline scripts or styles and no external resources.
 - Every amount, quantity and percentage is validated on the server, and logos must be real PNG or JPEG images.

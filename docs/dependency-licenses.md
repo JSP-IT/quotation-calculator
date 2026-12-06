@@ -15,6 +15,8 @@ Zlib, ISC, PostgreSQL, Unlicense, 0BSD).
 | SQLitePCLRaw (bundle_e_sqlite3, core, provider, lib) | 2.1.13 | Apache-2.0 | Native SQLite library |
 | SQLite | bundled | Public domain | Database engine |
 | PDFsharp, PDFsharp-MigraDoc | 6.2.4 | MIT | PDF generation |
+| Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.15 | MIT | Single sign-on and the suite summary's access tokens |
+| Microsoft.IdentityModel (Protocols, Protocols.OpenIdConnect, JsonWebTokens, Tokens, Logging, Abstractions), System.IdentityModel.Tokens.Jwt | 8.19.2 | MIT | Token validation for single sign-on |
 | System.Security.Cryptography.Pkcs | 10.0.15 | MIT | Pinned to a patched version (pulled in by PDFsharp) |
 | Lato font (Regular, Bold) | 2.015 | SIL Open Font License 1.1 | Embedded in PDFs; license in [`Fonts/OFL.txt`](../src/QuotationCalculator.Web/Fonts/OFL.txt) |
 

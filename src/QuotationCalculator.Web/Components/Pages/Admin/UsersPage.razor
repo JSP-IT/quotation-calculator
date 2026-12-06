@@ -1,11 +1,16 @@
 @page "/users"
 @attribute [Authorize(Roles = AppClaims.AdminRole)]
 @inject UserService Users
+@inject SuiteSettings Suite
 
 <PageTitle>@L["nav.users"] · @L["app.name"]</PageTitle>
 
 <div class="page-header">
     <h1>@L["nav.users"]</h1>
+    @if (!Suite.LocalLogin)
+    {
+        <p class="muted">@L["users.ssoManaged"]</p>
+    }
 </div>
 
 <div class="visually-hidden" role="status" aria-live="polite">@notice</div>
@@ -46,12 +51,19 @@ else
                                     <option value="@r">@L["role." + r]</option>
                                 }
                             </select>
+                            @if (Suite.Enabled && (!Suite.LocalLogin || u.OidcSubject is not null))
+                            {
+                                <span class="help block">@L["users.roleSsoHelp"]</span>
+                            }
                         </td>
                         <td>@(u.IsActive ? L["common.yes"] : L["common.no"])</td>
                         <td>@(u.LastSignInAt is { } t ? t.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) : "–")</td>
                         <td class="row-actions">
                             <button type="button" class="button small" @onclick="() => SetActiveAsync(u, !u.IsActive)">@(u.IsActive ? L["users.deactivate"] : L["users.activate"])</button>
-                            <button type="button" class="button small" @onclick="() => StartReset(u)" aria-label="@L["users.resetPasswordOf", u.DisplayName]">@L["users.resetPassword"]</button>
+                            @if (Suite.LocalLogin)
+                            {
+                                <button type="button" class="button small" @onclick="() => StartReset(u)" aria-label="@L["users.resetPasswordOf", u.DisplayName]">@L["users.resetPassword"]</button>
+                            }
                         </td>
                     </tr>
                     @if (resetUserId == u.Id)
@@ -74,6 +86,8 @@ else
         </table>
     </div>
 
+    @if (Suite.LocalLogin)
+    {
     <section class="card" aria-labelledby="new-user-heading">
         <h2 id="new-user-heading">@L["users.add"]</h2>
         <form class="form-grid" @onsubmit="CreateAsync" novalidate>
@@ -104,6 +118,7 @@ else
             </div>
         </form>
     </section>
+    }
 }
 
 @code {
@@ -142,6 +157,12 @@ else
 
     private async Task ResetAsync()
     {
+        // With single sign-on only, passwords are managed at the provider.
+        if (!Suite.LocalLogin)
+        {
+            return;
+        }
+
         await Apply(Users.ResetPasswordAsync(resetUserId!.Value, resetPassword), "users.passwordReset");
         if (errors.Count == 0)
         {
@@ -153,6 +174,12 @@ else
 
     private async Task CreateAsync()
     {
+        // With single sign-on only, people are added at the provider.
+        if (!Suite.LocalLogin)
+        {
+            return;
+        }
+
         var result = await Users.CreateAsync(new UserInput(input.Email, input.DisplayName, input.Role, input.Password));
         errors = result.Errors;
         input.Password = string.Empty;

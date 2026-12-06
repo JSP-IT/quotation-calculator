@@ -46,3 +46,35 @@ jobs:
             --title "${GITHUB_REF_NAME}" \
             --notes-file ".github/release-notes-${GITHUB_REF_NAME}.md" \
             --verify-tag
+
+  image:
+    name: Publish container image
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and push ghcr.io/jsp-it/quotation-calculator
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          image=ghcr.io/jsp-it/quotation-calculator
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker buildx create --name release --use
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.version="$version" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            --label org.opencontainers.image.licenses=MIT \
+            --label org.opencontainers.image.title="Quotation Calculator" \
+            --label org.opencontainers.image.description="Self-hosted quotation and pricing calculator for small businesses" \
+            --tag "$image:$version" --tag "$image:${version%.*}" \
+            --push .
+          docker logout ghcr.io

@@ -1,18 +1,24 @@
 # syntax=docker/dockerfile:1
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# The build stage runs on the build machine and publishes for the target architecture, so multi-arch images need no
+# emulation: the runtime stage only copies files.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/QuotationCalculator.Core/QuotationCalculator.Core.csproj src/QuotationCalculator.Core/
 COPY src/QuotationCalculator.Web/QuotationCalculator.Web.csproj src/QuotationCalculator.Web/
-RUN dotnet restore src/QuotationCalculator.Web/QuotationCalculator.Web.csproj
+RUN dotnet restore src/QuotationCalculator.Web/QuotationCalculator.Web.csproj -a "$TARGETARCH"
 COPY src/ src/
-RUN dotnet publish src/QuotationCalculator.Web/QuotationCalculator.Web.csproj -c Release -o /app --no-restore /p:UseAppHost=false
+RUN dotnet publish src/QuotationCalculator.Web/QuotationCalculator.Web.csproj -c Release -o /app --no-restore -a "$TARGETARCH" \
+      --self-contained false /p:UseAppHost=false \
+ && mkdir -p /data && chmod 700 /data
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
-RUN mkdir -p /data && chown "$APP_UID" /data && chmod 700 /data
+# The data directory belongs to the non-root app user (APP_UID 1654 in the .NET images).
+COPY --from=build --chown=1654:1654 /data /data
 ENV QuotationCalculator__DataDirectory=/data \
     ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_gcServer=0

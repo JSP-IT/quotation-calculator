@@ -35,6 +35,12 @@ public sealed class AppUser
     public DateTimeOffset? LockedUntil { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastSignInAt { get; set; }
+
+    /// <summary>The single sign-on provider's subject (<c>sub</c>) of a linked user, or null.</summary>
+    public string? OidcSubject { get; set; }
+
+    /// <summary>The user can sign in with a password. Users created by single sign-on have none.</summary>
+    public bool HasPassword => PasswordHash.Length > 0;
 }
 
 /// <summary>Company details, branding and pricing defaults. There is exactly one row (Id 1).</summary>
