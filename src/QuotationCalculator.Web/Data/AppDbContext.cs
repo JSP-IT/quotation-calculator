@@ -21,6 +21,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(u => u.Email).IsUnique();
             e.Property(u => u.DisplayName).HasMaxLength(100);
             e.Property(u => u.SecurityStamp).HasMaxLength(64);
+            e.Property(u => u.OidcSubject).HasMaxLength(255);
+            e.HasIndex(u => u.OidcSubject).IsUnique();
         });
 
         modelBuilder.Entity<CompanySettings>(e =>

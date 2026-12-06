@@ -13,9 +13,11 @@ using QuotationCalculator.Web.Data;
 using QuotationCalculator.Web.Endpoints;
 using QuotationCalculator.Web.Localization;
 using QuotationCalculator.Web.Services;
+using QuotationCalculator.Web.Suite;
 
 var builder = WebApplication.CreateBuilder(args);
 var options = builder.Configuration.GetSection(AppOptions.Section).Get<AppOptions>() ?? new AppOptions();
+var suite = SuiteSettings.Load(builder.Configuration);
 var dataDirectory = Path.GetFullPath(options.DataDirectory, builder.Environment.ContentRootPath);
 Directory.CreateDirectory(dataDirectory);
 if (!OperatingSystem.IsWindows())
@@ -24,6 +26,7 @@ if (!OperatingSystem.IsWindows())
 }
 
 builder.Services.AddSingleton(options);
+builder.Services.AddSingleton(suite);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContextFactory<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? $"Data Source={Path.Combine(dataDirectory, "quotations.db")}"));
@@ -40,12 +43,14 @@ builder.Services.AddScoped<QuoteService>();
 builder.Services.AddSingleton<Localizer>();
 builder.Services.AddScoped<CookieSessionEvents>();
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
     {
         o.Cookie.Name = "qc_auth";
         o.Cookie.HttpOnly = true;
-        o.Cookie.SameSite = SameSiteMode.Strict;
+        // With single sign-on the session starts on the provider's cross-site redirect back to the app, so the browser
+        // would not send a Strict cookie on the first page after it.
+        o.Cookie.SameSite = suite.Enabled ? SameSiteMode.Lax : SameSiteMode.Strict;
         o.Cookie.SecurePolicy = options.SecureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
         o.LoginPath = "/login";
         o.AccessDeniedPath = "/";
@@ -54,6 +59,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.SlidingExpiration = true;
         o.EventsType = typeof(CookieSessionEvents);
     });
+if (suite.Enabled)
+{
+    authentication.AddSingleSignOn(suite, options.SecureCookies);
+}
+
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingAuthStateProvider>();
@@ -116,7 +126,7 @@ if (!app.Environment.IsDevelopment())
     }
 }
 
-app.UseSecurityHeaders();
+app.UseSecurityHeaders(suite.IssuerOrigin);
 // Friendly 404 pages for page requests only. Re-executing a rejected POST would replay its form through the
 // antiforgery check and turn a 400 into a 500.
 app.UseWhen(
@@ -124,12 +134,14 @@ app.UseWhen(
     branch => branch.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
 app.UseRequestLocalization();
 app.UseRateLimiter();
+app.UseLocalLoginGuard(suite);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapAppEndpoints();
+app.MapSingleSignOn();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

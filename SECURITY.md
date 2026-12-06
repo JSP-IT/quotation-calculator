@@ -28,14 +28,18 @@ could be triggered on purpose, and denial of service through a single request.
   a signed-in user. Passwords are hashed with the ASP.NET Core Identity password hasher (PBKDF2 with a per-password
   salt) and must be at least 10 characters. After five failed sign-ins the account is locked for 15 minutes;
   sign-in and setup are limited to 10 attempts per minute per IP address. The response does not reveal whether an
-  account exists.
+  account exists. With single sign-on (`OIDC_ISSUER`), sign-in uses the OpenID Connect authorization code flow with
+  PKCE, `state` and `nonce`, and ID tokens are checked for their signature, issuer, audience, expiry and nonce; the
+  suite summary endpoint accepts only signed access tokens whose audience includes the application's client.
 - **Sessions:** encrypted, `HttpOnly`, `SameSite=Strict` cookies (`Secure` when
-  `QuotationCalculator__SecureCookies=true`), expiring after 8 hours of inactivity. Each user has a security stamp
+  `QuotationCalculator__SecureCookies=true`), expiring after 8 hours of inactivity. With single sign-on the session
+  cookie is `SameSite=Lax`, because the session starts on the provider's cross-site redirect back to the application. Each user has a security stamp
   that changes when their password, role or active state changes; sessions are checked against it on every request
   and every minute in the interactive editor, so they end promptly.
 - **Authorization:** roles (user, administrator) are checked on the server. Settings, branding, VAT rates and users
   are administrator-only. There is always at least one active administrator.
-- **CSRF:** every form carries an anti-forgery token, and cookies are `SameSite=Strict`.
+- **CSRF:** every form carries an anti-forgery token, and cookies are `SameSite=Strict` (`Lax` with single sign-on,
+  which still keeps them out of cross-site form posts).
 - **Input validation:** every amount, quantity, percentage, VAT rate, text length and email address is validated
   in the service layer before saving. Logos must be PNG or JPEG files (checked by content) of at most 512 KB.
   Database access uses EF Core with parameters only.
@@ -56,7 +60,7 @@ could be triggered on purpose, and denial of service through a single request.
 - Do not expose the container port directly to the internet; the example `docker-compose.yml` binds to
   `127.0.0.1`.
 - Complete the first-run setup immediately after deployment: until the first administrator exists, anyone who can
-  reach the application can create it.
+  reach the application can create it. With single sign-on only (`AUTH_LOCAL_LOGIN=false`) there is no setup page.
 - Never enable `SeedDemoData` or use the sample accounts (`*@example.com`) in production.
 - Keep the database and its backups on encrypted storage and restrict who can read them. SQLite does not encrypt
   the file itself.

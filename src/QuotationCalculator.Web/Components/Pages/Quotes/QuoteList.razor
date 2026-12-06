@@ -17,11 +17,15 @@
     </div>
     <div class="field inline">
         <label for="status">@L["field.Status"]</label>
-        <select id="status" @bind="statusFilter" @bind:after="LoadAsync">
+        <select id="status" @bind="Filter" @bind:after="LoadAsync">
             <option value="">@L["quotes.allStatuses"]</option>
             @foreach (var s in Enum.GetValues<QuoteStatus>())
             {
                 <option value="@s">@L["status." + s]</option>
+            }
+            @foreach (var v in Enum.GetValues<QuoteView>())
+            {
+                <option value="@v">@L["quotes.view." + v]</option>
             }
         </select>
     </div>
@@ -34,7 +38,7 @@
 else if (quotes.Count == 0)
 {
     <div class="empty-state">
-        <p>@(string.IsNullOrWhiteSpace(search) && statusFilter is null ? L["quotes.empty"] : L["common.noMatches"])</p>
+        <p>@(string.IsNullOrWhiteSpace(search) && string.IsNullOrEmpty(Filter) ? L["quotes.empty"] : L["common.noMatches"])</p>
     </div>
 }
 else
@@ -75,7 +79,10 @@ else
     private List<QuoteSummary>? quotes;
     private CompanySettings? company;
     private string? search;
-    private QuoteStatus? statusFilter;
+
+    /// <summary>A status or a view such as "ExpiringSoon"; links (from the suite dashboard, for example) set it with ?status=.</summary>
+    [SupplyParameterFromQuery(Name = "status")]
+    private string? Filter { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -83,5 +90,21 @@ else
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => quotes = await Quotes.ListAsync(search, statusFilter);
+    private async Task LoadAsync()
+    {
+        if (Enum.TryParse<QuoteView>(Filter, out var view) && Enum.IsDefined(view))
+        {
+            quotes = await Quotes.ListAsync(view, search);
+            return;
+        }
+
+        if (!Enum.TryParse<QuoteStatus>(Filter, out var status) || !Enum.IsDefined(status))
+        {
+            Filter = null;
+            quotes = await Quotes.ListAsync(search);
+            return;
+        }
+
+        quotes = await Quotes.ListAsync(search, status);
+    }
 }

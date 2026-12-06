@@ -5,6 +5,7 @@
 @using Microsoft.AspNetCore.Authentication.Cookies
 @using Microsoft.EntityFrameworkCore
 @inject UserService Users
+@inject SuiteSettings Suite
 @inject SettingsService Settings
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TimeProvider Clock
@@ -67,7 +68,8 @@
     protected override async Task OnInitializedAsync()
     {
         Input ??= new();
-        if (await Users.AnyUsersAsync())
+        // With single sign-on only the first person with the admin role administers the app; there is no setup.
+        if (!Suite.LocalLogin || await Users.AnyUsersAsync())
         {
             Navigation.NavigateTo("login");
             return;
@@ -78,6 +80,11 @@
 
     private async Task CreateAsync()
     {
+        if (!Suite.LocalLogin)
+        {
+            return;
+        }
+
         var list = new List<FieldError>();
         if (string.IsNullOrWhiteSpace(Input.CompanyName))
         {

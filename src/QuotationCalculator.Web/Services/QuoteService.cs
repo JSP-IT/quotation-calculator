@@ -25,6 +25,22 @@ public sealed record QuoteSummary(
     public bool IsExpired(DateOnly today) => Status == QuoteStatus.Sent && ValidUntil < today;
 }
 
+/// <summary>Views of the quotation list beyond the plain statuses, used by the list page and the suite summary.</summary>
+public enum QuoteView
+{
+    /// <summary>Sent and still valid: waiting for the customer's answer.</summary>
+    AwaitingAnswer,
+
+    /// <summary>Sent and valid for at most <see cref="QuoteService.ExpiringSoonDays"/> more days.</summary>
+    ExpiringSoon,
+
+    /// <summary>Sent and past their validity.</summary>
+    Expired,
+
+    /// <summary>Accepted, issued this calendar month.</summary>
+    AcceptedThisMonth,
+}
+
 public sealed record DashboardStats(
     IReadOnlyDictionary<QuoteStatus, int> CountByStatus,
     decimal OpenValue,
@@ -37,6 +53,9 @@ public sealed record DashboardStats(
 public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, SettingsService settings, TimeProvider clock)
 {
     public const int MaxScenarios = 10;
+
+    /// <summary>A sent quotation is "expiring soon" when it is valid for at most this many more days.</summary>
+    public const int ExpiringSoonDays = 7;
 
     public DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
@@ -61,6 +80,26 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
             .Select(q => new QuoteSummary(q.Id, q.Number, q.Title, q.Customer != null ? q.Customer.Name : null, q.Status, q.IssueDate,
                 q.ValidUntil, q.CurrencyCode, q.CurrencyDecimals, q.NetTotal, q.TotalIncludingVat, q.Profit, q.MarginPercent))
             .ToListAsync(ct);
+    }
+
+    /// <summary>The quotations of a view, newest first.</summary>
+    public async Task<List<QuoteSummary>> ListAsync(QuoteView view, string? search = null, CancellationToken ct = default)
+    {
+        var today = Today;
+        return [.. (await ListAsync(search, ct: ct)).Where(q => InView(q, view, today))];
+    }
+
+    public static bool InView(QuoteSummary quote, QuoteView view, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        return view switch
+        {
+            QuoteView.AwaitingAnswer => quote.Status == QuoteStatus.Sent && !quote.IsExpired(today),
+            QuoteView.ExpiringSoon => quote.Status == QuoteStatus.Sent && !quote.IsExpired(today) && quote.ValidUntil <= today.AddDays(ExpiringSoonDays),
+            QuoteView.Expired => quote.IsExpired(today),
+            QuoteView.AcceptedThisMonth => quote.Status == QuoteStatus.Accepted && quote.IssueDate.Year == today.Year && quote.IssueDate.Month == today.Month,
+            _ => false,
+        };
     }
 
     public async Task<DashboardStats> GetDashboardAsync(CancellationToken ct = default)

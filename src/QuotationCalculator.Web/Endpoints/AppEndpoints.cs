@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using QuotationCalculator.Web.Localization;
 using QuotationCalculator.Web.Pdf;
 using QuotationCalculator.Web.Services;
+using QuotationCalculator.Web.Suite;
 
 namespace QuotationCalculator.Web.Endpoints;
 
@@ -14,10 +15,13 @@ public static class AppEndpoints
     {
         app.MapGet("/health", () => Results.Text("ok")).AllowAnonymous();
 
-        app.MapPost("/account/logout", async (HttpContext http, [FromForm] string? returnUrl) =>
+        app.MapPost("/account/logout", async (HttpContext http, SuiteSettings suite, [FromForm] string? returnUrl) =>
         {
+            var idToken = suite.Enabled ? await SingleSignOn.SessionIdTokenAsync(http) : null;
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Results.LocalRedirect("/login");
+            // A single sign-on session also ends at the provider, which then returns to the start page.
+            var endSession = await SingleSignOn.EndSessionUrlAsync(http, suite, idToken);
+            return endSession is null ? Results.LocalRedirect("/login") : Results.Redirect(endSession);
         });
 
         app.MapGet("/culture/{language}", (HttpContext http, string language, string? returnUrl) =>
@@ -66,6 +70,29 @@ public static class AppEndpoints
             var pdf = QuotePdfRenderer.Render(quote, result, await settings.GetAsync(ct), language);
             return Results.File(pdf, "application/pdf", download == true ? FileName(quote.Number) : null);
         }).RequireAuthorization();
+    }
+
+    /// <summary>
+    /// With single sign-on only (AUTH_LOCAL_LOGIN=false) there is no first-run setup page and no password sign-in:
+    /// people are managed at the provider.
+    /// </summary>
+    public static IApplicationBuilder UseLocalLoginGuard(this IApplicationBuilder app, SuiteSettings suite)
+    {
+        ArgumentNullException.ThrowIfNull(suite);
+        return suite.LocalLogin
+            ? app
+            : app.Use(async (context, next) =>
+            {
+                var path = context.Request.Path;
+                if (path.Equals("/setup", StringComparison.OrdinalIgnoreCase)
+                    || (path.Equals("/login", StringComparison.OrdinalIgnoreCase) && !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+
+                await next();
+            });
     }
 
     /// <summary>Allows only local paths such as "/quotes/1"; anything else goes to the start page.</summary>

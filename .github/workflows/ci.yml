@@ -68,3 +68,7 @@ jobs:
           test "$(docker inspect -f '{{.Config.User}}' qc)" != ""
           test "$(docker exec qc id -u)" != "0"
           docker rm -f qc
+      - name: Build the arm64 image as the release does
+        run: |
+          docker buildx create --name ci --use
+          docker buildx build --platform linux/arm64 .
