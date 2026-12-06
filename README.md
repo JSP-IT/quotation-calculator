@@ -14,7 +14,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.2.0.** Adds single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration. See the [changelog](CHANGELOG.md).
+> **Status: v0.2.1.** Single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration; with single sign-on only, the sign-in page goes straight to the provider. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -98,18 +98,18 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.2.0`, or `0.2` for the latest 0.2 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.2.1`, or `0.2` for the latest 0.2 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-1. Download `quotation-calculator-v0.2.0.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.2.1.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.2.0
+   cd quotation-calculator-v0.2.1
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -240,8 +240,11 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   the application stays out.
 - **Single sign-on only.** With `AUTH_LOCAL_LOGIN=false` there is no password sign-in and no first-run setup page:
   people, passwords and roles are managed at the provider. The first person with the `admin` role administers the
-  application.
-- **Signing out** also ends the session at the provider.
+  application. The sign-in page goes straight to the provider, so a person who is already signed in there gets in
+  without a click. The page stays, with its button, after signing out, when it shows a message, and when it already
+  went to the provider within the last minute.
+- **Signing out** also ends the session at the provider, which returns to the application: its sign-in page says
+  that you have signed out.
 - **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the numbers of draft quotations,
   sent quotations awaiting an answer, quotations expiring within 7 days and quotations accepted this month, each
   linked to the filtered quotation list. It accepts only the provider's access tokens whose audience includes the

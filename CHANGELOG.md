@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-06
+
+Signing in from JSP Business Suite without a click.
+
+### Changed
+
+- With single sign-on on and password sign-in off (`AUTH_LOCAL_LOGIN=false`), the sign-in page goes straight to
+  single sign-on, so a person already signed in to JSP Business Suite gets in without a click. After signing out
+  the page stays, with a notice; it also stays when it already did this within the last minute.
+
 ## [0.2.0] - 2026-12-06
 
 Single sign-on and JSP Business Suite integration.
@@ -65,6 +75,7 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/JSP-IT/quotation-calculator/releases/tag/v0.1.0

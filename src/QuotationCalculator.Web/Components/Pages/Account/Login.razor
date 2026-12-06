@@ -6,6 +6,7 @@
 @using QuotationCalculator.Web.Endpoints
 @inject UserService Users
 @inject SuiteSettings Suite
+@inject AppOptions Options
 @inject NavigationManager Navigation
 
 <PageTitle>@L["login.title"] · @L["app.name"]</PageTitle>
@@ -15,6 +16,10 @@
 @if (Changed == 1 && message is null)
 {
     <div class="alert alert-success" role="status">@L["login.passwordChanged"]</div>
+}
+@if (signedOut)
+{
+    <div class="alert alert-success" role="status">@L["login.signedOut"]</div>
 }
 @if (message is not null)
 {
@@ -62,6 +67,7 @@
     private int? Changed { get; set; }
 
     private string? message;
+    private bool signedOut;
 
     protected override async Task OnInitializedAsync()
     {
@@ -76,6 +82,15 @@
             else if (Suite.LocalLogin && !await Users.AnyUsersAsync())
             {
                 Navigation.NavigateTo("setup");
+            }
+            else if (AppEndpoints.TakeSignedOut(HttpContext, Options))
+            {
+                // After signing out the page stays, with its notice: the provider's session has ended too.
+                signedOut = true;
+            }
+            else if (Changed is null && SingleSignOn.AutomaticSignInUrl(HttpContext, Suite, Options, Input.ReturnUrl) is { } sso)
+            {
+                Navigation.NavigateTo(sso, forceLoad: true);
             }
         }
     }

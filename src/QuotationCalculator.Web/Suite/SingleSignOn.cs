@@ -28,6 +28,9 @@ public static partial class SingleSignOn
     public const string LoginPath = "/auth/oidc/login";
     public const string CallbackPath = "/auth/oidc/callback";
 
+    /// <summary>Set for a minute when the sign-in page has sent the browser to single sign-on by itself.</summary>
+    public const string AutoRedirectCookie = "qc_sso_auto";
+
     private const string IdTokenName = "id_token";
 
     public static AuthenticationBuilder AddSingleSignOn(this AuthenticationBuilder builder, SuiteSettings suite, bool secureCookies)
@@ -129,6 +132,25 @@ public static partial class SingleSignOn
         }).AllowAnonymous();
 
         app.MapSuiteSummary();
+    }
+
+    /// <summary>
+    /// With single sign-on only, the sign-in page has nothing to offer but the single sign-on button, so it starts single
+    /// sign-on by itself: a person who has a session at the provider gets in without a click. Returns the address to
+    /// go to, or null to show the page: password sign-in is on, or the page already did this within the last minute
+    /// (which stops a loop if the session cookie is not kept). The caller leaves out the pages with a message.
+    /// </summary>
+    public static string? AutomaticSignInUrl(HttpContext http, SuiteSettings suite, AppOptions options, string? returnUrl)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(suite);
+        if (suite.LocalLogin || http.Request.Cookies.ContainsKey(AutoRedirectCookie))
+        {
+            return null;
+        }
+
+        http.Response.Cookies.Append(AutoRedirectCookie, "1", AppEndpoints.FlashCookie(http, options, TimeSpan.FromSeconds(60)));
+        return LoginPath + "?next=" + Uri.EscapeDataString(AppEndpoints.SafeReturnUrl(returnUrl));
     }
 
     /// <summary>
