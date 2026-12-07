@@ -361,7 +361,8 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
     internal static async Task<string> NextNumberAsync(AppDbContext db, string prefix, int year, CancellationToken ct)
     {
         var start = $"{prefix}-{year.ToString(CultureInfo.InvariantCulture)}-";
-        var numbers = await db.Quotations.AsNoTracking().Where(q => q.Number.StartsWith(start)).Select(q => q.Number).ToListAsync(ct);
+        // Demo quotations have numbers of their own and never move the real numbering.
+        var numbers = await db.Quotations.AsNoTracking().Where(q => !q.IsDemo && q.Number.StartsWith(start)).Select(q => q.Number).ToListAsync(ct);
         var max = numbers
             .Select(n => int.TryParse(n.AsSpan(start.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : 0)
             .DefaultIfEmpty(0)

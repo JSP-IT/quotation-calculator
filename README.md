@@ -273,8 +273,9 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   and are coming, a quotation sent and one accepted earlier today, and history. Part of the quotations are the
   administrator's own; the rest belong to three demo colleagues, inactive users with `.invalid` addresses and
   without a password, who can never sign in or be linked by single sign-on. Every demo row is marked as demo in the
-  database, and only marked rows are removed. A real quotation for a demo customer keeps its place without the
-  customer; real data is never changed by adding the demo. The application sends no email, reminders or webhooks,
+  database, and only marked rows are removed. Demo quotations have numbers of their own, such as `DEMO-Q-2026-0001`,
+  so the real numbering neither counts them nor runs into them. A real quotation for a demo customer keeps its place
+  without the customer; real data is never changed by adding the demo. The application sends no email, reminders or webhooks,
   so the demo data can never notify anyone; the suite's summary, feed and agenda show it like real data. See the
   suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 

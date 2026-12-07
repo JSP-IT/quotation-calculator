@@ -59,6 +59,50 @@ public sealed class SuiteDemoDataTests
     }
 }
 
+public sealed class SuiteDemoNumberTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<string> SaveRealAsync(TestServices s)
+    {
+        var id = (await s.Quotes.SaveAsync(TestServices.SampleQuote(), null, Ct)).Value;
+        return (await s.Quotes.GetAsync(id, Ct))!.Number;
+    }
+
+    [Fact]
+    public async Task Demo_quotations_have_their_own_numbers_and_the_real_numbering_goes_on_as_without_them()
+    {
+        // Without demo data the real numbers of 2026 are Q-2026-0001, Q-2026-0002, Q-2026-0003.
+        await using var plain = new TestServices();
+        Assert.Equal(["Q-2026-0001", "Q-2026-0002", "Q-2026-0003"], [await SaveRealAsync(plain), await SaveRealAsync(plain), await SaveRealAsync(plain)]);
+
+        await using var s = new TestServices();
+        var caller = (await s.Users.CreateAsync(new UserInput("boss@example.com", "Boss", UserRole.Admin, "a long enough password"), Ct)).Value!;
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Helsinki");
+        var now = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.FromHours(2));
+        Assert.Equal("Q-2026-0001", await SaveRealAsync(s));
+
+        // The demo quotations of 2026 are numbered DEMO-Q-2026-0001 onwards, also when added again.
+        for (var i = 0; i < 2; i++)
+        {
+            await using var db = await s.DbFactory.CreateDbContextAsync(Ct);
+            await SuiteDemoData.ReplaceAsync(db, caller.Id, new DateOnly(2026, 12, 7), zone, now, "en", Ct);
+            var numbers = await db.Quotations.Where(q => q.IsDemo).OrderBy(q => q.Number).Select(q => q.Number).ToListAsync(Ct);
+            Assert.Equal(20, numbers.Count);
+            Assert.All(numbers, n => Assert.Matches("^DEMO-Q-2026-[0-9]{4}$", n));
+            Assert.Equal("DEMO-Q-2026-0001", numbers[0]);
+        }
+
+        Assert.Equal("Q-2026-0002", await SaveRealAsync(s));
+        await using (var db = await s.DbFactory.CreateDbContextAsync(Ct))
+        {
+            await SuiteDemoData.RemoveAsync(db, Ct);
+        }
+
+        Assert.Equal("Q-2026-0003", await SaveRealAsync(s));
+    }
+}
+
 /// <summary>An app with single sign-on only and no sample data, for the demo data endpoint.</summary>
 public sealed class SuiteDemoFixture : IAsyncDisposable
 {

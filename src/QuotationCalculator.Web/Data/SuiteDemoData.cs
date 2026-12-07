@@ -16,6 +16,9 @@ public static class SuiteDemoData
 {
     public const string EmailDomain = "demo.invalid";
 
+    /// <summary>Put before the app's own quotation number format: DEMO-Q-2026-0001.</summary>
+    public const string NumberPrefix = "DEMO-";
+
     /// <summary>The number of demo rows stored.</summary>
     public static async Task<int> CountAsync(AppDbContext db, CancellationToken ct = default)
     {
@@ -253,11 +256,12 @@ public static class SuiteDemoData
             q.MarginPercent = result.MarginPercent is { } m ? Math.Round(m, 4, MidpointRounding.AwayFromZero) : null;
         }
 
-        // Numbers continue the real numbering of each year, oldest first.
+        // Numbers of their own, DEMO-Q-2026-0001 and so on, oldest first: the real numbering neither counts them nor
+        // meets them, as a real number never starts with DEMO- followed by the real prefix.
         foreach (var year in quotes.GroupBy(q => q.IssueDate.Year))
         {
-            var start = $"{settings.QuoteNumberPrefix}-{year.Key.ToString(CultureInfo.InvariantCulture)}-";
-            var next = int.Parse((await QuoteService.NextNumberAsync(db, settings.QuoteNumberPrefix, year.Key, ct))[start.Length..], CultureInfo.InvariantCulture);
+            var start = $"{NumberPrefix}{settings.QuoteNumberPrefix}-{year.Key.ToString(CultureInfo.InvariantCulture)}-";
+            var next = 1;
             foreach (var q in year.OrderBy(q => q.IssueDate).ThenBy(quotes.IndexOf))
             {
                 q.Number = start + (next++).ToString("0000", CultureInfo.InvariantCulture);
