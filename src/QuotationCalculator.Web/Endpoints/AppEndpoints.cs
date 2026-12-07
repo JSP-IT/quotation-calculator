@@ -11,14 +11,19 @@ namespace QuotationCalculator.Web.Endpoints;
 
 public static class AppEndpoints
 {
+    /// <summary>Set by signing out, for the notice on the next sign-in page.</summary>
+    public const string SignedOutCookie = "qc_signed_out";
+
     public static void MapAppEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/health", () => Results.Text("ok")).AllowAnonymous();
 
-        app.MapPost("/account/logout", async (HttpContext http, SuiteSettings suite, [FromForm] string? returnUrl) =>
+        app.MapPost("/account/logout", async (HttpContext http, SuiteSettings suite, AppOptions options, [FromForm] string? returnUrl) =>
         {
             var idToken = suite.Enabled ? await SingleSignOn.SessionIdTokenAsync(http) : null;
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            // The sign-in page shows a notice for it, also when the provider returns to the start page.
+            http.Response.Cookies.Append(SignedOutCookie, "1", FlashCookie(http, options, TimeSpan.FromMinutes(5)));
             // A single sign-on session also ends at the provider, which then returns to the start page.
             var endSession = await SingleSignOn.EndSessionUrlAsync(http, suite, idToken);
             return endSession is null ? Results.LocalRedirect("/login") : Results.Redirect(endSession);
@@ -93,6 +98,35 @@ public static class AppEndpoints
 
                 await next();
             });
+    }
+
+    /// <summary>Takes the note left by signing out: true once, on the first sign-in page after it.</summary>
+    public static bool TakeSignedOut(HttpContext http, AppOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        if (!http.Request.Cookies.ContainsKey(SignedOutCookie))
+        {
+            return false;
+        }
+
+        http.Response.Cookies.Delete(SignedOutCookie, FlashCookie(http, options, TimeSpan.Zero));
+        return true;
+    }
+
+    /// <summary>A short-lived HttpOnly cookie for a note between two requests, secure like the session cookie.</summary>
+    public static CookieOptions FlashCookie(HttpContext http, AppOptions options, TimeSpan maxAge)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(options);
+        return new CookieOptions
+        {
+            MaxAge = maxAge,
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = options.SecureCookies || http.Request.IsHttps,
+            Path = "/",
+            IsEssential = true,
+        };
     }
 
     /// <summary>Allows only local paths such as "/quotes/1"; anything else goes to the start page.</summary>

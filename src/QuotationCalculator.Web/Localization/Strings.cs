@@ -46,6 +46,7 @@ internal static class Strings
         ["login.invalid"] = "The e-mail address or password is incorrect.",
         ["login.locked"] = "Too many failed attempts. The account is locked for 15 minutes.",
         ["login.passwordChanged"] = "Your password was changed. Sign in with the new password.",
+        ["login.signedOut"] = "You have signed out.",
 
         ["setup.title"] = "Set up Quotation Calculator",
         ["setup.intro"] = "Create the administrator account. You can add more users and complete the company details later.",
@@ -399,6 +400,7 @@ internal static class Strings
         ["login.invalid"] = "Sähköpostiosoite tai salasana on väärin.",
         ["login.locked"] = "Liian monta epäonnistunutta yritystä. Tili on lukittu 15 minuutiksi.",
         ["login.passwordChanged"] = "Salasanasi vaihdettiin. Kirjaudu uudella salasanalla.",
+        ["login.signedOut"] = "Olet kirjautunut ulos.",
 
         ["setup.title"] = "Tarjouslaskurin käyttöönotto",
         ["setup.intro"] = "Luo pääkäyttäjän tunnus. Voit lisätä käyttäjiä ja täydentää yrityksen tiedot myöhemmin.",

@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using QuotationCalculator.Web.Endpoints;
 using QuotationCalculator.Web.Suite;
 
 namespace QuotationCalculator.Web.Tests;
@@ -452,6 +453,8 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
     public async Task Without_local_login_there_are_no_passwords_setup_or_user_creation()
     {
         var client = app.Client();
+        // The first visit goes on to single sign-on by itself; within a minute the page is shown.
+        Assert.StartsWith(SingleSignOn.LoginPath, Html.Location(await client.GetAsync(new Uri("/login", UriKind.Relative), Ct)), StringComparison.Ordinal);
         var login = await client.GetStringAsync(new Uri("/login", UriKind.Relative), Ct);
         Assert.DoesNotContain("type=\"password\"", login, StringComparison.Ordinal);
         Assert.Contains("Kirjaudu: JSP Business Suite", login, StringComparison.Ordinal);
@@ -481,6 +484,89 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
 
         // The header links back to the suite.
         Assert.Contains("href=\"http://suite.example.test/\"", users, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_sign_in_page_goes_straight_to_single_sign_on_once_a_minute()
+    {
+        var client = app.Client();
+        var login = await client.GetAsync(new Uri("/login", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        Assert.Equal("/auth/oidc/login?next=%2F", Html.Location(login));
+        var guard = Assert.Single(login.Headers.GetValues("Set-Cookie"), c => c.StartsWith(SingleSignOn.AutoRedirectCookie + "=", StringComparison.Ordinal));
+        foreach (var part in new[] { "max-age=60", "httponly", "samesite=lax", "path=/" })
+        {
+            Assert.Contains(part, guard, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Within the minute the page is shown with its button, so a lost session cookie cannot cause a loop.
+        var again = await client.GetAsync(new Uri("/login", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Contains("Kirjaudu: JSP Business Suite", await TextAsync(again), StringComparison.Ordinal);
+
+        // A protected page leads through the sign-in page to single sign-on and, after it, back to the page.
+        var browser = app.Client();
+        var page = await browser.GetAsync(new Uri("/quotes?status=Draft", UriKind.Relative), Ct);
+        Assert.Equal("/login?returnUrl=%2Fquotes%3Fstatus%3DDraft", Html.Location(page));
+        var redirected = await browser.GetAsync(new Uri(Html.Location(page), UriKind.Relative), Ct);
+        Assert.Equal("/auth/oidc/login?next=%2Fquotes%3Fstatus%3DDraft", Html.Location(redirected));
+        var start = await browser.GetAsync(new Uri(Html.Location(redirected), UriKind.Relative), Ct);
+        var query = QueryHelpers.ParseQuery(start.Headers.Location!.Query).ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
+        var claims = FakeOidcProvider.Person("sub-auto", "auto@example.com", "user");
+        claims["nonce"] = query["nonce"];
+        var code = provider.IssueCode(provider.Sign(claims), query["code_challenge"]);
+        var callback = await browser.GetAsync(new Uri($"/auth/oidc/callback?code={code}&state={Uri.EscapeDataString(query["state"])}", UriKind.Relative), Ct);
+        Assert.Equal("/quotes?status=Draft", Html.Location(callback));
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(new Uri("/quotes?status=Draft", UriKind.Relative), Ct)).StatusCode);
+        // A signed-in person is sent on as before.
+        Assert.Equal("/quotes", Html.Location(await browser.GetAsync(new Uri("/login?returnUrl=%2Fquotes", UriKind.Relative), Ct)));
+
+        // Only local paths are passed on.
+        foreach (var unsafeUrl in new[] { "//evil.example", "https://evil.example", "/\\evil.example" })
+        {
+            var response = await app.Client().GetAsync(new Uri("/login?returnUrl=" + Uri.EscapeDataString(unsafeUrl), UriKind.Relative), Ct);
+            Assert.Equal("/auth/oidc/login?next=%2F", Html.Location(response));
+        }
+    }
+
+    [Fact]
+    public async Task Pages_with_a_message_are_shown_instead_of_going_to_single_sign_on()
+    {
+        var changed = await app.Client().GetAsync(new Uri("/login?changed=1", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Contains("Salasanasi vaihdettiin", await TextAsync(changed), StringComparison.Ordinal);
+
+        // A failed single sign-on shows its message with a way back, and does not start again by itself.
+        var (client, query) = await StartAsync(app);
+        var failed = await client.GetAsync(new Uri($"/auth/oidc/callback?code=unknown&state={Uri.EscapeDataString(query["state"])}", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, failed.StatusCode);
+        var text = await TextAsync(failed);
+        Assert.Contains("Kertakirjautuminen ei onnistunut", text, StringComparison.Ordinal);
+        Assert.Contains("href=\"/login\"", text, StringComparison.Ordinal);
+        Assert.Null(failed.Headers.Location);
+    }
+
+    [Fact]
+    public async Task After_signing_out_the_sign_in_page_stays_with_a_notice()
+    {
+        var (client, _) = await SignInAsync(app, provider, FakeOidcProvider.Person("sub-bye", "bye@example.com", "user"));
+        var page = await client.GetStringAsync(new Uri("/quotes", UriKind.Relative), Ct);
+        var signedOut = await client.PostAsync(new Uri("/account/logout", UriKind.Relative),
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Html.HiddenFields(page)["__RequestVerificationToken"] }), Ct);
+        Assert.StartsWith(FakeOidcProvider.EndSessionEndpoint + "?", signedOut.Headers.Location!.AbsoluteUri, StringComparison.Ordinal);
+        var note = Assert.Single(signedOut.Headers.GetValues("Set-Cookie"), c => c.StartsWith(AppEndpoints.SignedOutCookie + "=", StringComparison.Ordinal));
+        Assert.Contains("httponly", note, StringComparison.OrdinalIgnoreCase);
+
+        // The provider returns to the start page, which leads to the sign-in page: it stays, with the notice.
+        var start = await client.GetAsync(new Uri("/", UriKind.Relative), Ct);
+        var login = await client.GetAsync(new Uri(Html.Location(start), UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var text = await TextAsync(login);
+        Assert.Contains("Olet kirjautunut ulos.", text, StringComparison.Ordinal);
+        Assert.Contains("Kirjaudu: JSP Business Suite", text, StringComparison.Ordinal);
+
+        // The notice is shown once; the next visit goes to single sign-on again.
+        Assert.Equal("/auth/oidc/login?next=%2F", Html.Location(await client.GetAsync(new Uri("/login", UriKind.Relative), Ct)));
     }
 
     [Fact]
@@ -617,6 +703,9 @@ public sealed class SingleSignOnWithPasswordsTests(AppFactoryFixture plain) : IC
         var signedOut = await client.PostAsync(new Uri("/account/logout", UriKind.Relative),
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }), Ct);
         Assert.Equal("/login", Html.Location(signedOut));
+        var afterSignOut = WebUtility.HtmlDecode(await client.GetStringAsync(new Uri("/login", UriKind.Relative), Ct));
+        Assert.Contains("Olet kirjautunut ulos.", afterSignOut, StringComparison.Ordinal);
+        Assert.Contains("type=\"password\"", afterSignOut, StringComparison.Ordinal);
 
         var (sso, callback) = await SingleSignOnTests.SignInAsync(app, provider, FakeOidcProvider.Person("sub-both", "both@example.com", "user"));
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
