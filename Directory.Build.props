@@ -8,7 +8,7 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <Authors>JSP-IT</Authors>
     <Copyright>Copyright (c) 2026 JSP-IT</Copyright>
     <InvariantGlobalization>false</InvariantGlobalization>

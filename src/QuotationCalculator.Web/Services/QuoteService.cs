@@ -19,7 +19,8 @@ public sealed record QuoteSummary(
     decimal NetTotal,
     decimal TotalIncludingVat,
     decimal Profit,
-    decimal? MarginPercent)
+    decimal? MarginPercent,
+    DateTimeOffset? StatusChangedAt = null)
 {
     /// <summary>A sent quotation whose validity has ended.</summary>
     public bool IsExpired(DateOnly today) => Status == QuoteStatus.Sent && ValidUntil < today;
@@ -78,7 +79,7 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         return await query
             .OrderByDescending(q => q.IssueDate).ThenByDescending(q => q.Id)
             .Select(q => new QuoteSummary(q.Id, q.Number, q.Title, q.Customer != null ? q.Customer.Name : null, q.Status, q.IssueDate,
-                q.ValidUntil, q.CurrencyCode, q.CurrencyDecimals, q.NetTotal, q.TotalIncludingVat, q.Profit, q.MarginPercent))
+                q.ValidUntil, q.CurrencyCode, q.CurrencyDecimals, q.NetTotal, q.TotalIncludingVat, q.Profit, q.MarginPercent, q.StatusChangedAt))
             .ToListAsync(ct);
     }
 
@@ -243,6 +244,11 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
             db.QuoteScenarios.RemoveRange(quote.Scenarios);
         }
 
+        if (quote.Id == 0 || quote.Status != input.Status)
+        {
+            quote.StatusChangedAt = now;
+        }
+
         quote.Title = input.Title.Trim();
         quote.CustomerId = input.CustomerId;
         quote.Status = input.Status;
@@ -268,6 +274,7 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
             PricingValue = l.PricingValue,
             DiscountPercent = l.DiscountPercent,
             VatRatePercent = l.VatRatePercent,
+            IsDemo = quote.IsDemo,
         })];
         quote.Scenarios = [.. input.Scenarios.Select((s, i) => new QuoteScenario
         {
@@ -278,6 +285,7 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
             OverrideDiscount = s.OverrideDiscount,
             DiscountType = s.DiscountType,
             DiscountValue = s.DiscountType == DiscountType.None ? 0m : s.DiscountValue,
+            IsDemo = quote.IsDemo,
         })];
         quote.NetTotal = result.NetTotal;
         quote.TotalIncludingVat = result.TotalIncludingVat;

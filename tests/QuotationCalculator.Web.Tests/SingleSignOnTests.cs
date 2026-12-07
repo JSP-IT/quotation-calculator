@@ -719,6 +719,10 @@ public sealed class SingleSignOnWithPasswordsTests(AppFactoryFixture plain) : IC
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/auth/oidc/login", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/summary", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/feed?date=2026-12-07&tz=Europe/Helsinki", UriKind.Relative), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/agenda?from=2026-12-01&to=2026-12-31", UriKind.Relative), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/demo", UriKind.Relative), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(new Uri("/api/suite/demo", UriKind.Relative), null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(new Uri("/api/suite/demo", UriKind.Relative), Ct)).StatusCode);
         var callback = await client.GetAsync(new Uri("/auth/oidc/callback?code=x&state=y", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.NotFound, callback.StatusCode);
 
