@@ -274,8 +274,9 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   administrator's own; the rest belong to three demo colleagues, inactive users with `.invalid` addresses and
   without a password, who can never sign in or be linked by single sign-on. Every demo row is marked as demo in the
   database, and only marked rows are removed. A real quotation for a demo customer keeps its place without the
-  customer; real data is never changed by adding the demo. See the suite's
-  [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+  customer; real data is never changed by adding the demo. The application sends no email, reminders or webhooks,
+  so the demo data can never notify anyone; the suite's summary, feed and agenda show it like real data. See the
+  suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
 ## Architecture
 
