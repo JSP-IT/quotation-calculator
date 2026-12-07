@@ -14,7 +14,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.2.1.** Single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration; with single sign-on only, the sign-in page goes straight to the provider. See the [changelog](CHANGELOG.md).
+> **Status: v0.3.0.** Single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -63,8 +63,8 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Finnish and English**: interface, validation messages, numbers, dates and PDFs. Each quotation has its own
   language, independent of the user's interface language.
 - **Users**: administrators and users, first-run setup, user management and password change.
-- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary for the
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard.
+- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary and a
+  daily feed for the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard.
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
 
@@ -98,18 +98,18 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.2.1`, or `0.2` for the latest 0.2 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.3.0`, or `0.3` for the latest 0.3 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-1. Download `quotation-calculator-v0.2.1.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.3.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.2.1
+   cd quotation-calculator-v0.3.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -220,7 +220,8 @@ always at least one active administrator (with single sign-on, the provider deci
 
 The application can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
 other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
-you: one sign-in for all the suite's apps, and the suite dashboard shows the application's numbers.
+you: one sign-in for all the suite's apps, and the suite dashboard shows the application's numbers and the day's
+quotations.
 
 Register the application at the provider as a confidential client with:
 
@@ -248,7 +249,12 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
 - **Suite summary.** `GET /api/suite/summary` answers the suite dashboard with the numbers of draft quotations,
   sent quotations awaiting an answer, quotations expiring within 7 days and quotations accepted this month, each
   linked to the filtered quotation list. It accepts only the provider's access tokens whose audience includes the
-  application's client. See the suite's
+  application's client.
+- **Suite feed.** `GET /api/suite/feed?date=YYYY-MM-DD&tz=Europe/Helsinki` answers the suite dashboard's "Today"
+  feed with the sent quotations whose validity ends on the day, as all-day items linked to the quotation. Every user
+  sees every quotation, so the feed is the same for both roles; the quotations have no stored times of status
+  changes, so there are no activity items. Without `date` and `tz` the day is today in the server's time zone. The
+  tokens, roles and errors are as for the summary, and a bad `date` or `tz` gives 400. See the suite's
   [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
 ## Architecture
@@ -263,7 +269,7 @@ src/
     Pdf/                        PDF quotation (PDFsharp/MigraDoc, embedded Lato font)
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
-    Suite/                      Single sign-on (OpenID Connect) and the JSP Business Suite summary
+    Suite/                      Single sign-on (OpenID Connect) and the JSP Business Suite summary and feed
 tests/
   QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
   QuotationCalculator.Web.Tests/    Services, components, PDF and HTTP integration tests
