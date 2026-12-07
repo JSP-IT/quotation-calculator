@@ -241,6 +241,7 @@ internal static class Strings
         ["suite.awaitingAnswer"] = "Sent, awaiting an answer",
         ["suite.expiringSoon"] = "Expiring within 7 days",
         ["suite.acceptedThisMonth"] = "Accepted this month",
+        ["suite.feed.validUntil"] = "Quotation validity ends: {0} {1}",
 
         ["role.User"] = "User",
         ["role.Admin"] = "Administrator",
@@ -595,6 +596,7 @@ internal static class Strings
         ["suite.awaitingAnswer"] = "Lähetetty, odottaa vastausta",
         ["suite.expiringSoon"] = "Vanhenee 7 päivän sisällä",
         ["suite.acceptedThisMonth"] = "Hyväksytty tässä kuussa",
+        ["suite.feed.validUntil"] = "Tarjouksen voimassaolo päättyy: {0} {1}",
 
         ["role.User"] = "Käyttäjä",
         ["role.Admin"] = "Pääkäyttäjä",

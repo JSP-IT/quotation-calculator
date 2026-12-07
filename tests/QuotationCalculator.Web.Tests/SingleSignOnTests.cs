@@ -718,6 +718,7 @@ public sealed class SingleSignOnWithPasswordsTests(AppFactoryFixture plain) : IC
         var client = plain.App.Client();
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/auth/oidc/login", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/summary", UriKind.Relative), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/feed?date=2026-12-07&tz=Europe/Helsinki", UriKind.Relative), Ct)).StatusCode);
         var callback = await client.GetAsync(new Uri("/auth/oidc/callback?code=x&state=y", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.NotFound, callback.StatusCode);
 

@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
+The JSP Business Suite dashboard feed.
+
+### Added
+
+- `GET /api/suite/feed`: the day's items and today's activity for the JSP Business Suite dashboard feed.
+- The feed shows the sent quotations whose validity ends on the day (the same for both roles, as every user sees
+  every quotation). There are no activity items: status changes have no stored times.
+
 ## [0.2.1] - 2026-12-06
 
 Signing in from JSP Business Suite without a click.
@@ -75,7 +85,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/JSP-IT/quotation-calculator/releases/tag/v0.1.0

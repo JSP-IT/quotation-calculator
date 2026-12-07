@@ -132,6 +132,7 @@ public static partial class SingleSignOn
         }).AllowAnonymous();
 
         app.MapSuiteSummary();
+        app.MapSuiteFeed();
     }
 
     /// <summary>
