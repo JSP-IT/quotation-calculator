@@ -242,6 +242,9 @@ internal static class Strings
         ["suite.expiringSoon"] = "Expiring within 7 days",
         ["suite.acceptedThisMonth"] = "Accepted this month",
         ["suite.feed.validUntil"] = "Quotation validity ends: {0} {1}",
+        ["suite.feed.sent"] = "Quotation sent: {0} {1}",
+        ["suite.feed.accepted"] = "Quotation accepted: {0} {1}",
+        ["suite.feed.rejected"] = "Quotation rejected: {0} {1}",
 
         ["role.User"] = "User",
         ["role.Admin"] = "Administrator",
@@ -597,6 +600,9 @@ internal static class Strings
         ["suite.expiringSoon"] = "Vanhenee 7 päivän sisällä",
         ["suite.acceptedThisMonth"] = "Hyväksytty tässä kuussa",
         ["suite.feed.validUntil"] = "Tarjouksen voimassaolo päättyy: {0} {1}",
+        ["suite.feed.sent"] = "Tarjous lähetetty: {0} {1}",
+        ["suite.feed.accepted"] = "Tarjous hyväksytty: {0} {1}",
+        ["suite.feed.rejected"] = "Tarjous hylätty: {0} {1}",
 
         ["role.User"] = "Käyttäjä",
         ["role.Admin"] = "Pääkäyttäjä",

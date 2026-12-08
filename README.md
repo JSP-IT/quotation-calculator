@@ -14,7 +14,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.3.0.** Single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today. See the [changelog](CHANGELOG.md).
+> **Status: v0.4.0.** Single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -63,8 +63,9 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Finnish and English**: interface, validation messages, numbers, dates and PDFs. Each quotation has its own
   language, independent of the user's interface language.
 - **Users**: administrators and users, first-run setup, user management and password change.
-- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary and a
-  daily feed for the [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard.
+- **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, a daily
+  feed, an agenda of deadlines and removable demo data for
+  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
 
@@ -98,18 +99,18 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.3.0`, or `0.3` for the latest 0.3 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.4.0`, or `0.4` for the latest 0.4 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-1. Download `quotation-calculator-v0.3.0.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.4.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.3.0
+   cd quotation-calculator-v0.4.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -137,6 +138,10 @@ below the minimum margin.
 | `user@example.com` | `user-demo-2026` | User |
 
 The sample VAT rates are examples only. **Never use the demo accounts in production.**
+
+This sample data is not marked and stays like any other data. The
+[JSP Business Suite](#single-sign-on-and-jsp-business-suite) has its own demo data, which an administrator can add
+to a running installation and remove again.
 
 ## Usage
 
@@ -220,8 +225,8 @@ always at least one active administrator (with single sign-on, the provider deci
 
 The application can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
 other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
-you: one sign-in for all the suite's apps, and the suite dashboard shows the application's numbers and the day's
-quotations.
+you: one sign-in for all the suite's apps, the suite dashboard shows the application's numbers and the day's
+quotations, and the suite's calendars show the quotations' deadlines.
 
 Register the application at the provider as a confidential client with:
 
@@ -251,11 +256,28 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   linked to the filtered quotation list. It accepts only the provider's access tokens whose audience includes the
   application's client.
 - **Suite feed.** `GET /api/suite/feed?date=YYYY-MM-DD&tz=Europe/Helsinki` answers the suite dashboard's "Today"
-  feed with the sent quotations whose validity ends on the day, as all-day items linked to the quotation. Every user
-  sees every quotation, so the feed is the same for both roles; the quotations have no stored times of status
-  changes, so there are no activity items. Without `date` and `tz` the day is today in the server's time zone. The
-  tokens, roles and errors are as for the summary, and a bad `date` or `tz` gives 400. See the suite's
-  [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+  feed with the sent quotations whose validity ends on the day, as all-day items linked to the quotation, and, as
+  activity, the quotations sent, accepted or rejected during the day. Every user sees every quotation, so the feed
+  is the same for both roles. The time of a status change is stored from version 0.4.0 on; quotations saved before
+  have none and show no activity. Without `date` and `tz` the day is today in the server's time zone. The tokens,
+  roles and errors are as for the summary, and a bad `date` or `tz` gives 400.
+- **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=Europe/Helsinki` answers the suite's
+  calendars with the feed's agenda items for every day of the range: the sent quotations whose validity ends on the
+  day, with the same ids as in the feed. `from` and `to` are required and the range is at most 92 days; `tz` is
+  optional. At most 500 items, sorted by time. The access rules are those of the feed, and a bad range or `tz` gives
+  400.
+- **Suite demo data.** `GET /api/suite/demo` tells whether the suite's demo data is there (any role);
+  `POST /api/suite/demo?tz=Europe/Helsinki` replaces it with a fresh set and `DELETE /api/suite/demo` removes it
+  (`admin` only, otherwise 403). The demo is a fictitious renovation company's eight customers and twenty
+  quotations, in the language of `Accept-Language`, dated relative to today: deadlines that have passed, end today
+  and are coming, a quotation sent and one accepted earlier today, and history. Part of the quotations are the
+  administrator's own; the rest belong to three demo colleagues, inactive users with `.invalid` addresses and
+  without a password, who can never sign in or be linked by single sign-on. Every demo row is marked as demo in the
+  database, and only marked rows are removed. Demo quotations have numbers of their own, such as `DEMO-Q-2026-0001`,
+  so the real numbering neither counts them nor runs into them. A real quotation for a demo customer keeps its place
+  without the customer; real data is never changed by adding the demo. The application sends no email, reminders or webhooks,
+  so the demo data can never notify anyone; the suite's summary, feed and agenda show it like real data. See the
+  suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
 ## Architecture
 
@@ -269,7 +291,7 @@ src/
     Pdf/                        PDF quotation (PDFsharp/MigraDoc, embedded Lato font)
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
-    Suite/                      Single sign-on (OpenID Connect) and the JSP Business Suite summary and feed
+    Suite/                      Single sign-on (OpenID Connect) and the JSP Business Suite endpoints
 tests/
   QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
   QuotationCalculator.Web.Tests/    Services, components, PDF and HTTP integration tests

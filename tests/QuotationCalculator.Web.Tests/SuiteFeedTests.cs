@@ -12,8 +12,9 @@ public sealed class SuiteFeedItemsTests
     private static readonly DateOnly Day = new(2026, 12, 7);
     private static readonly TimeZoneInfo Helsinki = TimeZoneInfo.FindSystemTimeZoneById("Europe/Helsinki");
 
-    private static QuoteSummary Quote(int id, QuoteStatus status, DateOnly validUntil, string title = "Office chairs", string? customer = "Harbor Oy") =>
-        new(id, $"Q-2026-{id:0000}", title, customer, status, validUntil.AddDays(-30), validUntil, "EUR", 2, 100m, 125.5m, 20m, 20m);
+    private static QuoteSummary Quote(int id, QuoteStatus status, DateOnly validUntil, string title = "Office chairs", string? customer = "Harbor Oy",
+        DateTimeOffset? statusChangedAt = null) =>
+        new(id, $"Q-2026-{id:0000}", title, customer, status, validUntil.AddDays(-30), validUntil, "EUR", 2, 100m, 125.5m, 20m, 20m, statusChangedAt);
 
     [Fact]
     public void Sent_quotations_whose_validity_ends_on_the_day_are_all_day_warnings()
@@ -46,6 +47,90 @@ public sealed class SuiteFeedItemsTests
 
         var fi = SuiteFeed.Items(quotes, Day, Helsinki, "fi", "https://quotes.example.com");
         Assert.Equal("Tarjouksen voimassaolo päättyy: Q-2026-0001 Office chairs", fi[0].Title);
+    }
+
+    [Fact]
+    public void Quotations_sent_accepted_or_rejected_during_the_day_are_activity_until_now()
+    {
+        // 7 December 2026 in Helsinki (UTC+2) is 6 December 22:00 to 7 December 22:00 UTC; now is 12:00 in Helsinki.
+        var now = new DateTimeOffset(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+        var quotes = new[]
+        {
+            Quote(1, QuoteStatus.Accepted, Day.AddDays(20), statusChangedAt: now.AddHours(-1)),
+            Quote(2, QuoteStatus.Sent, Day.AddDays(30), statusChangedAt: new DateTimeOffset(2026, 12, 6, 22, 30, 0, TimeSpan.Zero)),
+            Quote(3, QuoteStatus.Rejected, Day.AddDays(5), customer: null, statusChangedAt: now.AddMinutes(-5)),
+            Quote(4, QuoteStatus.Draft, Day.AddDays(30), statusChangedAt: now.AddHours(-2)),
+            Quote(5, QuoteStatus.Accepted, Day.AddDays(30), statusChangedAt: new DateTimeOffset(2026, 12, 6, 21, 30, 0, TimeSpan.Zero)),
+            Quote(6, QuoteStatus.Accepted, Day.AddDays(30), statusChangedAt: now.AddMinutes(1)),
+            Quote(7, QuoteStatus.Accepted, Day.AddDays(30)),
+        };
+
+        var items = SuiteFeed.Items(quotes, Day, Helsinki, "en", "https://quotes.example.com", now);
+        Assert.Equal(["quote:2:sent", "quote:1:accepted", "quote:3:rejected"], items.Select(i => i.Id));
+        Assert.All(items, i => Assert.Equal(("activity", false), (i.Kind, i.AllDay)));
+        Assert.Equal(["2026-12-07T00:30:00+02:00", "2026-12-07T11:00:00+02:00", "2026-12-07T11:55:00+02:00"], items.Select(i => i.Time));
+        Assert.Equal(["neutral", "good", "neutral"], items.Select(i => i.Tone));
+        Assert.Equal("Quotation accepted: Q-2026-0001 Office chairs", items[1].Title);
+        Assert.Equal(("Harbor Oy", null), (items[1].Detail, items[2].Detail));
+        Assert.Equal("https://quotes.example.com/quotes/1", items[1].Url);
+        Assert.Equal("Tarjous hyväksytty: Q-2026-0001 Office chairs", SuiteFeed.Items(quotes, Day, Helsinki, "fi", "x", now)[1].Title);
+
+        // Without the time of now there is no activity, and another day has none of it.
+        Assert.Empty(SuiteFeed.Items(quotes, Day, Helsinki, "en", "x"));
+        Assert.Equal(["quote:5:accepted"], SuiteFeed.Items(quotes, Day.AddDays(-1), Helsinki, "en", "x", now).Select(i => i.Id));
+    }
+
+    [Fact]
+    public void Agenda_items_cover_every_day_of_the_range_sorted_with_the_feed_ids()
+    {
+        var quotes = new[]
+        {
+            Quote(9, QuoteStatus.Sent, Day.AddDays(3)),
+            Quote(2, QuoteStatus.Sent, Day),
+            Quote(1, QuoteStatus.Sent, Day.AddDays(3)),
+            Quote(10, QuoteStatus.Sent, Day.AddDays(3)),
+            Quote(4, QuoteStatus.Sent, Day.AddDays(-1)),
+            Quote(5, QuoteStatus.Sent, Day.AddDays(4)),
+            Quote(6, QuoteStatus.Accepted, Day.AddDays(1)),
+            Quote(7, QuoteStatus.Draft, Day.AddDays(2)),
+        };
+
+        var items = SuiteAgenda.Items(quotes, Day, Day.AddDays(3), Helsinki, "en", "https://quotes.example.com");
+        // By time, then by id (ordinal).
+        Assert.Equal(["quote:2:valid_until", "quote:10:valid_until", "quote:1:valid_until", "quote:9:valid_until"], items.Select(i => i.Id));
+        Assert.Equal(["2026-12-07T00:00:00+02:00", "2026-12-10T00:00:00+02:00", "2026-12-10T00:00:00+02:00", "2026-12-10T00:00:00+02:00"],
+            items.Select(i => i.Time));
+        Assert.All(items, i => Assert.Equal(("agenda", true, "warning"), (i.Kind, i.AllDay, i.Tone)));
+
+        // The same items as in the feed of the day.
+        Assert.Equal(items.Skip(1).OrderBy(i => i.Id, StringComparer.Ordinal),
+            SuiteFeed.Items(quotes, Day.AddDays(3), Helsinki, "en", "https://quotes.example.com").OrderBy(i => i.Id, StringComparer.Ordinal));
+        Assert.Equal(SuiteFeed.Items(quotes, Day, Helsinki, "en", "https://quotes.example.com"), items.Take(1));
+
+        var many = Enumerable.Range(1, 600).Select(i => Quote(i, QuoteStatus.Sent, Day.AddDays(i % 92)));
+        var limited = SuiteAgenda.Items(many, Day, Day.AddDays(91), Helsinki, "en", "x");
+        Assert.Equal(SuiteAgenda.MaxItems, limited.Count);
+        Assert.Equal(limited.OrderBy(i => i.Time, StringComparer.Ordinal).ThenBy(i => i.Id, StringComparer.Ordinal), limited);
+    }
+
+    [Fact]
+    public void The_range_needs_from_and_to_within_92_days()
+    {
+        var clock = new FakeClock(new DateTimeOffset(2026, 12, 6, 23, 30, 0, TimeSpan.Zero));
+        Assert.True(SuiteAgenda.TryGetRange("2026-12-01", "2027-03-02", null, clock, out var from, out var to, out var zone, out _));
+        Assert.Equal((new DateOnly(2026, 12, 1), new DateOnly(2027, 3, 2), TimeZoneInfo.Utc), (from, to, zone));
+        Assert.True(SuiteAgenda.TryGetRange("2026-12-07", "2026-12-07", "Europe/Helsinki", clock, out _, out _, out zone, out _));
+        Assert.Equal("Europe/Helsinki", zone.Id);
+
+        foreach (var (f, t, tz) in new (string?, string?, string?)[]
+        {
+            (null, "2026-12-07", null), ("2026-12-07", null, null), ("2026-12-07", "2026-12-06", null), ("2026-12-01", "2027-03-03", null),
+            ("2026-12-7", "2026-12-08", null), ("2026-12-07", "8.12.2026", null), ("2026-12-07", "2026-12-08", "Mars/Olympus"),
+        })
+        {
+            Assert.False(SuiteAgenda.TryGetRange(f, t, tz, clock, out _, out _, out _, out var problem));
+            Assert.NotEmpty(problem);
+        }
     }
 
     [Fact]
@@ -118,6 +203,24 @@ public sealed class SuiteFeedTests(SsoOnlyFixture fixture) : IClassFixture<SsoOn
 
         return await app.Client().SendAsync(request, Ct);
     }
+
+    private async Task<HttpResponseMessage> AgendaAsync(string? token, string query, string? language = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(SuiteAgenda.Path + query, UriKind.Relative));
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        if (language is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Accept-Language", language);
+        }
+
+        return await app.Client().SendAsync(request, Ct);
+    }
+
+    private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private string Token(string subject, string role) => provider.Sign(FakeOidcProvider.Person(subject, subject + "@example.com", role));
 
@@ -206,5 +309,77 @@ public sealed class SuiteFeedTests(SsoOnlyFixture fixture) : IClassFixture<SsoOn
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Contains(body.GetProperty("date").GetString(), new[] { before, after });
+    }
+
+    [Fact]
+    public async Task The_agenda_has_the_access_rules_of_the_feed()
+    {
+        const string Query = "?from=2026-12-01&to=2026-12-31";
+        var missing = await AgendaAsync(null, Query);
+        Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
+        Assert.Equal("Bearer", missing.Headers.WwwAuthenticate.Single().Scheme);
+        Assert.Equal("no-store", missing.Headers.CacheControl!.ToString());
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await AgendaAsync(provider.SignWithBadSignature(FakeOidcProvider.Person("feed-admin", "feed-admin@example.com", "admin")), Query)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await AgendaAsync(Token("agenda-none", "viewer"), Query)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await AgendaAsync(Token("agenda-leaver", "user"), Query)).StatusCode);
+        using var scope = app.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserService>();
+        var leaver = (await users.ListAsync(Ct)).Single(u => u.OidcSubject == "agenda-leaver");
+        Assert.True((await users.SetActiveAsync(leaver.Id, false, Ct)).Succeeded);
+        Assert.Equal(HttpStatusCode.Forbidden, (await AgendaAsync(Token("agenda-leaver", "user"), Query)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?from=2026-12-01")]
+    [InlineData("?to=2026-12-31")]
+    [InlineData("?from=2026-12-1&to=2026-12-31")]
+    [InlineData("?from=2026-12-01&to=31.12.2026")]
+    [InlineData("?from=2026-12-31&to=2026-12-01")]
+    [InlineData("?from=2026-12-01&to=2027-03-03")]
+    [InlineData("?from=2026-12-01&to=2026-12-31&tz=Europe/Nowhere")]
+    public async Task A_bad_agenda_range_or_time_zone_gives_400(string query)
+    {
+        var response = await AgendaAsync(Token("feed-admin", "admin"), query);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("no-store", response.Headers.CacheControl!.ToString());
+    }
+
+    [Fact]
+    public async Task The_agenda_lists_the_days_of_the_range_with_the_ids_of_the_feed()
+    {
+        using var scope = app.Services.CreateScope();
+        var sent = (await scope.ServiceProvider.GetRequiredService<QuoteService>().ListAsync(status: QuoteStatus.Sent, ct: Ct)).Single();
+        var from = Iso(sent.ValidUntil.AddDays(-91));
+        var to = Iso(sent.ValidUntil);
+
+        var response = await AgendaAsync(Token("feed-admin", "admin"), $"?from={from}&to={to}&tz=Europe/Helsinki", "en");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl!.ToString());
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal((1, "quotation-calculator", from, to),
+            (body.GetProperty("contract").GetInt32(), body.GetProperty("app").GetString(), body.GetProperty("from").GetString(), body.GetProperty("to").GetString()));
+        var item = body.GetProperty("items").EnumerateArray().Single();
+        Assert.Equal($"quote:{sent.Id}:valid_until", item.GetProperty("id").GetString());
+        Assert.Equal("agenda", item.GetProperty("kind").GetString());
+        Assert.Equal($"Quotation validity ends: {sent.Number} Meeting room renovation", item.GetProperty("title").GetString());
+
+        // The item equals the feed's item of the day.
+        var feed = await (await FeedAsync(Token("feed-admin", "admin"), $"?date={to}&tz=Europe/Helsinki", "en")).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(feed.GetProperty("items")[0].GetRawText(), item.GetRawText());
+
+        // Every user sees every quotation.
+        var user = await (await AgendaAsync(Token("feed-user", "user"), $"?from={from}&to={to}&tz=Europe/Helsinki", "en")).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(body.GetProperty("items").GetRawText(), user.GetProperty("items").GetRawText());
+
+        // Only the days of the range: the day before and the day after have nothing.
+        foreach (var (f, t) in new[] { (sent.ValidUntil.AddDays(-30), sent.ValidUntil.AddDays(-1)), (sent.ValidUntil.AddDays(1), sent.ValidUntil.AddDays(1)) })
+        {
+            var other = await (await AgendaAsync(Token("feed-admin", "admin"), $"?from={Iso(f)}&to={Iso(t)}")).Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Empty(other.GetProperty("items").EnumerateArray());
+        }
     }
 }

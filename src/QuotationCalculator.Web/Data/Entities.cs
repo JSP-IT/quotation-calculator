@@ -39,6 +39,9 @@ public sealed class AppUser
     /// <summary>The single sign-on provider's subject (<c>sub</c>) of a linked user, or null.</summary>
     public string? OidcSubject { get; set; }
 
+    /// <summary>Example data of the JSP Business Suite demo, removed with it.</summary>
+    public bool IsDemo { get; set; }
+
     /// <summary>The user can sign in with a password. Users created by single sign-on have none.</summary>
     public bool HasPassword => PasswordHash.Length > 0;
 }
@@ -107,6 +110,9 @@ public sealed class Customer
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Example data of the JSP Business Suite demo, removed with it.</summary>
+    public bool IsDemo { get; set; }
     public List<Quotation> Quotations { get; set; } = [];
 }
 
@@ -144,6 +150,12 @@ public sealed class Quotation
     public AppUser? CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>When the status was last set (null for quotations saved before version 0.4.0).</summary>
+    public DateTimeOffset? StatusChangedAt { get; set; }
+
+    /// <summary>Example data of the JSP Business Suite demo, removed with it.</summary>
+    public bool IsDemo { get; set; }
     public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");
     public List<QuoteLine> Lines { get; set; } = [];
     public List<QuoteScenario> Scenarios { get; set; } = [];
@@ -165,6 +177,9 @@ public sealed class QuoteLine
 
     /// <summary>VAT rate copied from the configured rates when chosen, so later changes to rates do not alter saved quotations.</summary>
     public decimal VatRatePercent { get; set; }
+
+    /// <summary>Example data of the JSP Business Suite demo, removed with it.</summary>
+    public bool IsDemo { get; set; }
 }
 
 public sealed class QuoteScenario
@@ -178,4 +193,7 @@ public sealed class QuoteScenario
     public bool OverrideDiscount { get; set; }
     public DiscountType DiscountType { get; set; }
     public decimal DiscountValue { get; set; }
+
+    /// <summary>Example data of the JSP Business Suite demo, removed with it.</summary>
+    public bool IsDemo { get; set; }
 }

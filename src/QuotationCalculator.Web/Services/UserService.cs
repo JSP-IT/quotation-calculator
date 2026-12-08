@@ -22,7 +22,7 @@ public enum SsoLinkOutcome
     /// <summary>A user has the email address, but the provider has not verified it, so it cannot be linked.</summary>
     EmailUnverified,
 
-    /// <summary>The user with the email address is linked to another single sign-on account.</summary>
+    /// <summary>The user with the email address is linked to another single sign-on account, or is a demo user.</summary>
     EmailLinkedToOther,
 
     /// <summary>The user is deactivated in the app.</summary>
@@ -52,7 +52,7 @@ public sealed class UserService(IDbContextFactory<AppDbContext> dbFactory, IPass
         var normalized = Normalize(email);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var user = normalized.Length == 0 ? null : await db.Users.SingleOrDefaultAsync(u => u.Email == normalized, ct);
-        if (user is null || !user.IsActive || !user.HasPassword)
+        if (user is null || !user.IsActive || !user.HasPassword || user.IsDemo)
         {
             hasher.VerifyHashedPassword(new AppUser(), DummyHash.Value, password ?? string.Empty);
             return new(SignInOutcome.InvalidCredentials, null);
@@ -141,8 +141,9 @@ public sealed class UserService(IDbContextFactory<AppDbContext> dbFactory, IPass
                 user = new AppUser { Email = email, OidcSubject = subject, Role = role, CreatedAt = now };
                 db.Users.Add(user);
             }
-            else if (user.OidcSubject is not null)
+            else if (user.OidcSubject is not null || user.IsDemo)
             {
+                // A demo user of the suite's example data is never a real person.
                 return new(SsoLinkOutcome.EmailLinkedToOther, null);
             }
             else if (!emailVerified)
