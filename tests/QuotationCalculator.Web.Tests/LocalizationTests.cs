@@ -76,7 +76,7 @@ public sealed partial class LocalizationTests
             .Concat(typeof(VatRate).GetProperties().Select(p => p.Name))
             .Except(["Id", "QuotationId", "SortOrder", "CreatedAt", "UpdatedAt", "ConcurrencyStamp", "Quotations", "CreatedBy", "CreatedById",
                 "NetTotal", "TotalIncludingVat", "Profit", "MarginPercent", "Lines", "Scenarios", "LogoContentType", "OverrideDiscount",
-                "DiscountType", "DiscountValue", "CurrencyDecimals", "CurrencyCode", "Number", "StatusChangedAt", "IsDemo"]);
+                "DiscountType", "DiscountValue", "CurrencyDecimals", "CurrencyCode", "Number", "StatusChangedAt", "IsDemo", "LastImportId"]);
         var missing = fields.Distinct().Where(f => !en.ContainsKey("field." + f)).ToList();
         Assert.Empty(missing);
     }
