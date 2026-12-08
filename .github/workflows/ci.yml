@@ -65,6 +65,10 @@ jobs:
           done
           # A fresh installation sends visitors to the first-run setup page.
           test "$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8080/login)" = "http://127.0.0.1:8080/setup"
+          # The pages are interactive only with the Blazor script, which the image must serve.
+          script=$(curl -fsS http://127.0.0.1:8080/setup | grep -o '_framework/blazor\.web[^"]*\.js' | head -1)
+          test -n "$script"
+          curl -fsS -o /dev/null "http://127.0.0.1:8080/$script"
           test "$(docker inspect -f '{{.Config.User}}' qc)" != ""
           test "$(docker exec qc id -u)" != "0"
           docker rm -f qc
