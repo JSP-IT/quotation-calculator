@@ -3,6 +3,10 @@
     <RootNamespace>QuotationCalculator.Web</RootNamespace>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <UserSecretsId>quotation-calculator</UserSecretsId>
+    <!-- The Blazor script (_framework/blazor.web.js) comes in a package that the SDK restores only when it sees .razor
+         files. The Dockerfile restores before it copies the sources, so say it here: without the script, the pages in
+         the image are not interactive. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
