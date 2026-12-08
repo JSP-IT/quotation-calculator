@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/quotation-calculator)](https://github.com/JSP-IT/quotation-calculator/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: nine JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Quotation Calculator also works on its own, as described below.
+
 A self-hosted **quotation and pricing calculator** for small businesses that sell products, materials, services and
 labour. Build a quotation row by row from purchase costs, price each row with a **markup**, a **margin** or a fixed
 price, apply row and quotation discounts, and see the **totals excluding and including VAT** and the **profit
