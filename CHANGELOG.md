@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
+Moving to another JSP-IT Business Suite installation: the suite exports all the calculator's data and imports it
+into an empty installation.
+
+### Added
+
+- **Suite export** `GET /api/suite/export` (`admin` only): the whole export document of the calculator
+  (`quotation-calculator-suite-export`, version 1) with the company settings and logo, the VAT rates, the customers
+  and the quotations with their rows and scenarios, all with their original ids, and the real users they refer to.
+  Demo data, passwords, security stamps and single sign-on subjects are never exported. Amounts are exact decimal
+  strings, and the same data always gives the same document.
+- **Suite import** `GET /api/suite/import` tells whether the calculator is empty and can take an import;
+  `POST /api/suite/import` (`admin` only, up to 64 MiB) checks the whole document and imports it in one transaction:
+  the demo data is removed, the settings, logo and VAT rates are replaced, and customers and quotations keep their
+  ids. People are matched to existing users by email address or created without a password, with the `user` role,
+  to be linked at their first single sign-on. An application with data of its own, a document of another format or
+  a newer version, and a document that is not valid are refused without changing anything. The last import's id is
+  stored (a new database column).
+
 ## [0.5.1] - 2026-12-08
 
 ### Changed
@@ -129,7 +149,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.3.0...v0.4.0

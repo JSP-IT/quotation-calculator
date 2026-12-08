@@ -16,7 +16,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.5.1.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data. New in 0.5.0: rows can be added from the price lists of Price List Builder. See the [changelog](CHANGELOG.md).
+> **Status: v0.6.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data, and rows can be added from the price lists of Price List Builder. New in 0.6.0: the suite exports all the calculator's data and imports it into another installation. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -103,18 +103,18 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.5.1`, or `0.5` for the latest 0.5 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.6.0`, or `0.6` for the latest 0.6 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-1. Download `quotation-calculator-v0.5.1.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.6.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.5.1
+   cd quotation-calculator-v0.6.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -320,6 +320,33 @@ roles) can use it.
   the editor is affected. Answers are checked before use: their shape, decimal prices and VAT rates, lengths and
   links.
 
+### Moving to another suite installation
+
+The suite can move all of an organization's data from one installation to another, for example from a hosted
+suite to your own server, with one export and one import from its dashboard (see the
+[suite's README](https://github.com/JSP-IT/jsp-business-suite#readme)). The suite gathers every app's export into one
+package and feeds it to the apps of the new, empty installation.
+
+- **Export.** `GET /api/suite/export` (`admin` only, otherwise 403) answers with the whole export document: format
+  `quotation-calculator-suite-export`, version 1. Its `data` holds the company settings with the logo (base64 with
+  its content type), the VAT rates, the customers and the quotations with their rows and scenarios, all with their
+  original ids; `users` lists the real users (email, name, active) that the quotations refer to by `ref`, and
+  `counts` the number of customers and quotations. Demo data, passwords, security stamps and single sign-on
+  subjects are never exported; a real quotation's reference to a demo customer or demo user is left out, as when
+  the demo data is removed. Amounts and percentages are decimal strings (`"25.5"`), enum values camelCase strings
+  (`"fixedPrice"`), dates `YYYY-MM-DD` and times ISO 8601. The same data always gives the same document, apart from
+  `exportedAt`.
+- **Import.** `GET /api/suite/import` tells whether the calculator is empty (no customers or quotations of its
+  own; settings, users and demo data do not count), what blocks the import, whether there is demo data and which
+  formats it reads. `POST /api/suite/import` with `{"contract": 1, "exportId": "...", "document": {...}}` (up to
+  64 MiB) checks the whole document first, as the application's own forms would, and then imports it in one
+  transaction: it removes the demo data, replaces the company settings, logo and VAT rates, and adds the customers
+  and quotations with their ids. A person is matched to the user with the same email address (in any case), or
+  created without a password, with the `user` role and as active as before, to be linked at their first single
+  sign-on. An application with data of its own answers 409 `not_empty`, a document of another format or a newer
+  version 400 `unsupported_format`, and a document that is not valid 400 `invalid_document` with a detail; nothing
+  is changed then. The calculator stores no addresses of other apps, so `urlRewrites` change nothing here.
+
 ## Architecture
 
 ```
@@ -362,6 +389,8 @@ tests/
 - Roles are enforced on the server; anti-forgery tokens protect every form; a strict Content-Security-Policy allows
   no inline scripts or styles and no external resources.
 - Every amount, quantity and percentage is validated on the server, and logos must be real PNG or JPEG images.
+- The suite export holds all the company's data but no passwords, security stamps or single sign-on subjects; only
+  administrators can export or import, and an import goes only into an empty application.
 - The data directory is readable by the application user only. Nothing is sent to external services.
 
 See [SECURITY.md](SECURITY.md) for deployment recommendations and how to report a vulnerability.

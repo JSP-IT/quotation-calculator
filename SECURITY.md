@@ -12,8 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.5.x | Yes |
-| < 0.5 | No |
+| 0.6.x | Yes |
+| < 0.6 | No |
 
 ## Scope
 
@@ -40,6 +40,11 @@ could be triggered on purpose, and denial of service through a single request.
   session has been idle for 8 hours. A restart forgets them, and the person is asked to sign in again. Calls do not
   follow redirects and time out after 5 seconds. The answers are treated as untrusted input: their shape, types,
   lengths, decimal formats and links (`http`/`https` only) are checked, and the text is shown escaped.
+- **Suite export and import:** only the `admin` role (from a signed access token) can export all the data or import
+  it. The export holds the company's data and the users' email addresses, names and active state, never passwords,
+  security stamps or single sign-on subjects. An import goes only into an application without data of its own; the
+  whole document is validated before anything is written, in one transaction, and users it creates have no password
+  and the lowest role.
 - **Sessions:** encrypted, `HttpOnly`, `SameSite=Strict` cookies (`Secure` when
   `QuotationCalculator__SecureCookies=true`), expiring after 8 hours of inactivity. With single sign-on the session
   cookie is `SameSite=Lax`, because the session starts on the provider's cross-site redirect back to the application. Each user has a security stamp

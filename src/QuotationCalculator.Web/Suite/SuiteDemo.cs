@@ -18,6 +18,8 @@ public static class SuiteDemo
 {
     public const string Path = "/api/suite/demo";
 
+    private const string Refusal = "Only an administrator can change the demo data.";
+
     public static void MapSuiteDemo(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -39,7 +41,7 @@ public static class SuiteDemo
         app.MapPost(Path, async (HttpContext http, SuiteSettings suite, UserService users, SettingsService settings,
             IDbContextFactory<AppDbContext> dbFactory, TimeProvider clock, string? tz, CancellationToken ct) =>
         {
-            var (user, language, error) = await AuthorizeAdminAsync(http, suite, users, settings, ct);
+            var (user, language, error) = await AuthorizeAdminAsync(http, suite, users, settings, Refusal, ct);
             if (user is null)
             {
                 return error;
@@ -57,7 +59,7 @@ public static class SuiteDemo
         app.MapDelete(Path, async (HttpContext http, SuiteSettings suite, UserService users, SettingsService settings,
             IDbContextFactory<AppDbContext> dbFactory, CancellationToken ct) =>
         {
-            var (user, _, error) = await AuthorizeAdminAsync(http, suite, users, settings, ct);
+            var (user, _, error) = await AuthorizeAdminAsync(http, suite, users, settings, Refusal, ct);
             if (user is null)
             {
                 return error;
@@ -70,12 +72,12 @@ public static class SuiteDemo
     }
 
     /// <summary>The checks of the suite endpoints, and 403 for anyone but an administrator.</summary>
-    private static async Task<(AppUser? User, string Language, IResult Error)> AuthorizeAdminAsync(HttpContext http, SuiteSettings suite,
-        UserService users, SettingsService settings, CancellationToken ct)
+    internal static async Task<(AppUser? User, string Language, IResult Error)> AuthorizeAdminAsync(HttpContext http, SuiteSettings suite,
+        UserService users, SettingsService settings, string refusal, CancellationToken ct)
     {
         var (user, language, error) = await SuiteSummary.AuthorizeAsync(http, suite, users, settings, ct);
         return user is { Role: not UserRole.Admin }
-            ? (null, language, Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Only an administrator can change the demo data."))
+            ? (null, language, Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: refusal))
             : (user, language, error);
     }
 

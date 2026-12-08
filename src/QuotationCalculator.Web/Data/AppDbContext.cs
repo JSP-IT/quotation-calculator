@@ -31,6 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(s => s.ConcurrencyStamp).IsConcurrencyToken();
             e.Property(s => s.CurrencyCode).HasMaxLength(3);
             e.Property(s => s.AccentColor).HasMaxLength(7);
+            e.Property(s => s.LastImportId).HasMaxLength(100);
         });
 
         modelBuilder.Entity<Customer>(e =>

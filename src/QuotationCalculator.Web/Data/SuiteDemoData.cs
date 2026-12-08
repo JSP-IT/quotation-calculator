@@ -54,9 +54,9 @@ public static class SuiteDemoData
     /// <summary>
     /// Real quotations keep their place: a real quotation for a demo customer loses its customer, and one created by a
     /// demo user loses its creator, as when a user is removed. The concurrency stamp changes, so an editor that has the
-    /// quotation open does not save the old customer back.
+    /// quotation open does not save the old customer back. Runs in the caller's transaction; the suite import uses it too.
     /// </summary>
-    private static async Task RemoveRowsAsync(AppDbContext db, CancellationToken ct)
+    internal static async Task RemoveRowsAsync(AppDbContext db, CancellationToken ct)
     {
         var stamp = Guid.NewGuid().ToString("N");
         await db.Quotations.Where(q => !q.IsDemo && q.Customer != null && q.Customer.IsDemo)

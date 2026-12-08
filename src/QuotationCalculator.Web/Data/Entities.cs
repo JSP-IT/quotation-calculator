@@ -81,6 +81,10 @@ public sealed class CompanySettings
     public string DefaultLanguage { get; set; } = "fi";
     public string DefaultTerms { get; set; } = string.Empty;
     public string PdfFooter { get; set; } = string.Empty;
+
+    /// <summary>The export id of the last import from another JSP-IT Business Suite installation, or null.</summary>
+    public string? LastImportId { get; set; }
+
     public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");
 }
 
