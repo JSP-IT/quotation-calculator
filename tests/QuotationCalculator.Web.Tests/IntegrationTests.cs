@@ -24,6 +24,12 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     /// <summary>A fake single sign-on provider that answers the app's back-channel requests in memory.</summary>
     public FakeOidcProvider? Provider { get; init; }
 
+    /// <summary>A fake for the other apps of the suite (Price List Builder), reached through the app's HTTP client.</summary>
+    public HttpMessageHandler? SuiteApps { get; init; }
+
+    /// <summary>The app's clock, to let tokens expire.</summary>
+    public TimeProvider? Clock { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -42,6 +48,19 @@ public sealed class AppFactory : WebApplicationFactory<Program>
                 services.Configure<JwtBearerOptions>(SingleSignOn.BearerScheme, o => o.BackchannelHttpHandler = provider);
             });
         }
+
+        builder.ConfigureTestServices(services =>
+        {
+            if (SuiteApps is { } apps)
+            {
+                services.AddHttpClient(PriceListCatalog.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => apps);
+            }
+
+            if (Clock is { } clock)
+            {
+                services.AddSingleton(clock);
+            }
+        });
     }
 
     public HttpClient Client() => CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });

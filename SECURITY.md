@@ -31,6 +31,14 @@ could be triggered on purpose, and denial of service through a single request.
   account exists. With single sign-on (`OIDC_ISSUER`), sign-in uses the OpenID Connect authorization code flow with
   PKCE, `state` and `nonce`, and ID tokens are checked for their signature, issuer, audience, expiry and nonce; the
   suite summary endpoint accepts only signed access tokens whose audience includes the application's client.
+- **Calls to other suite apps:** with `SUITE_CATALOG_URL` set, the server calls Price List Builder with the signed-in
+  person's own access token. The access and refresh tokens are kept in the server's memory only, tied to the
+  session by a random id in the encrypted session cookie; they never reach the browser and are never logged. They
+  are refreshed at the provider's token endpoint shortly before they expire (one refresh at a time per session) and
+  discarded when the person signs out, when the session is invalidated, when the refresh is refused and when the
+  session has been idle for 8 hours. A restart forgets them, and the person is asked to sign in again. Calls do not
+  follow redirects and time out after 5 seconds. The answers are treated as untrusted input: their shape, types,
+  lengths, decimal formats and links (`http`/`https` only) are checked, and the text is shown escaped.
 - **Sessions:** encrypted, `HttpOnly`, `SameSite=Strict` cookies (`Secure` when
   `QuotationCalculator__SecureCookies=true`), expiring after 8 hours of inactivity. With single sign-on the session
   cookie is `SameSite=Lax`, because the session starts on the provider's cross-site redirect back to the application. Each user has a security stamp
@@ -50,7 +58,8 @@ could be triggered on purpose, and denial of service through a single request.
   printed.
 - **Storage:** the data directory is created with `0700` permissions on Linux and macOS, and the Docker image runs
   as a non-root user. Cookie encryption keys are stored in the data directory. Nothing is sent to external
-  services, and there is no telemetry.
+  services, and there is no telemetry; the only outgoing calls are to the single sign-on provider and, when
+  configured, to Price List Builder of the same JSP-IT Business Suite.
 
 ## Deployment recommendations
 

@@ -107,6 +107,23 @@ The company settings define a **minimum** and a **target** margin (defaults 10 %
 
 The status is always shown as text and a symbol as well as a colour.
 
+## Products from Price List Builder
+
+With [JSP-IT Business Suite](../README.md#single-sign-on-and-jsp-it-business-suite), a row can be added from a price
+list of Price List Builder. Its price arrives as an exact decimal string (never a floating-point number) together
+with the list's VAT rate and whether the price includes VAT. The new row is an ordinary fixed-price row:
+
+```
+unit price = price                                   (price excludes VAT)
+unit price = round(price × 100 / (100 + VAT rate))    (price includes VAT)
+VAT rate   = the price list's rate, or the default rate when the list has none
+unit cost  = 0                                       (the price list has no purchase costs)
+```
+
+`round()` is the rounding of the quotation's currency described above. **Example:** a consumer price of 4.90 at
+25.5 % VAT gives 4.90 × 100 / 125.5 = 3.9043… → **3.90** excluding VAT. An item in another currency than the
+quotation's cannot be added, and neither can a price that includes VAT without a VAT rate.
+
 ## Pricing scenarios
 
 A scenario answers "what if" without changing the quotation:
