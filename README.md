@@ -14,7 +14,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.4.0.** Single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data. See the [changelog](CHANGELOG.md).
+> **Status: v0.4.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -25,7 +25,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - [Calculation rules](#calculation-rules)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
-- [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite)
+- [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -65,7 +65,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Users**: administrators and users, first-run setup, user management and password change.
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, a daily
   feed, an agenda of deadlines and removable demo data for
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
 
@@ -140,7 +140,7 @@ below the minimum margin.
 The sample VAT rates are examples only. **Never use the demo accounts in production.**
 
 This sample data is not marked and stays like any other data. The
-[JSP Business Suite](#single-sign-on-and-jsp-business-suite) has its own demo data, which an administrator can add
+[JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite) has its own demo data, which an administrator can add
 to a running installation and remove again.
 
 ## Usage
@@ -199,12 +199,12 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `QuotationCalculator__ForwardedHeaders` | `false` | Trust `X-Forwarded-For` and `X-Forwarded-Proto` from a reverse proxy. Enable only behind a proxy that sets them. |
 | `ASPNETCORE_URLS` | `http://+:8080` in Docker | Address and port to listen on. |
 | `PUBLIC_URL` | – | The address people use, for example `https://quotes.example.com`. Needed with `OIDC_ISSUER`: the sign-in redirect address and the summary links are built from it. |
-| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
+| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `quotation-calculator` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP Business Suite dashboard, linked from the header. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. |
 
 Company details, branding, VAT rates, currency and pricing defaults are set in the application under **Settings**.
 
@@ -221,10 +221,10 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 The quotation tool is shared: every signed-in user sees every quotation, including costs and margins. There is
 always at least one active administrator (with single sign-on, the provider decides the roles; see below).
 
-## Single sign-on and JSP Business Suite
+## Single sign-on and JSP-IT Business Suite
 
 The application can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
-other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
+other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
 you: one sign-in for all the suite's apps, the suite dashboard shows the application's numbers and the day's
 quotations, and the suite's calendars show the quotations' deadlines.
 
@@ -291,7 +291,7 @@ src/
     Pdf/                        PDF quotation (PDFsharp/MigraDoc, embedded Lato font)
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
-    Suite/                      Single sign-on (OpenID Connect) and the JSP Business Suite endpoints
+    Suite/                      Single sign-on (OpenID Connect) and the JSP-IT Business Suite endpoints
 tests/
   QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
   QuotationCalculator.Web.Tests/    Services, components, PDF and HTTP integration tests
