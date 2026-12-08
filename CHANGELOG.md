@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
+### Changed
+
+- Clearer Finnish in the JSP-IT Business Suite dashboard's numbers: the labels are in the plural, as in the other apps ("Lähetetyt, odottavat vastausta", "Vanhenevat 7 päivän sisällä", "Hyväksytyt tässä kuussa").
+
 ## [0.5.0] - 2026-12-08
 
 Products from the price lists of Price List Builder. The suite is now called JSP-IT Business Suite (it was JSP
@@ -119,7 +125,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.1...v0.3.0
