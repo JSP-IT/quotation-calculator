@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -13,7 +14,7 @@ using QuotationCalculator.Web.Services;
 namespace QuotationCalculator.Web.Suite;
 
 /// <summary>
-/// Sign-in through an OpenID Connect provider such as the Keycloak of JSP Business Suite: authorization code flow
+/// Sign-in through an OpenID Connect provider such as the Keycloak of JSP-IT Business Suite: authorization code flow
 /// with PKCE, state and nonce. The provider's person is linked to a local user, who then gets the same cookie session
 /// as after a password sign-in.
 /// </summary>
@@ -32,6 +33,9 @@ public static partial class SingleSignOn
     public const string AutoRedirectCookie = "qc_sso_auto";
 
     private const string IdTokenName = "id_token";
+
+    /// <summary>The access and refresh tokens of a callback, until the person is linked to a user.</summary>
+    private const string PendingTokensKey = "qc:suite-tokens";
 
     public static AuthenticationBuilder AddSingleSignOn(this AuthenticationBuilder builder, SuiteSettings suite, bool secureCookies)
     {
@@ -59,6 +63,8 @@ public static partial class SingleSignOn
             o.Scope.Add("email");
             o.CallbackPath = CallbackPath;
             o.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+            // Only the ID token goes into the session cookie (for signing out). The access and refresh tokens, which
+            // the app needs to call the other apps of the suite as the person, stay on the server: see SuiteTokenStore.
             o.SaveTokens = false;
             o.GetClaimsFromUserInfoEndpoint = false;
             o.MapInboundClaims = false;
@@ -84,7 +90,7 @@ public static partial class SingleSignOn
                     context.ProtocolMessage.RedirectUri = suite.RedirectUri;
                     return Task.CompletedTask;
                 },
-                OnTokenValidated = KeepIdToken,
+                OnTokenValidated = KeepTokens,
                 OnTicketReceived = TicketReceivedAsync,
                 OnRemoteFailure = RemoteFailureAsync,
             };
@@ -240,14 +246,23 @@ public static partial class SingleSignOn
         return false;
     }
 
-    /// <summary>Keeps the ID token with the session, for signing out at the provider.</summary>
-    private static Task KeepIdToken(TokenValidatedContext context)
+    /// <summary>
+    /// Keeps the ID token with the session, for signing out at the provider. The access and refresh tokens wait in the
+    /// request until the response has passed every check and the person is linked (<see cref="TicketReceivedAsync"/>).
+    /// </summary>
+    private static Task KeepTokens(TokenValidatedContext context)
     {
         var idToken = context.TokenEndpointResponse?.IdToken ?? context.ProtocolMessage?.IdToken;
         if (!string.IsNullOrEmpty(idToken))
         {
             context.Properties ??= new AuthenticationProperties();
             context.Properties.StoreTokens([new AuthenticationToken { Name = IdTokenName, Value = idToken }]);
+        }
+
+        var now = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
+        if (SuiteTokenSet.FromResponse(context.TokenEndpointResponse, now) is { } tokens)
+        {
+            context.HttpContext.Items[PendingTokensKey] = tokens;
         }
 
         return Task.CompletedTask;
@@ -284,6 +299,15 @@ public static partial class SingleSignOn
         context.Principal = AppClaims.CreatePrincipal(user);
         context.Properties ??= new AuthenticationProperties();
         context.Properties.IsPersistent = false;
+
+        // The session that this sign-in replaces no longer needs its tokens. The new session keeps its access and
+        // refresh tokens on the server, for calls to the other apps; the cookie only names them with a random id.
+        var tokens = http.RequestServices.GetRequiredService<SuiteTokenStore>();
+        tokens.RemoveCookieSession(http);
+        if (suite.CatalogEnabled && http.Items[PendingTokensKey] is SuiteTokenSet pending)
+        {
+            ((ClaimsIdentity)context.Principal.Identity!).AddClaim(new Claim(SuiteTokenStore.SessionClaim, tokens.Add(user.Id, pending)));
+        }
     }
 
     private static async Task RemoteFailureAsync(RemoteFailureContext context)

@@ -1,0 +1,243 @@
+@*
+    "Add from price list": searches Price List Builder's catalog through the app's own server, as the signed-in person,
+    and hands the chosen item to the editor. Keyboard: type to search, arrow keys to move, Enter to add, Escape to close.
+*@
+@implements IDisposable
+@inject PriceListCatalog Catalog
+@inject NavigationManager Navigation
+
+<section class="catalog-search" role="dialog" aria-modal="false" aria-labelledby="catalog-title" @onkeydown="OnDialogKeyDownAsync">
+    <div class="catalog-head">
+        <h3 id="catalog-title">@L["catalog.title"]</h3>
+        <button type="button" class="icon-button" @onclick="CloseAsync" aria-label="@L["action.close"]"><span aria-hidden="true">✕</span></button>
+    </div>
+    <div class="field">
+        <label for="catalog-q">@L["catalog.search"]</label>
+        <input id="catalog-q" @ref="input" type="search" autocomplete="off" spellcheck="false" maxlength="@PriceListCatalog.MaxQueryLength"
+               role="combobox" aria-autocomplete="list" aria-expanded="@(Items.Count > 0 ? "true" : "false")" aria-controls="catalog-results"
+               aria-activedescendant="@ActiveId" aria-describedby="catalog-help" value="@query" @oninput="OnInputAsync" @onkeydown="OnKeyDownAsync" />
+        <span class="help" id="catalog-help">@L["catalog.help"]</span>
+    </div>
+
+    <p class="visually-hidden" role="status" aria-live="polite">@Announcement</p>
+
+    @if (result is null)
+    {
+        <p class="muted">@L["catalog.searching"]</p>
+    }
+    else if (result.State == CatalogState.SignIn)
+    {
+        <div class="alert alert-warning catalog-note">
+            <p>@L["catalog.signIn"]</p>
+            <a class="button small" href="@SignInUrl" data-enhance-nav="false">@L["catalog.signInLink"]</a>
+        </div>
+    }
+    else if (result.State != CatalogState.Ok)
+    {
+        <div class="alert alert-warning catalog-note">
+            <p>@L["catalog.state." + result.State]</p>
+            @if (result.State == CatalogState.Unavailable)
+            {
+                <button type="button" class="button small" @onclick="RetryAsync">@L["catalog.retry"]</button>
+            }
+        </div>
+    }
+    else if (Items.Count == 0)
+    {
+        <p class="muted">@L["catalog.none"]</p>
+    }
+
+    <ul id="catalog-results" class="catalog-results" role="listbox" aria-label="@L["catalog.results"]" hidden="@(Items.Count == 0)">
+        @for (var i = 0; i < Items.Count; i++)
+        {
+            var index = i;
+            var item = Items[index];
+            var problem = CatalogLines.Problem(item, Quote);
+            <li id="@OptionId(index)" role="option" class="catalog-item @(index == active ? "active" : null) @(problem is null ? null : "unavailable")"
+                aria-selected="@(index == active ? "true" : "false")" aria-disabled="@(problem is null ? null : "true")" @onclick="() => PickAsync(index)">
+                <span class="catalog-item-main">
+                    <span class="catalog-item-name">@item.Name</span>
+                    <span class="catalog-item-price">@Price(item)</span>
+                </span>
+                <span class="catalog-item-meta">@Meta(item)</span>
+                @if (item.Description.Length > 0)
+                {
+                    <span class="catalog-item-description">@item.Description</span>
+                }
+                @if (problem is { } p)
+                {
+                    <span class="catalog-item-problem">@L[p.Key, p.Args]</span>
+                }
+                else if (item.VatIncluded)
+                {
+                    <span class="catalog-item-meta">@L["catalog.netPrice", Formatter.Money(CatalogLines.NetUnitPrice(item, Quote.CurrencyDecimals), Quote.CurrencyCode, Quote.CurrencyDecimals)]</span>
+                }
+            </li>
+        }
+    </ul>
+    @if (ActiveItem?.Url is { } url)
+    {
+        <p class="catalog-open"><a href="@url" target="_blank" rel="noopener noreferrer">@L["catalog.open", ActiveItem.ListName]</a></p>
+    }
+</section>
+
+@code {
+    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>The quotation being edited, for its currency and conventions.</summary>
+    [Parameter, EditorRequired] public Quotation Quote { get; set; } = default!;
+
+    /// <summary>Adds a row for the item; called only for items that fit the quotation. Returns the new row's number.</summary>
+    [Parameter] public Func<CatalogItem, int>? OnPick { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private ElementReference input;
+    private CancellationTokenSource? pending;
+    private string query = string.Empty;
+    private CatalogResult? result;
+    private int active = -1;
+    private string? announcement;
+
+    private IReadOnlyList<CatalogItem> Items => result is { State: CatalogState.Ok } r ? r.Items : [];
+
+    private CatalogItem? ActiveItem => active >= 0 && active < Items.Count ? Items[active] : null;
+
+    private string? ActiveId => ActiveItem is null ? null : OptionId(active);
+
+    private string? Announcement => announcement ?? (result is { State: CatalogState.Ok } ? L["catalog.count", Items.Count] : null);
+
+    /// <summary>Single sign-on, coming back to this page.</summary>
+    private string SignInUrl => SingleSignOn.LoginPath + "?next=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]);
+
+    private static string OptionId(int index) => $"catalog-item-{index}";
+
+    protected override Task OnInitializedAsync() => SearchAsync(StartSearch());
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await input.FocusAsync();
+        }
+    }
+
+    private CancellationToken StartSearch()
+    {
+        pending?.Cancel();
+        pending?.Dispose();
+        pending = new CancellationTokenSource();
+        return pending.Token;
+    }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        query = e.Value?.ToString() ?? string.Empty;
+        var token = StartSearch();
+        try
+        {
+            await Task.Delay(Debounce, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await SearchAsync(token);
+    }
+
+    private Task RetryAsync() => SearchAsync(StartSearch());
+
+    private async Task SearchAsync(CancellationToken token)
+    {
+        var user = (await AuthState).User;
+        CatalogResult found;
+        try
+        {
+            found = await Catalog.SearchAsync(user, query, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        // A newer search has started meanwhile: its answer counts.
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        result = found;
+        announcement = null;
+        active = Items.Count > 0 ? 0 : -1;
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when Items.Count > 0:
+                active = (active + 1) % Items.Count;
+                break;
+            case "ArrowUp" when Items.Count > 0:
+                active = active <= 0 ? Items.Count - 1 : active - 1;
+                break;
+            case "Enter" when ActiveItem is not null:
+                await PickAsync(active);
+                break;
+        }
+    }
+
+    private async Task OnDialogKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task PickAsync(int index)
+    {
+        active = index;
+        var item = Items[index];
+        if (CatalogLines.Problem(item, Quote) is { } problem)
+        {
+            announcement = L[problem.Key, problem.Args];
+        }
+        else if (OnPick is not null)
+        {
+            announcement = L["catalog.added", OnPick(item), item.Name];
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task CloseAsync()
+    {
+        pending?.Cancel();
+        return OnClose.InvokeAsync();
+    }
+
+    private string Price(CatalogItem item)
+    {
+        var decimals = Math.Max(QuoteValidator.Decimals(item.Price), string.Equals(item.Currency, Quote.CurrencyCode, StringComparison.OrdinalIgnoreCase) ? Quote.CurrencyDecimals : 2);
+        var money = Formatter.Money(item.Price, item.Currency, decimals);
+        return item.Unit.Length > 0 ? $"{money} / {item.Unit}" : money;
+    }
+
+    private string Meta(CatalogItem item)
+    {
+        var vat = item.VatRate is { } rate
+            ? L[item.VatIncluded ? "catalog.inclVat" : "catalog.exclVat", Formatter.Rate(rate)]
+            : L["catalog.noVat"];
+        return $"{item.ListName} · {vat}";
+    }
+
+    public void Dispose()
+    {
+        pending?.Cancel();
+        pending?.Dispose();
+    }
+}

@@ -20,6 +20,7 @@ public sealed class EditorTests : BunitContext
         Services.AddSingleton(s.Settings);
         Services.AddSingleton(s.Customers);
         Services.AddSingleton(s.Quotes);
+        Services.AddSingleton(new QuotationCalculator.Web.Suite.SuiteSettings());
         JSInterop.Mode = JSRuntimeMode.Loose;
         var auth = AddAuthorization();
         auth.SetAuthorized("Aino");
@@ -76,6 +77,14 @@ public sealed class EditorTests : BunitContext
         Assert.Equal("Q-2026-0001", saved!.Number);
         Assert.Equal(950.00m, saved.NetTotal);
         Assert.Equal(24m, Assert.Single(saved.Lines).VatRatePercent);
+    }
+
+    [Fact]
+    public void Without_the_price_list_setting_there_is_no_price_list_button()
+    {
+        var cut = Render<QuoteEditor>();
+        cut.WaitForElement("#l0-desc");
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Contains("price list", StringComparison.Ordinal));
     }
 
     [Fact]

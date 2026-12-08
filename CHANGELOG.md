@@ -6,6 +6,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+Products from the price lists of Price List Builder. The suite is now called JSP-IT Business Suite (it was JSP
+Business Suite).
+
+### Added
+
+- **Add from price list** in the quotation editor (`SUITE_CATALOG_URL`, with single sign-on): searches the price
+  lists of Price List Builder (`GET /api/suite/catalog`) as the signed-in person and adds a product as an ordinary
+  fixed-price row. A price that includes VAT is converted to the quotation's prices excluding VAT with exact
+  decimals and the quotation's rounding; a product in another currency cannot be added. The search says when the
+  person must sign in again, has no access to Price List Builder, or Price List Builder is not reachable or too old.
+- At single sign-on the person's access and refresh tokens are kept in the server's memory for calls to the other
+  apps of the suite, refreshed before they expire and discarded at sign-out and when the session ends. The session
+  cookie holds only a random id for them.
+
+### Changed
+
+- The name JSP Business Suite is now JSP-IT Business Suite everywhere.
 ## [0.4.0] - 2026-12-08
 
 Demo data and deadlines for JSP Business Suite.
@@ -100,7 +119,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.2.0...v0.2.1

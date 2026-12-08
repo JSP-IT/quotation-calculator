@@ -319,6 +319,26 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .figure-label { color: var(--muted); margin-right: .2rem; }
 .line-errors { margin: .5rem 0 0; padding-left: 1.2rem; color: var(--bad); font-size: .85rem; }
 
+/* "Add from price list": a search in Price List Builder's catalog below the row buttons. */
+.catalog-search { margin-top: .9rem; padding: .9rem 1rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); }
+.catalog-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .5rem; }
+.catalog-head h3 { margin: 0; }
+.catalog-note { margin: .75rem 0 0; }
+.catalog-note .button { margin-top: .5rem; }
+.catalog-results { list-style: none; margin: .75rem 0 0; padding: 0; max-height: 22rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.catalog-item { display: flex; flex-direction: column; gap: .15rem; padding: .55rem .75rem; border-bottom: 1px solid var(--border); cursor: pointer; }
+.catalog-item:last-child { border-bottom: 0; }
+.catalog-item:hover { background: var(--surface-2); }
+.catalog-item.active { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.catalog-item.unavailable { cursor: not-allowed; }
+.catalog-item.unavailable .catalog-item-name, .catalog-item.unavailable .catalog-item-price { color: var(--muted); }
+.catalog-item-main { display: flex; justify-content: space-between; gap: 1rem; }
+.catalog-item-name { font-weight: 600; overflow-wrap: anywhere; }
+.catalog-item-price { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.catalog-item-meta, .catalog-item-description { font-size: .84rem; color: var(--muted); overflow-wrap: anywhere; }
+.catalog-item-problem { font-size: .84rem; color: var(--fair); font-weight: 600; }
+.catalog-open { margin: .5rem 0 0; font-size: .85rem; }
+
 .discount-row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .discount-row .field { min-width: 12rem; }
 
@@ -352,7 +372,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .auth-language a[aria-current] { font-weight: 700; color: var(--text); text-decoration: none; }
 .auth-divider { text-align: center; margin: 1.25rem 0 1rem; font-size: .9rem; }
 
-/* Single sign-on and JSP Business Suite */
+/* Single sign-on and JSP-IT Business Suite */
 .suite-link { color: var(--muted); font-size: .88rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .suite-link:hover { color: var(--text); text-decoration: underline; }
 

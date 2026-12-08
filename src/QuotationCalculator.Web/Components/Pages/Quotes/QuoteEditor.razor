@@ -4,6 +4,7 @@
 @inject QuoteService Quotes
 @inject SettingsService Settings
 @inject CustomerService Customers
+@inject SuiteSettings Suite
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
@@ -264,7 +265,16 @@ else
                     <button type="button" class="button" @onclick="() => AddLine(LineKind.Material)">+ @L["kind.Material"]</button>
                     <button type="button" class="button" @onclick="() => AddLine(LineKind.Service)">+ @L["kind.Service"]</button>
                     <button type="button" class="button" @onclick="() => AddLine(LineKind.Labor)">+ @L["kind.Labor"]</button>
+                    @if (Suite.CatalogEnabled)
+                    {
+                        <button type="button" class="button" @ref="catalogButton" @onclick="() => catalogOpen = !catalogOpen"
+                                aria-expanded="@(catalogOpen ? "true" : "false")">+ @L["quotes.addFromPriceList"]</button>
+                    }
                 </div>
+                @if (catalogOpen && Suite.CatalogEnabled)
+                {
+                    <PriceListSearch Quote="quote" OnPick="AddFromCatalog" OnClose="CloseCatalogAsync" />
+                }
 
                 <div class="discount-row">
                     <div class="field">
@@ -468,6 +478,8 @@ else
     private bool loaded;
     private string? notice;
     private int? loadedId;
+    private bool catalogOpen;
+    private ElementReference catalogButton;
 
     private string PageTitleText => quote is null || quote.Id == 0 ? L["quotes.new"] : $"{quote.Number} {quote.Title}";
 
@@ -628,6 +640,25 @@ else
             VatRatePercent = defaultRate?.RatePercent ?? 0m,
         });
         Changed();
+    }
+
+    /// <summary>Adds a row for an item of Price List Builder and returns its number.</summary>
+    private int AddFromCatalog(CatalogItem item)
+    {
+        var defaultRate = rates.FirstOrDefault(r => r.IsDefault) ?? rates.FirstOrDefault();
+        var line = CatalogLines.ToLine(item, quote!, defaultRate?.RatePercent ?? 0m);
+        line.SortOrder = quote!.Lines.Count;
+        quote.Lines.Add(line);
+        Changed();
+        // The search dialog's event does not render the editor by itself.
+        StateHasChanged();
+        return quote.Lines.Count;
+    }
+
+    private async Task CloseCatalogAsync()
+    {
+        catalogOpen = false;
+        await catalogButton.FocusAsync();
     }
 
     private void CopyLine(int index)

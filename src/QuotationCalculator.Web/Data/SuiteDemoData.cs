@@ -7,7 +7,7 @@ using QuotationCalculator.Web.Services;
 namespace QuotationCalculator.Web.Data;
 
 /// <summary>
-/// The example data that the JSP Business Suite adds to every app and removes again: customers, quotations and
+/// The example data that the JSP-IT Business Suite adds to every app and removes again: customers, quotations and
 /// colleagues of a fictitious small renovation company, dated relative to today. Every row it creates has
 /// <c>IsDemo</c> set, and only those rows are ever removed. The colleagues are inactive users without a password or a
 /// single sign-on subject, with addresses in the reserved <c>.invalid</c> domain, so nobody can sign in as them.

@@ -42,6 +42,11 @@ builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<QuoteService>();
 builder.Services.AddSingleton<Localizer>();
 builder.Services.AddScoped<CookieSessionEvents>();
+builder.Services.AddSingleton<SuiteTokenStore>();
+builder.Services.AddScoped<PriceListCatalog>();
+// Calls to the other apps of the suite: no redirects (they would carry the person's token elsewhere) and no cookies.
+builder.Services.AddHttpClient(PriceListCatalog.HttpClientName, c => c.Timeout = SuiteTokenStore.CallTimeout)
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
 
 var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
@@ -55,7 +60,7 @@ var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefa
         o.LoginPath = "/login";
         o.AccessDeniedPath = "/";
         o.ReturnUrlParameter = "returnUrl";
-        o.ExpireTimeSpan = TimeSpan.FromHours(8);
+        o.ExpireTimeSpan = SuiteTokenStore.SessionLifetime;
         o.SlidingExpiration = true;
         o.EventsType = typeof(CookieSessionEvents);
     });

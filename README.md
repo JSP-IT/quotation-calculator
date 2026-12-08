@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/quotation-calculator)](https://github.com/JSP-IT/quotation-calculator/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: nine JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Quotation Calculator also works on its own, as described below.
+
 A self-hosted **quotation and pricing calculator** for small businesses that sell products, materials, services and
 labour. Build a quotation row by row from purchase costs, price each row with a **markup**, a **margin** or a fixed
 price, apply row and quotation discounts, and see the **totals excluding and including VAT** and the **profit
@@ -14,7 +16,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.4.0.** Single sign-on (OpenID Connect) and [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data. See the [changelog](CHANGELOG.md).
+> **Status: v0.5.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data. New in 0.5.0: rows can be added from the price lists of Price List Builder. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -25,7 +27,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - [Calculation rules](#calculation-rules)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
-- [Single sign-on and JSP Business Suite](#single-sign-on-and-jsp-business-suite)
+- [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -65,7 +67,9 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Users**: administrators and users, first-run setup, user management and password change.
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, a daily
   feed, an agenda of deadlines and removable demo data for
-  [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+- **Products from price lists**: in JSP-IT Business Suite, add rows from the price lists of Price List Builder,
+  with prices converted to the quotation's prices excluding VAT.
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
 
@@ -99,18 +103,18 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.4.0`, or `0.4` for the latest 0.4 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.5.0`, or `0.5` for the latest 0.5 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-1. Download `quotation-calculator-v0.4.0.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.5.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.4.0
+   cd quotation-calculator-v0.5.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -140,7 +144,7 @@ below the minimum margin.
 The sample VAT rates are examples only. **Never use the demo accounts in production.**
 
 This sample data is not marked and stays like any other data. The
-[JSP Business Suite](#single-sign-on-and-jsp-business-suite) has its own demo data, which an administrator can add
+[JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite) has its own demo data, which an administrator can add
 to a running installation and remove again.
 
 ## Usage
@@ -150,7 +154,8 @@ to a running installation and remove again.
    the default markup and the minimum and target margins.
 2. **Customers**: add the customers, each with the language their quotations should be in.
 3. **New quotation**: choose the customer, add rows and enter each row's cost and pricing. Totals, VAT and the
-   margin update as you type; invalid values are highlighted with an explanation.
+   margin update as you type; invalid values are highlighted with an explanation. In JSP-IT Business Suite,
+   **Add from price list** adds rows from the price lists of Price List Builder.
 4. **Scenarios**: add scenarios to see how cost increases, price changes or a different discount would affect the
    total and the margin.
 5. **Save** and **download the PDF**, or **duplicate** the quotation as the basis for a new one. Update the status
@@ -199,12 +204,13 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `QuotationCalculator__ForwardedHeaders` | `false` | Trust `X-Forwarded-For` and `X-Forwarded-Proto` from a reverse proxy. Enable only behind a proxy that sets them. |
 | `ASPNETCORE_URLS` | `http://+:8080` in Docker | Address and port to listen on. |
 | `PUBLIC_URL` | – | The address people use, for example `https://quotes.example.com`. Needed with `OIDC_ISSUER`: the sign-in redirect address and the summary links are built from it. |
-| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-business-suite). |
+| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `quotation-calculator` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP Business Suite dashboard, linked from the header. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. |
+| `SUITE_CATALOG_URL` | – | Internal base URL of Price List Builder, for example `http://pricelists:8080`. With single sign-on on, the quotation editor offers **Add from price list**. Empty: no button. See [Products from price lists](#products-from-price-lists). |
 
 Company details, branding, VAT rates, currency and pricing defaults are set in the application under **Settings**.
 
@@ -214,6 +220,7 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 | --- | :---: | :---: |
 | View the dashboard, quotations and customers | ✓ | ✓ |
 | Create, edit, duplicate and delete quotations; download PDFs | ✓ | ✓ |
+| Add rows from Price List Builder's price lists (with `SUITE_CATALOG_URL`) | ✓ | ✓ |
 | Create, edit and delete customers | ✓ | ✓ |
 | Company details, branding, VAT rates and pricing defaults | | ✓ |
 | Manage users and roles | | ✓ |
@@ -221,12 +228,13 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 The quotation tool is shared: every signed-in user sees every quotation, including costs and margins. There is
 always at least one active administrator (with single sign-on, the provider decides the roles; see below).
 
-## Single sign-on and JSP Business Suite
+## Single sign-on and JSP-IT Business Suite
 
 The application can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
-other standard provider. In [JSP Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
+other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
 you: one sign-in for all the suite's apps, the suite dashboard shows the application's numbers and the day's
-quotations, and the suite's calendars show the quotations' deadlines.
+quotations, the suite's calendars show the quotations' deadlines, and the quotation editor takes products from
+the price lists of Price List Builder.
 
 Register the application at the provider as a confidential client with:
 
@@ -279,6 +287,39 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   so the demo data can never notify anyone; the suite's summary, feed and agenda show it like real data. See the
   suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
+### Products from price lists
+
+With `SUITE_CATALOG_URL` set to the internal address of Price List Builder (and single sign-on on), the rows of a
+quotation get the button **Add from price list** / **Lisää hinnastosta**. Everyone who can edit quotations (both
+roles) can use it.
+
+- **Searching.** The search opens below the row buttons and lists the price lists' products at once; typing
+  narrows them down after a short pause (name, description or code). Arrow keys choose, Enter adds a row, Esc
+  closes; a click works too. Each product shows its price list, price, unit and VAT, and, for a price that
+  includes VAT, the price excluding VAT that the row gets.
+- **The row.** Choosing a product adds an ordinary row that you can edit like any other: the name (and the
+  description when both fit in the row), the unit, quantity 1, a fixed unit price excluding VAT and the product's
+  VAT rate (the default rate when the price list has none). A price that includes VAT is divided by 1 + VAT rate
+  and rounded like every amount of the quotation, with exact decimals (see
+  [calculation rules](docs/calculations.md#products-from-price-list-builder)). The purchase cost is not in the
+  price list, so it starts at zero. A product in another currency is shown but cannot be added, and says why.
+- **How it works.** The application's server calls Price List Builder's
+  `GET /api/suite/catalog?q=<text>&limit=20` with the signed-in person's own access token, so Price List Builder
+  shows only the price lists that the person may see there. No service accounts or shared secrets are needed; in
+  Keycloak, the default `roles` client scope puts Price List Builder into the token's audience for people who have a
+  role there.
+- **Tokens.** At single sign-on the application keeps the person's access and refresh tokens in its server-side
+  session store (in memory), tied to the session by a random id in the encrypted session cookie. They never reach
+  the browser and are never logged. Before a call, a token that expires within 30 seconds is refreshed at the
+  provider's token endpoint with the application's client id and secret, one refresh at a time per session. The
+  tokens are discarded on sign-out, when the session ends or is invalidated, and when a refresh is refused.
+- **When it cannot.** A session without tokens (one that started with a password, before version 0.5.0 or before
+  the application restarted) or a failed refresh asks the person to sign in again, with a link that comes back to
+  the quotation. A person without a role in Price List Builder, a Price List Builder version without the catalog,
+  and a Price List Builder that does not answer within 5 seconds each get a note in the search. Nothing else in
+  the editor is affected. Answers are checked before use: their shape, decimal prices and VAT rates, lengths and
+  links.
+
 ## Architecture
 
 ```
@@ -291,7 +332,8 @@ src/
     Pdf/                        PDF quotation (PDFsharp/MigraDoc, embedded Lato font)
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
-    Suite/                      Single sign-on (OpenID Connect) and the JSP Business Suite endpoints
+    Suite/                      Single sign-on (OpenID Connect), the JSP-IT Business Suite endpoints, the session
+                                tokens and the Price List Builder catalog client
 tests/
   QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
   QuotationCalculator.Web.Tests/    Services, components, PDF and HTTP integration tests
@@ -310,6 +352,9 @@ tests/
   signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
   application's client. With single sign-on on, the session cookie is `SameSite=Lax`, because the session starts
   on the provider's cross-site redirect back to the application.
+- With `SUITE_CATALOG_URL`, the person's access and refresh tokens stay in the server's memory, refreshed and
+  discarded as described in [Products from price lists](#products-from-price-lists); the session cookie holds only
+  a random id for them. Calls to Price List Builder follow no redirects and their answers are validated.
 - Passwords are hashed with the ASP.NET Core Identity password hasher (PBKDF2). Accounts are locked for 15 minutes
   after five failed sign-ins, and sign-in and setup are rate-limited per IP address.
 - Encrypted `HttpOnly`, `SameSite=Strict` session cookies (`SameSite=Lax` with single sign-on), invalidated within

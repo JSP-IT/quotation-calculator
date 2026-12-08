@@ -29,16 +29,37 @@ public sealed class FakeOidcProvider : HttpMessageHandler
     private readonly RSA key = RSA.Create(2048);
     private readonly RSA unknownKey = RSA.Create(2048);
     private readonly ConcurrentDictionary<string, (string IdToken, string Challenge)> codes = new();
+    private readonly ConcurrentDictionary<string, string> refreshTokens = new();
+    private int issuedCount;
+    private int refreshes;
 
     /// <summary>When true, every request fails as if the provider were down.</summary>
     public bool Unreachable { get; set; }
+
+    /// <summary>The audience of the access tokens: by default the app and Price List Builder, where the person has roles.</summary>
+    public string[] AccessAudiences { get; set; } = [ClientId, "price-list-builder"];
+
+    /// <summary>Lifetime of the access tokens, in seconds.</summary>
+    public int AccessTokenSeconds { get; set; } = 300;
+
+    /// <summary>When true, the token endpoint refuses every refresh token (invalid_grant), as after the session ended.</summary>
+    public bool RefuseRefresh { get; set; }
+
+    /// <summary>How long a refresh takes, to let parallel calls meet.</summary>
+    public TimeSpan RefreshDelay { get; set; }
+
+    /// <summary>The number of successful refreshes.</summary>
+    public int Refreshes => refreshes;
+
+    /// <summary>The access tokens issued so far, the last one last.</summary>
+    public ConcurrentQueue<string> AccessTokens { get; } = new();
 
     /// <summary>The settings that turn single sign-on on with this provider.</summary>
     public static Dictionary<string, string> Settings(bool localLogin) => new()
     {
         ["OIDC_ISSUER"] = Issuer,
         ["OIDC_CLIENT_SECRET"] = ClientSecret,
-        ["OIDC_PROVIDER_NAME"] = "JSP Business Suite",
+        ["OIDC_PROVIDER_NAME"] = "JSP-IT Business Suite",
         ["AUTH_LOCAL_LOGIN"] = localLogin ? "true" : "false",
         ["PUBLIC_URL"] = PublicUrl,
         ["SUITE_URL"] = "http://suite.example.test",
@@ -113,6 +134,20 @@ public sealed class FakeOidcProvider : HttpMessageHandler
         {
             var form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken));
             string Field(string name) => form.TryGetValue(name, out var v) ? v.ToString() : string.Empty;
+            if (Field("grant_type") == "refresh_token")
+            {
+                await Task.Delay(RefreshDelay, cancellationToken);
+                // Refresh tokens are single use, as with Keycloak's "revoke refresh token" setting.
+                if (RefuseRefresh || Field("client_id") != ClientId || Field("client_secret") != ClientSecret
+                    || !refreshTokens.TryRemove(Field("refresh_token"), out var subject))
+                {
+                    return Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest);
+                }
+
+                Interlocked.Increment(ref refreshes);
+                return Json(Tokens(subject, idToken: null));
+            }
+
             var known = codes.TryRemove(Field("code"), out var issued);
             var valid = known && Field("grant_type") == "authorization_code"
                 && Field("client_id") == ClientId && Field("client_secret") == ClientSecret
@@ -123,7 +158,8 @@ public sealed class FakeOidcProvider : HttpMessageHandler
                 return Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest);
             }
 
-            return Json(new { access_token = "opaque", token_type = "Bearer", expires_in = 300, id_token = issued.IdToken });
+            var sub = new JsonWebToken(issued.IdToken).Subject;
+            return Json(Tokens(sub, issued.IdToken));
         }
 
         return new HttpResponseMessage(HttpStatusCode.NotFound);
@@ -138,6 +174,37 @@ public sealed class FakeOidcProvider : HttpMessageHandler
         }
 
         base.Dispose(disposing);
+    }
+
+    /// <summary>A token response with a signed access token and a new single-use refresh token.</summary>
+    private Dictionary<string, object> Tokens(string subject, string? idToken)
+    {
+        var n = Interlocked.Increment(ref issuedCount);
+        var access = Sign(new Dictionary<string, object?>
+        {
+            ["sub"] = subject,
+            ["aud"] = AccessAudiences,
+            ["azp"] = ClientId,
+            ["jti"] = "access-" + n,
+            ["exp"] = DateTimeOffset.UtcNow.AddSeconds(AccessTokenSeconds).ToUnixTimeSeconds(),
+        });
+        var refresh = "refresh-" + n + "-" + Guid.NewGuid().ToString("N");
+        refreshTokens[refresh] = subject;
+        AccessTokens.Enqueue(access);
+        var response = new Dictionary<string, object>
+        {
+            ["access_token"] = access,
+            ["token_type"] = "Bearer",
+            ["expires_in"] = AccessTokenSeconds,
+            ["refresh_token"] = refresh,
+            ["refresh_expires_in"] = 1800,
+        };
+        if (idToken is not null)
+        {
+            response["id_token"] = idToken;
+        }
+
+        return response;
     }
 
     private static string Sign(Dictionary<string, object?> claims, RSA rsa, string keyId)

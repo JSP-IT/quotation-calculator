@@ -18,9 +18,11 @@ public static class AppEndpoints
     {
         app.MapGet("/health", () => Results.Text("ok")).AllowAnonymous();
 
-        app.MapPost("/account/logout", async (HttpContext http, SuiteSettings suite, AppOptions options, [FromForm] string? returnUrl) =>
+        app.MapPost("/account/logout", async (HttpContext http, SuiteSettings suite, SuiteTokenStore tokens, AppOptions options, [FromForm] string? returnUrl) =>
         {
             var idToken = suite.Enabled ? await SingleSignOn.SessionIdTokenAsync(http) : null;
+            // The session's access and refresh tokens for the other apps are discarded with it.
+            tokens.Remove(http.User);
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             // The sign-in page shows a notice for it, also when the provider returns to the start page.
             http.Response.Cookies.Append(SignedOutCookie, "1", FlashCookie(http, options, TimeSpan.FromMinutes(5)));
