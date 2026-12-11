@@ -6,6 +6,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-11
+
+A security update.
+
+### Security
+
+- The ASP.NET Core, Entity Framework Core and `System.Security.Cryptography.Pkcs` packages are updated to 10.0.16,
+  and the transitive `Microsoft.Bcl.Cryptography` and `Microsoft.Extensions.Validation` packages are pinned to
+  10.0.16: the earlier versions have denial of service vulnerabilities
+  ([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg), CVE-2026-128145;
+  [GHSA-rqwp-67g9-2w53](https://github.com/advisories/GHSA-rqwp-67g9-2w53), CVE-2026-136568). The container images
+  include the .NET 10.0.16 runtime, which fixes them in the runtime too. Without the container, install ASP.NET Core
+  Runtime 10.0.16 or later.
+
 ## [0.6.0] - 2026-12-08
 
 Moving to another JSP-IT Business Suite installation: the suite exports all the calculator's data and imports it
@@ -149,7 +163,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.4.0...v0.5.0

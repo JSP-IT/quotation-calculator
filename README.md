@@ -16,7 +16,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.6.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data, and rows can be added from the price lists of Price List Builder. New in 0.6.0: the suite exports all the calculator's data and imports it into another installation. See the [changelog](CHANGELOG.md).
+> **Status: v0.6.1.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars and add or remove marked demo data, and rows can be added from the price lists of Price List Builder. New in 0.6.0: the suite exports all the calculator's data and imports it into another installation; 0.6.1 is a security update of the .NET packages. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -103,18 +103,19 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.6.0`, or `0.6` for the latest 0.6 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.6.1`, or `0.6` for the latest 0.6 release).
 
 ### From a release
 
-Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0).
+Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 or later for the
+latest security fixes.
 
-1. Download `quotation-calculator-v0.6.0.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.6.1.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.6.0
+   cd quotation-calculator-v0.6.1
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
