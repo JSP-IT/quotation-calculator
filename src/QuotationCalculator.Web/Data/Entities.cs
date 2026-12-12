@@ -158,6 +158,17 @@ public sealed class Quotation
     /// <summary>When the status was last set (null for quotations saved before version 0.4.0).</summary>
     public DateTimeOffset? StatusChangedAt { get; set; }
 
+    /// <summary>
+    /// The contract draft made from this quotation in Contract Reminder: its id there (such as "contract:12"), or null.
+    /// </summary>
+    public string? ContractRef { get; set; }
+
+    /// <summary>The address of that contract in Contract Reminder (http or https), or null.</summary>
+    public string? ContractUrl { get; set; }
+
+    /// <summary>When the contract draft was made.</summary>
+    public DateTimeOffset? ContractLinkedAt { get; set; }
+
     /// <summary>Example data of the JSP-IT Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
     public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");

@@ -44,6 +44,7 @@ builder.Services.AddSingleton<Localizer>();
 builder.Services.AddScoped<CookieSessionEvents>();
 builder.Services.AddSingleton<SuiteTokenStore>();
 builder.Services.AddScoped<PriceListCatalog>();
+builder.Services.AddScoped<ContractReminderDrafts>();
 // Calls to the other apps of the suite: no redirects (they would carry the person's token elsewhere) and no cookies.
 builder.Services.AddHttpClient(PriceListCatalog.HttpClientName, c => c.Timeout = SuiteTokenStore.CallTimeout)
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });

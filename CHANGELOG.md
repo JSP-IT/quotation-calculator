@@ -6,6 +6,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
+From quotation to contract: an accepted quotation becomes a contract draft in Contract Reminder.
+
+### Added
+
+- **Contract drafts in Contract Reminder**: with `SUITE_CONTRACT_URL` set (and single sign-on on), a saved, accepted
+  quotation offers **Make a contract draft** with the start date and an optional end date. The server calls
+  Contract Reminder's `POST /api/suite/contract-drafts` with the person's own access token: the customer becomes the
+  partner (an existing one is reused there), and the title, number, total excluding VAT, currency and dates go with
+  it, with a link back to the quotation. One `Idempotency-Key` per quotation, so trying again never makes a second
+  draft. A Contract Reminder that is down, refuses or has no such endpoint gets a clear note and nothing is lost;
+  an expired session asks to sign in again.
+- The quotation stores the contract's id and address and shows **Open the contract in Contract Reminder**. Saving
+  keeps the link; a duplicate does not copy it.
+- The suite export and import keep the link (`contractLink` of a quotation), and the import's `urlRewrites` move
+  its address to the new installation.
+
 ## [0.6.1] - 2026-12-11
 
 A security update.
@@ -163,7 +181,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.0...v0.5.1
