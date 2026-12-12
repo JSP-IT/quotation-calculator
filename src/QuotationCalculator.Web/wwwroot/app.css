@@ -325,6 +325,12 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .catalog-head h3 { margin: 0; }
 .catalog-note { margin: .75rem 0 0; }
 .catalog-note .button { margin-top: .5rem; }
+.contract-card { margin-top: 1rem; }
+.contract-card h2 { margin-bottom: .5rem; }
+.contract-card .field { margin-bottom: .75rem; }
+.contract-card p { margin: 0 0 .5rem; }
+.contract-note { margin: .75rem 0 0; }
+.contract-note .button { margin-top: .25rem; }
 .catalog-results { list-style: none; margin: .75rem 0 0; padding: 0; max-height: 22rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .catalog-item { display: flex; flex-direction: column; gap: .15rem; padding: .55rem .75rem; border-bottom: 1px solid var(--border); cursor: pointer; }
 .catalog-item:last-child { border-bottom: 0; }

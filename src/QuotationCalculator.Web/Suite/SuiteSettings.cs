@@ -3,8 +3,8 @@ namespace QuotationCalculator.Web.Suite;
 /// <summary>
 /// Single sign-on and JSP-IT Business Suite settings (integration contract 1). They are plain configuration keys, so
 /// the environment variables have the same names as in every other app of the suite: OIDC_ISSUER, OIDC_CLIENT_ID,
-/// OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE), OIDC_PROVIDER_NAME, AUTH_LOCAL_LOGIN, SUITE_URL, PUBLIC_URL and
-/// SUITE_CATALOG_URL.
+/// OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE), OIDC_PROVIDER_NAME, AUTH_LOCAL_LOGIN, SUITE_URL, PUBLIC_URL,
+/// SUITE_CATALOG_URL and SUITE_CONTRACT_URL.
 /// </summary>
 public sealed class SuiteSettings
 {
@@ -35,11 +35,20 @@ public sealed class SuiteSettings
     /// </summary>
     public string CatalogUrl { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The internal base URL of Contract Reminder without a trailing slash, or empty. An accepted quotation then offers
+    /// to make a contract draft there, with the signed-in person's own access token.
+    /// </summary>
+    public string ContractUrl { get; init; } = string.Empty;
+
     /// <summary>Single sign-on is on.</summary>
     public bool Enabled => Issuer.Length > 0;
 
     /// <summary>Products from Price List Builder are offered: SUITE_CATALOG_URL is set and single sign-on is on.</summary>
     public bool CatalogEnabled => Enabled && CatalogUrl.Length > 0;
+
+    /// <summary>Contract drafts in Contract Reminder are offered: SUITE_CONTRACT_URL is set and single sign-on is on.</summary>
+    public bool ContractsEnabled => Enabled && ContractUrl.Length > 0;
 
     /// <summary>Password sign-in, the first-run setup page and password management are available.</summary>
     public bool LocalLogin => !Enabled || AllowLocalLogin;
@@ -87,6 +96,12 @@ public sealed class SuiteSettings
             errors.Add("SUITE_CATALOG_URL takes the address of one Price List Builder");
         }
 
+        var contractUrls = SplitUrls(Get("SUITE_CONTRACT_URL"));
+        if (contractUrls.Count > 1)
+        {
+            errors.Add("SUITE_CONTRACT_URL takes the address of one Contract Reminder");
+        }
+
         var settings = new SuiteSettings
         {
             Issuer = Get("OIDC_ISSUER").TrimEnd('/'),
@@ -97,6 +112,7 @@ public sealed class SuiteSettings
             SuiteUrl = Get("SUITE_URL").TrimEnd('/'),
             PublicUrl = Get("PUBLIC_URL").TrimEnd('/'),
             CatalogUrl = catalogUrls.Count > 0 ? catalogUrls[0] : string.Empty,
+            ContractUrl = contractUrls.Count > 0 ? contractUrls[0] : string.Empty,
         };
 
         if (settings.Enabled)
@@ -134,6 +150,11 @@ public sealed class SuiteSettings
         if (settings.CatalogUrl.Length > 0 && !IsHttpUrl(settings.CatalogUrl))
         {
             errors.Add("SUITE_CATALOG_URL must start with https:// or http://");
+        }
+
+        if (settings.ContractUrl.Length > 0 && !IsHttpUrl(settings.ContractUrl))
+        {
+            errors.Add("SUITE_CONTRACT_URL must start with https:// or http://");
         }
 
         return errors.Count == 0 ? settings : throw new InvalidOperationException("Invalid configuration: " + string.Join("; ", errors) + ".");

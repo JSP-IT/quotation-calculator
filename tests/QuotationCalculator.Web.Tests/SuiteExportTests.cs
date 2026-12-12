@@ -151,7 +151,12 @@ public sealed class SuiteExportTests
             q.InternalNotes = "Check the scaffolding.";
             q.Scenarios = [new QuoteScenario { Name = "Costs +8 %", CostChangePercent = 8m }, new QuoteScenario { Name = "No discount", OverrideDiscount = true }];
         });
-        await Save("Floor renewal", second.Id, QuoteStatus.Accepted, olli.Id, q => (q.DiscountType, q.DiscountValue) = (DiscountType.Amount, 100m));
+        var accepted = await Save("Floor renewal", second.Id, QuoteStatus.Accepted, olli.Id, q => (q.DiscountType, q.DiscountValue) = (DiscountType.Amount, 100m));
+        // The accepted quotation became a contract draft in Contract Reminder.
+        await db.Quotations.Where(q => q.Id == accepted).ExecuteUpdateAsync(s => s
+            .SetProperty(q => q.ContractRef, "contract:12")
+            .SetProperty(q => q.ContractUrl, "https://contracts.old.example/contracts/12")
+            .SetProperty(q => q.ContractLinkedAt, new DateTimeOffset(2026, 12, 10, 8, 30, 0, TimeSpan.Zero)), Ct);
         await Save("Draft without a customer", null, QuoteStatus.Draft, anna.Id);
         await Save("Rejected lighting", first.Id, QuoteStatus.Rejected, null);
         var deleted = await Save("Deleted quotation", second.Id, QuoteStatus.Draft, admin.Id);
@@ -234,6 +239,11 @@ public sealed class SuiteExportTests
         Assert.Equal("amount", (string)quotations[1]!["discountType"]!);
         Assert.Equal(JsonValueKind.String, quotations[0]!["netTotal"]!.GetValueKind());
         Assert.Equal("Check the scaffolding.", (string)quotations[0]!["internalNotes"]!);
+        var contractLink = quotations[1]!["contractLink"]!;
+        Assert.Equal(["ref", "url", "linkedAt"], contractLink.AsObject().Select(p => p.Key));
+        Assert.Equal(("contract:12", "https://contracts.old.example/contracts/12", "2026-12-10T08:30:00+00:00"),
+            ((string)contractLink["ref"]!, (string)contractLink["url"]!, (string)contractLink["linkedAt"]!));
+        Assert.Null(quotations[0]!["contractLink"]);
         Assert.Equal(2, (int)document["counts"]!["customers"]!);
         Assert.Equal(5, (int)document["counts"]!["quotations"]!);
 
@@ -390,6 +400,10 @@ public sealed class SuiteExportTests
         await RefusedAsync(d => d["data"]!["settings"]!["logo"]!["contentType"] = "image/jpeg", "invalid_document");
         await RefusedAsync(d => d["users"]![1]!["email"] = d["users"]![0]!["email"]!.DeepClone(), "invalid_document");
         await RefusedAsync(d => d["data"] = null, "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["ref"] = "contract 12", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["url"] = "javascript:alert(1)", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["url"] = "/contracts/12", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!.AsObject().Remove("url"), "invalid_document");
 
         var badRewrite = await target.ImportAsync(JsonNode.Parse(exported)!, urlRewrites: [new JsonObject { ["from"] = "ftp://x", ["to"] = "https://y" }]);
         Assert.Equal(HttpStatusCode.BadRequest, badRewrite.StatusCode);
@@ -404,10 +418,16 @@ public sealed class SuiteExportTests
             Assert.Equal((string.Empty, (string?)null), (settings.CompanyName, settings.LastImportId));
         }
 
-        // The app stores no addresses of other apps, so URL rewrites are accepted and change nothing.
-        var rewritten = await target.ImportAsync(JsonNode.Parse(exported)!,
-            urlRewrites: [new JsonObject { ["from"] = "https://quotes.old.example", ["to"] = "https://quotes.new.example" }]);
+        // The links to contracts in Contract Reminder follow the suite to its new addresses; other rewrites change nothing.
+        var rewritten = await target.ImportAsync(JsonNode.Parse(exported)!, urlRewrites:
+        [
+            new JsonObject { ["from"] = "https://quotes.old.example", ["to"] = "https://quotes.new.example" },
+            new JsonObject { ["from"] = "https://contracts.old.example", ["to"] = "https://contracts.new.example/cr" },
+            new JsonObject { ["from"] = "https://contracts.old.example/contracts", ["to"] = "https://contracts.new.example/c" },
+        ]);
         Assert.Equal(HttpStatusCode.OK, rewritten.StatusCode);
-        Assert.Equal(WithoutExportedAt(exported).ToJsonString(), WithoutExportedAt(await target.ExportAsync()).ToJsonString());
+        var expected = WithoutExportedAt(exported);
+        expected["data"]!["quotations"]![1]!["contractLink"]!["url"] = "https://contracts.new.example/c/12";
+        Assert.Equal(expected.ToJsonString(), WithoutExportedAt(await target.ExportAsync()).ToJsonString());
     }
 }

@@ -133,7 +133,8 @@ public static class SuiteExport
 
     /// <summary>
     /// Reads and checks an import request: <c>contract</c>, <c>exportId</c>, the document's format and version, the
-    /// URL rewrites (the app stores no addresses of other apps, so they change nothing here) and the document itself.
+    /// URL rewrites (applied to the addresses of contracts in Contract Reminder linked to quotations) and the document
+    /// itself.
     /// Returns the validated plan or the error answer.
     /// </summary>
     internal static ((ImportPlan Plan, string ExportId)? Request, IResult Error) Read(JsonElement root)
@@ -180,7 +181,10 @@ public static class SuiteExport
 
             var users = usersElement.Deserialize<List<ExportUser>>(SuiteExportData.Json) ?? throw new InvalidDocumentException("users must be a list.");
             var data = dataElement.Deserialize<ExportData>(SuiteExportData.Json) ?? throw new InvalidDocumentException("data must be an object.");
-            return ((SuiteExportData.Validate(users, data), exportId), Results.Empty);
+            List<UrlRewrite> urlRewrites = rewrites.ValueKind == JsonValueKind.Array
+                ? [.. rewrites.EnumerateArray().Select(r => new UrlRewrite(r.GetProperty("from").GetString()!, r.GetProperty("to").GetString()!))]
+                : [];
+            return ((SuiteExportData.Validate(users, data, urlRewrites), exportId), Results.Empty);
         }
         catch (JsonException e)
         {

@@ -98,7 +98,14 @@ public sealed record ExportQuotation(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? StatusChangedAt,
     List<ExportLine> Lines,
-    List<ExportScenario> Scenarios);
+    List<ExportScenario> Scenarios,
+    ExportContractLink? ContractLink = null);
+
+/// <summary>
+/// The contract draft made from a quotation in Contract Reminder: its id there, its address and when it was made.
+/// Optional, so documents of earlier versions import as they are.
+/// </summary>
+public sealed record ExportContractLink(string Ref, string Url, DateTimeOffset LinkedAt);
 
 /// <summary>The app's own content: the <c>data</c> of the export document.</summary>
 public sealed record ExportData(ExportSettings Settings, List<ExportVatRate> VatRates, List<ExportCustomer> Customers, List<ExportQuotation> Quotations);
@@ -185,7 +192,10 @@ public static class SuiteExportData
             [.. lines[q.Id].OrderBy(l => l.Id).Select(l => new ExportLine(l.Id, l.SortOrder, l.Kind, l.Description, l.Quantity, l.Unit, l.UnitCost,
                 l.Pricing, l.PricingValue, l.DiscountPercent, l.VatRatePercent))],
             [.. scenarios[q.Id].OrderBy(x => x.Id).Select(x => new ExportScenario(x.Id, x.SortOrder, x.Name, x.CostChangePercent, x.PriceChangePercent,
-                x.OverrideDiscount, x.DiscountType, x.DiscountValue))]))
+                x.OverrideDiscount, x.DiscountType, x.DiscountValue))],
+            q.ContractRef is { } contractRef && q.ContractUrl is { } contractUrl
+                ? new ExportContractLink(contractRef, contractUrl, q.ContractLinkedAt ?? q.UpdatedAt)
+                : null))
             .ToList();
 
         var data = new ExportData(settings, vatRates, customers, quotations);
@@ -219,7 +229,7 @@ public static class SuiteExportData
     /// Checks the users and data of a document as the app's own forms and services would, and turns them into
     /// records. Throws <see cref="InvalidDocumentException"/> with the first problem; nothing is written.
     /// </summary>
-    public static ImportPlan Validate(List<ExportUser> users, ExportData data)
+    public static ImportPlan Validate(List<ExportUser> users, ExportData data, IReadOnlyList<UrlRewrite>? urlRewrites = null)
     {
         ArgumentNullException.ThrowIfNull(users);
         ArgumentNullException.ThrowIfNull(data);
@@ -412,6 +422,18 @@ public static class SuiteExportData
                 })],
             };
 
+            if (q.ContractLink is { } link)
+            {
+                if (!Suite.ContractLinks.ValidRef(link.Ref) || !Suite.ContractLinks.ValidUrl(link.Url))
+                {
+                    Fail($"{where}: contractLink needs a ref of 1 to 80 letters, digits and _ . : - and an http or https url of at most 500 characters");
+                }
+
+                quote.ContractRef = link.Ref;
+                quote.ContractUrl = RewriteUrl(link.Url, urlRewrites ?? []);
+                quote.ContractLinkedAt = link.LinkedAt;
+            }
+
             Report(where, QuoteService.Validate(quote));
             quotations.Add((quote, Person(q.CreatedBy, where)));
         }
@@ -504,6 +526,27 @@ public static class SuiteExportData
             new() { ["customers"] = plan.Customers.Count, ["quotations"] = plan.Quotations.Count }, matched, created);
     }
 
+    /// <summary>
+    /// An address with a leading <c>from</c> of the URL rewrites replaced by its <c>to</c>: the longest <c>from</c> that
+    /// is the address itself or is followed by "/", "?" or "#" in it. Other addresses stay as they are.
+    /// </summary>
+    public static string RewriteUrl(string url, IReadOnlyList<UrlRewrite> rewrites)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        ArgumentNullException.ThrowIfNull(rewrites);
+        foreach (var rewrite in rewrites.OrderByDescending(r => r.From.Length))
+        {
+            if (url.StartsWith(rewrite.From, StringComparison.Ordinal)
+                && (url.Length == rewrite.From.Length || url[rewrite.From.Length] is '/' or '?' or '#' || rewrite.From.EndsWith('/')))
+            {
+                var result = rewrite.To + url[rewrite.From.Length..];
+                return Suite.ContractLinks.ValidUrl(result) ? result : url;
+            }
+        }
+
+        return url;
+    }
+
     private static void UniqueIds(string kind, IEnumerable<int> ids)
     {
         var seen = new HashSet<int>();
@@ -559,6 +602,9 @@ public static class SuiteExportData
             writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
     }
 }
+
+/// <summary>One of the import's <c>urlRewrites</c>: addresses that start with <paramref name="From"/> move to <paramref name="To"/>.</summary>
+public sealed record UrlRewrite(string From, string To);
 
 /// <summary>A validated document, ready to be written.</summary>
 public sealed record ImportPlan(

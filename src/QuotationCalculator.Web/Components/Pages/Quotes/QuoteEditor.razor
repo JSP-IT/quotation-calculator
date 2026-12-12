@@ -452,6 +452,10 @@ else
                 }
                 <p class="help">@L["summary.help"]</p>
             </div>
+            @if (quote.Id != 0 && (quote.ContractUrl is not null || Suite.ContractsEnabled))
+            {
+                <ContractDraftPanel Quote="quote" Dirty="dirty" OnLinked="ContractLinkedAsync" />
+            }
         </aside>
     </div>
 }
@@ -771,6 +775,13 @@ else
         }
 
         notice = L["quotes.saved"];
+    }
+
+    /// <summary>The contract draft was made in Contract Reminder: the quotation now has its link.</summary>
+    private async Task ContractLinkedAsync()
+    {
+        await LoadAsync(quote!.Id);
+        notice = L["contract.done"];
     }
 
     private async Task DuplicateAsync()

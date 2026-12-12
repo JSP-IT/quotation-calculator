@@ -1,0 +1,124 @@
+@*
+    "Contract": the contract draft of an accepted quotation in Contract Reminder. Shows the link when there is one;
+    otherwise, when SUITE_CONTRACT_URL is set, offers to make the draft as the signed-in person. Hidden otherwise.
+*@
+@inject ContractReminderDrafts Drafts
+@inject QuoteService Quotes
+@inject NavigationManager Navigation
+
+@if (Quote.ContractUrl is { } url)
+{
+    <section class="card contract-card" aria-labelledby="contract-heading" data-contract-link>
+        <h2 id="contract-heading">@L["contract.title"]</h2>
+        @if (Quote.ContractLinkedAt is { } linkedAt)
+        {
+            <p>@L["contract.linked", Formatter.Date(DateOnly.FromDateTime(linkedAt.ToLocalTime().DateTime))]</p>
+        }
+        <p><a href="@url" target="_blank" rel="noopener noreferrer">@L["contract.open"] <span class="visually-hidden">@L["contract.newTab"]</span><span aria-hidden="true"> ↗</span></a></p>
+    </section>
+}
+else if (Drafts.Enabled && Quote.Id != 0 && Quote.Status == QuoteStatus.Accepted)
+{
+    <section class="card contract-card" aria-labelledby="contract-heading" data-contract-action>
+        <h2 id="contract-heading">@L["contract.title"]</h2>
+        <p class="help">@L["contract.help"]</p>
+        <div class="field">
+            <label for="contract-start">@L["contract.start"]</label>
+            <input id="contract-start" type="date" @bind="start" disabled="@working" />
+        </div>
+        <div class="field">
+            <label for="contract-end">@L["contract.end"]</label>
+            <input id="contract-end" type="date" @bind="end" disabled="@working" aria-describedby="contract-end-help" />
+            <span class="help" id="contract-end-help">@L["contract.endHelp"]</span>
+        </div>
+        <button type="button" class="button primary" @onclick="CreateAsync" disabled="@(Dirty || working)"
+                aria-describedby="@(Dirty ? "contract-save-first" : null)">@(working ? L["contract.creating"] : L["contract.create"])</button>
+        @if (Dirty)
+        {
+            <p class="help" id="contract-save-first">@L["quotes.saveFirst"]</p>
+        }
+
+        <div role="status" aria-live="polite">
+            @if (outcome is { } o && o.State != ContractDraftState.Linked)
+            {
+                <div class="alert alert-warning contract-note">
+                    @if (o.State == ContractDraftState.SignIn)
+                    {
+                        <p>@L["contract.signIn"]</p>
+                        <a class="button small" href="@SignInUrl" data-enhance-nav="false">@L["catalog.signInLink"]</a>
+                    }
+                    else
+                    {
+                        <p>@L["contract.state." + o.State]</p>
+                        @if (o.Detail is { } detail)
+                        {
+                            <p>@detail</p>
+                        }
+                        @if (o.State == ContractDraftState.Unavailable)
+                        {
+                            <button type="button" class="button small" @onclick="CreateAsync" disabled="@working">@L["catalog.retry"]</button>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>The saved quotation, as the editor loaded it.</summary>
+    [Parameter, EditorRequired] public Quotation Quote { get; set; } = default!;
+
+    /// <summary>The editor has unsaved changes: the draft is made of the saved quotation only.</summary>
+    [Parameter] public bool Dirty { get; set; }
+
+    /// <summary>Called when the draft is made and linked, so that the editor reloads the quotation.</summary>
+    [Parameter] public EventCallback OnLinked { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private DateOnly? start;
+    private DateOnly? end;
+    private bool working;
+    private ContractDraftResult? outcome;
+    private int? quoteId;
+
+    /// <summary>Single sign-on, coming back to this page.</summary>
+    private string SignInUrl => SingleSignOn.LoginPath + "?next=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]);
+
+    protected override void OnParametersSet()
+    {
+        if (quoteId != Quote.Id)
+        {
+            quoteId = Quote.Id;
+            start = Quotes.Today;
+            end = null;
+            outcome = null;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (working || Dirty)
+        {
+            return;
+        }
+
+        working = true;
+        outcome = null;
+        try
+        {
+            var user = (await AuthState).User;
+            outcome = await Drafts.CreateAsync(user, Quote.Id, start, end, CancellationToken.None);
+        }
+        finally
+        {
+            working = false;
+        }
+
+        if (outcome.State == ContractDraftState.Linked)
+        {
+            await OnLinked.InvokeAsync();
+        }
+    }
+}
