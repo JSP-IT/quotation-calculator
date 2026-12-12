@@ -140,6 +140,7 @@ public static partial class SingleSignOn
         app.MapSuiteSummary();
         app.MapSuiteFeed();
         app.MapSuiteAgenda();
+        app.MapSuiteDirectory();
         app.MapSuiteDemo();
         app.MapSuiteExport();
     }

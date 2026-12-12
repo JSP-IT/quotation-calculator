@@ -48,7 +48,20 @@ public sealed record ExportCustomer(
     string Notes,
     string Language,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    ExportSource? Source = null);
+
+/// <summary>
+/// The record in another app of the suite that a customer's details were copied from: the app's id, the record's name
+/// and its address. Optional, so documents of earlier versions import as they are.
+/// </summary>
+public sealed record ExportSource(string App, string Title, string Url);
+
+/// <summary>
+/// The price list item a row was added from in Price List Builder, with the price it took (as the list gives it) and
+/// whether that price includes VAT. Optional, so documents of earlier versions import as they are.
+/// </summary>
+public sealed record ExportCatalogItem(string Id, decimal Price, bool VatIncluded);
 
 public sealed record ExportLine(
     int Id,
@@ -61,7 +74,8 @@ public sealed record ExportLine(
     PricingMethod Pricing,
     decimal PricingValue,
     decimal DiscountPercent,
-    decimal VatRatePercent);
+    decimal VatRatePercent,
+    ExportCatalogItem? CatalogItem = null);
 
 public sealed record ExportScenario(
     int Id,
@@ -171,7 +185,8 @@ public static class SuiteExportData
 
         var customers = (await db.Customers.AsNoTracking().Where(c => !c.IsDemo).ToListAsync(ct)).OrderBy(c => c.Id)
             .Select(c => new ExportCustomer(c.Id, c.Name, c.BusinessId, c.ContactPerson, c.Email, c.Phone, c.Address, c.Notes, c.Language, c.CreatedAt,
-                c.UpdatedAt))
+                c.UpdatedAt,
+                c.SourceApp is { } app && c.SourceTitle is { } title && c.SourceUrl is { } url ? new ExportSource(app, title, url) : null))
             .ToList();
         var customerIds = customers.Select(c => c.Id).ToHashSet();
 
@@ -190,7 +205,10 @@ public static class SuiteExportData
             q.CreatedById is { } userId && refs.TryGetValue(userId, out var userRef) ? userRef : null,
             q.CreatedAt, q.UpdatedAt, q.StatusChangedAt,
             [.. lines[q.Id].OrderBy(l => l.Id).Select(l => new ExportLine(l.Id, l.SortOrder, l.Kind, l.Description, l.Quantity, l.Unit, l.UnitCost,
-                l.Pricing, l.PricingValue, l.DiscountPercent, l.VatRatePercent))],
+                l.Pricing, l.PricingValue, l.DiscountPercent, l.VatRatePercent,
+                l.CatalogItemId is { } itemId && l.CatalogPrice is { } price && l.CatalogVatIncluded is { } included
+                    ? new ExportCatalogItem(itemId, price, included)
+                    : null))],
             [.. scenarios[q.Id].OrderBy(x => x.Id).Select(x => new ExportScenario(x.Id, x.SortOrder, x.Name, x.CostChangePercent, x.PriceChangePercent,
                 x.OverrideDiscount, x.DiscountType, x.DiscountValue))],
             q.ContractRef is { } contractRef && q.ContractUrl is { } contractUrl
@@ -342,6 +360,18 @@ public static class SuiteExportData
                 CreatedAt = c.CreatedAt,
                 UpdatedAt = c.UpdatedAt,
             };
+            if (c.Source is { } source)
+            {
+                if (!CustomerService.ValidSource(source.App, source.Title, source.Url))
+                {
+                    Fail($"customers[{i}]: source needs an app id of 1 to 40 lowercase letters, digits and -, a title of 1 to 200 characters and an http or https url of at most 500 characters");
+                }
+
+                customer.SourceApp = source.App;
+                customer.SourceTitle = source.Title;
+                customer.SourceUrl = RewriteUrl(source.Url, urlRewrites ?? []);
+            }
+
             Report($"customers[{i}]", CustomerService.Validate(customer));
             customers.Add(customer);
         }
@@ -407,6 +437,9 @@ public static class SuiteExportData
                     PricingValue = l.PricingValue,
                     DiscountPercent = l.DiscountPercent,
                     VatRatePercent = l.VatRatePercent,
+                    CatalogItemId = l.CatalogItem?.Id,
+                    CatalogPrice = l.CatalogItem?.Price,
+                    CatalogVatIncluded = l.CatalogItem?.VatIncluded,
                 })],
                 Scenarios = [.. q.Scenarios.Select(x => new QuoteScenario
                 {

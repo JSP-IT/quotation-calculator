@@ -6,6 +6,34 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+Customers shared with Contract Reminder, and price list rows that tell when their price has changed.
+
+### Added
+
+- **Find in another app**: with `SUITE_DIRECTORY_URL` set (and single sign-on on), the form of a new customer
+  searches the directory of another suite app, normally Contract Reminder's partners, with the person's own access
+  token, and **Use these details** fills in the name, business ID, contact person, email, phone and address. Nothing
+  is saved until the person saves. The customer remembers the record it came from and links to it.
+- **Suite directory**: `GET /api/suite/directory?q=&limit=` offers the customers to the other apps of the suite
+  (read only, both roles, demo customers included), so that Contract Reminder can fill in a partner from them. Bad
+  parameters give 400 with `error` and `message`. `customers?edit=<id>` opens a customer.
+- **Price changes on price list rows**: a row added from a price list remembers the product and its price. When a
+  draft quotation is opened, the editor looks the products up in Price List Builder
+  (`GET /api/suite/catalog?ids=`, Price List Builder 0.6.0 or later) after the page has opened, and tells on each
+  row whose price has changed since or which is no longer in the price lists. **Use the new price** takes the new
+  price as adding the product anew would. Sent, accepted and rejected quotations are not checked. A Price List
+  Builder that is down gets a note with **Try again**; an older one shows no hints.
+- The suite export and import keep a customer's `source` link and a row's `catalogItem`; the import's
+  `urlRewrites` move the source address too.
+
+### Changed
+
+- The suite endpoints' error answers also have the `error` code and `message` of the JSP-IT interoperability
+  standard, next to the problem details.
+- The database gets six new columns at the first start (a customer's source link and a row's price list product).
+
 ## [0.7.0] - 2026-12-12
 
 From quotation to contract: an accepted quotation becomes a contract draft in Contract Reminder.

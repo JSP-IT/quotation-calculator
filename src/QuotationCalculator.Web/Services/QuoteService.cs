@@ -183,6 +183,10 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         {
             Check.Length(errors, $"Lines[{i}].Description", q.Lines[i].Description, 500);
             Check.Length(errors, $"Lines[{i}].Unit", q.Lines[i].Unit, 20);
+            if (q.Lines[i].CatalogItemId is { } itemId && !Suite.ContractLinks.ValidRef(itemId))
+            {
+                errors.Add(new($"Lines[{i}].CatalogItemId", ErrorCodes.OutOfRange));
+            }
         }
 
         if (q.Scenarios.Count > MaxScenarios)
@@ -274,6 +278,9 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
             PricingValue = l.PricingValue,
             DiscountPercent = l.DiscountPercent,
             VatRatePercent = l.VatRatePercent,
+            CatalogItemId = l.CatalogItemId,
+            CatalogPrice = l.CatalogItemId is null ? null : l.CatalogPrice,
+            CatalogVatIncluded = l.CatalogItemId is null ? null : l.CatalogVatIncluded,
             IsDemo = quote.IsDemo,
         })];
         quote.Scenarios = [.. input.Scenarios.Select((s, i) => new QuoteScenario

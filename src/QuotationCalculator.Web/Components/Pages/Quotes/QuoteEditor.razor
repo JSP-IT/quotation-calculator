@@ -162,6 +162,10 @@ else
                 {
                     <p class="muted">@L["quotes.noRows"]</p>
                 }
+                @if (Suite.CatalogEnabled && quote.Status == QuoteStatus.Draft)
+                {
+                    <CatalogPriceCheck Quote="quote" OnChecked="PricesChecked" Hints="CatalogHintCount" />
+                }
                 <ol class="line-list">
                     @for (var i = 0; i < quote.Lines.Count; i++)
                     {
@@ -242,6 +246,28 @@ else
                                     <span><span class="figure-label">@L["line.margin"]</span> <MarginIndicator Compact Margin="calc.MarginPercent" Target="company.TargetMarginPercent" Minimum="company.MinimumMarginPercent" /></span>
                                 }
                             </div>
+                            @if (CatalogHintFor(line) is { } hint)
+                            {
+                                <div class="line-catalog">
+                                    @if (hint.Item is { } now)
+                                    {
+                                        <span>@PriceChangedText(line, now)</span>
+                                        @if (CatalogLines.Problem(now, quote) is { } problem)
+                                        {
+                                            <span>@L[problem.Key, problem.Args]</span>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="button small" @onclick="() => TakeCatalogPrice(line, now)"
+                                                    aria-label="@L["priceCheck.useRow", index + 1]">@L["priceCheck.use"]</button>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span>@L["priceCheck.removed"]</span>
+                                    }
+                                </div>
+                            }
                             @if (lineErrors.Count > 0)
                             {
                                 <ul class="line-errors">
@@ -484,6 +510,7 @@ else
     private int? loadedId;
     private bool catalogOpen;
     private ElementReference catalogButton;
+    private CatalogCheck? priceCheck;
 
     private string PageTitleText => quote is null || quote.Id == 0 ? L["quotes.new"] : $"{quote.Number} {quote.Title}";
 
@@ -519,6 +546,7 @@ else
     {
         loaded = true;
         loadedId = id;
+        priceCheck = null;
         concurrency = false;
         confirmDelete = false;
         saveErrors = [];
@@ -653,10 +681,43 @@ else
         var line = CatalogLines.ToLine(item, quote!, defaultRate?.RatePercent ?? 0m);
         line.SortOrder = quote!.Lines.Count;
         quote.Lines.Add(line);
+        priceCheck?.Add(item);
         Changed();
         // The search dialog's event does not render the editor by itself.
         StateHasChanged();
         return quote.Lines.Count;
+    }
+
+    /// <summary>Hints only on a draft: the prices of a quotation already sent stay as they were offered.</summary>
+    private CatalogHint? CatalogHintFor(QuoteLine line) =>
+        quote is { Status: QuoteStatus.Draft } && Suite.CatalogEnabled ? priceCheck?.Hint(line) : null;
+
+    private int CatalogHintCount => quote is null ? 0 : quote.Lines.Count(l => CatalogHintFor(l) is not null);
+
+    private void PricesChecked(CatalogCheck? check) => priceCheck = check;
+
+    private string PriceChangedText(QuoteLine line, CatalogItem now)
+    {
+        var current = FormatCatalogPrice(now.Price, now);
+        return line.CatalogPrice is { } before && line.CatalogVatIncluded == now.VatIncluded
+            ? L["priceCheck.changed", current, FormatCatalogPrice(before, now)]
+            : L["priceCheck.changedNow", current];
+    }
+
+    /// <summary>A price list price as the list gives it, with VAT included or not.</summary>
+    private string FormatCatalogPrice(decimal price, CatalogItem item)
+    {
+        var decimals = Math.Max(QuoteValidator.Decimals(price), string.Equals(item.Currency, quote!.CurrencyCode, StringComparison.OrdinalIgnoreCase) ? quote.CurrencyDecimals : 2);
+        var money = Formatter.Money(price, item.Currency, decimals);
+        var vat = item.VatIncluded ? L["priceCheck.inclVat"] : L["priceCheck.exclVat"];
+        return $"{money} {vat}";
+    }
+
+    private void TakeCatalogPrice(QuoteLine line, CatalogItem now)
+    {
+        CatalogLines.TakePrice(line, now, quote!);
+        Changed();
+        notice = L["priceCheck.taken", quote!.Lines.IndexOf(line) + 1];
     }
 
     private async Task CloseCatalogAsync()
@@ -679,6 +740,9 @@ else
             PricingValue = l.PricingValue,
             DiscountPercent = l.DiscountPercent,
             VatRatePercent = l.VatRatePercent,
+            CatalogItemId = l.CatalogItemId,
+            CatalogPrice = l.CatalogPrice,
+            CatalogVatIncluded = l.CatalogVatIncluded,
         });
         Renumber();
     }

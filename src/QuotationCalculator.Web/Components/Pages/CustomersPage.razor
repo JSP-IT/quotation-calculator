@@ -1,6 +1,7 @@
 @page "/customers"
 @attribute [Authorize]
 @inject CustomerService Customers
+@inject SuiteSettings Suite
 
 <PageTitle>@L["nav.customers"] · @L["app.name"]</PageTitle>
 
@@ -16,10 +17,21 @@
     <section class="card form-card" aria-labelledby="customer-form-heading">
         <h2 id="customer-form-heading">@(editing.Id == 0 ? L["customers.new"] : L["customers.edit", editing.Name])</h2>
         <ErrorList Errors="errors" />
+        @if (editing.Id == 0 && Suite.DirectoryEnabled)
+        {
+            <DirectoryLookup OnPick="FillFromAsync" />
+        }
+        @if (editing.SourceUrl is { } sourceUrl)
+        {
+            <p class="source-link">
+                @L["customers.source", SuiteApps.Name(editing.SourceApp ?? string.Empty)]
+                <a href="@sourceUrl" target="_blank" rel="noopener noreferrer">@editing.SourceTitle <span class="visually-hidden">@L["contract.newTab"]</span><span aria-hidden="true">↗</span></a>
+            </p>
+        }
         <form class="form-grid" @onsubmit="SaveAsync" novalidate>
             <div class="field span-2">
                 <label for="c-name">@L["field.Name"]</label>
-                <input id="c-name" @bind="editing.Name" maxlength="200" required aria-invalid="@Invalid("Name")" />
+                <input id="c-name" @ref="nameInput" @bind="editing.Name" maxlength="200" required aria-invalid="@Invalid("Name")" />
             </div>
             <div class="field">
                 <label for="c-bid">@L["field.BusinessId"]</label>
@@ -132,8 +144,39 @@ else
     private string? notice;
     private string? deleteError;
     private int? confirmDeleteId;
+    private ElementReference nameInput;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    /// <summary>A customer to open for editing, as linked from another app of the suite (<c>?edit=12</c>).</summary>
+    [SupplyParameterFromQuery(Name = "edit")] public int? EditId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (EditId is { } id)
+        {
+            await EditAsync(id);
+        }
+    }
+
+    /// <summary>Fills the new customer with the details found in another app; nothing is saved until the person saves.</summary>
+    private async Task FillFromAsync(DirectoryPick pick)
+    {
+        var entry = pick.Entry;
+        editing!.Name = Limit(entry.Name, 200);
+        editing.BusinessId = Limit(entry.BusinessId, 50);
+        editing.ContactPerson = Limit(entry.ContactPerson, 100);
+        editing.Email = entry.Email.Length <= 254 ? entry.Email : string.Empty;
+        editing.Phone = Limit(entry.Phone, 50);
+        editing.Address = Limit(entry.Address, 500);
+        editing.SourceApp = pick.App;
+        editing.SourceTitle = Limit(entry.Name, 200);
+        editing.SourceUrl = entry.Url;
+        errors = [];
+        notice = L["directory.filled", pick.AppName];
+        await nameInput.FocusAsync();
+    }
+
+    private static string Limit(string text, int max) => text.Length <= max ? text : text[..max];
 
     private async Task LoadAsync() => list = await Customers.ListAsync(search);
 

@@ -115,6 +115,18 @@ public sealed class Customer
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
+    /// <summary>
+    /// The suite app whose directory the details were copied from (such as "contract-reminder"), or null for a customer
+    /// typed in here.
+    /// </summary>
+    public string? SourceApp { get; set; }
+
+    /// <summary>The name of the record there when the details were copied.</summary>
+    public string? SourceTitle { get; set; }
+
+    /// <summary>The address of the record there (http or https), or null.</summary>
+    public string? SourceUrl { get; set; }
+
     /// <summary>Example data of the JSP-IT Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
     public List<Quotation> Quotations { get; set; } = [];
@@ -192,6 +204,15 @@ public sealed class QuoteLine
 
     /// <summary>VAT rate copied from the configured rates when chosen, so later changes to rates do not alter saved quotations.</summary>
     public decimal VatRatePercent { get; set; }
+
+    /// <summary>The item of Price List Builder's catalog that the row was added from (such as "list-7:row-42"), or null.</summary>
+    public string? CatalogItemId { get; set; }
+
+    /// <summary>The item's price in the price list when the row was added or last took its price, as the list gives it.</summary>
+    public decimal? CatalogPrice { get; set; }
+
+    /// <summary>Whether that price includes VAT.</summary>
+    public bool? CatalogVatIncluded { get; set; }
 
     /// <summary>Example data of the JSP-IT Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }

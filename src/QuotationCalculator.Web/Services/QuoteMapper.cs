@@ -67,6 +67,9 @@ public static class QuoteMapper
             PricingValue = l.PricingValue,
             DiscountPercent = l.DiscountPercent,
             VatRatePercent = l.VatRatePercent,
+            CatalogItemId = l.CatalogItemId,
+            CatalogPrice = l.CatalogPrice,
+            CatalogVatIncluded = l.CatalogVatIncluded,
         })];
         copy.Scenarios = [.. q.Scenarios.OrderBy(s => s.SortOrder).Select(s => new QuoteScenario
         {

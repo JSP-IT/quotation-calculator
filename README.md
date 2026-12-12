@@ -69,7 +69,10 @@ Runs on your own server with a single SQLite file. No paid services, external AP
   feed, an agenda of deadlines and removable demo data for
   [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Products from price lists**: in JSP-IT Business Suite, add rows from the price lists of Price List Builder,
-  with prices converted to the quotation's prices excluding VAT.
+  with prices converted to the quotation's prices excluding VAT. A draft tells which rows' prices have changed in
+  the price list since, and takes the new price with one click.
+- **Customers from other apps**: in JSP-IT Business Suite, fill in a new customer from Contract Reminder's partners
+  (or another app's directory), and offer the customers to the other apps the same way.
 - **Contracts from accepted quotations**: in JSP-IT Business Suite, make a contract draft of an accepted quotation
   in Contract Reminder, with the customer, the value and the dates; the quotation and the contract link to each other.
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
@@ -105,19 +108,19 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.7.0`, or `0.7` for the latest 0.7 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.8.0`, or `0.8` for the latest 0.8 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 or later for the
 latest security fixes.
 
-1. Download `quotation-calculator-v0.7.0.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.8.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.7.0
+   cd quotation-calculator-v0.8.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -155,7 +158,8 @@ to a running installation and remove again.
 1. **Settings** (administrator): enter the company details, upload a logo, pick the accent colour, and add the VAT
    rates you use, marking one as the default. Set the currency, the quotation number prefix, the validity period,
    the default markup and the minimum and target margins.
-2. **Customers**: add the customers, each with the language their quotations should be in.
+2. **Customers**: add the customers, each with the language their quotations should be in. In JSP-IT Business
+   Suite, **Find in another app** fills in a new customer from Contract Reminder's partners.
 3. **New quotation**: choose the customer, add rows and enter each row's cost and pricing. Totals, VAT and the
    margin update as you type; invalid values are highlighted with an explanation. In JSP-IT Business Suite,
    **Add from price list** adds rows from the price lists of Price List Builder.
@@ -215,6 +219,7 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. |
 | `SUITE_CATALOG_URL` | – | Internal base URL of Price List Builder, for example `http://pricelists:8080`. With single sign-on on, the quotation editor offers **Add from price list**. Empty: no button. See [Products from price lists](#products-from-price-lists). |
 | `SUITE_CONTRACT_URL` | – | Internal base URL of Contract Reminder, for example `http://contracts:8080`. With single sign-on on, an accepted quotation offers **Make a contract draft**. Empty: no button. See [Contracts from accepted quotations](#contracts-from-accepted-quotations). |
+| `SUITE_DIRECTORY_URL` | – | Internal base URL of the app whose directory the customer form searches, normally Contract Reminder, for example `http://contracts:8080`. With single sign-on on, a new customer offers **Find in another app**. Empty: no search. See [Customers from other apps](#customers-from-other-apps). |
 
 Company details, branding, VAT rates, currency and pricing defaults are set in the application under **Settings**.
 
@@ -227,6 +232,7 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 | Add rows from Price List Builder's price lists (with `SUITE_CATALOG_URL`) | ✓ | ✓ |
 | Make a contract draft of an accepted quotation in Contract Reminder (with `SUITE_CONTRACT_URL`) | ✓ | ✓ |
 | Create, edit and delete customers | ✓ | ✓ |
+| Fill in a new customer from another app's directory (with `SUITE_DIRECTORY_URL`) | ✓ | ✓ |
 | Company details, branding, VAT rates and pricing defaults | | ✓ |
 | Manage users and roles | | ✓ |
 
@@ -239,7 +245,8 @@ The application can sign people in through an OpenID Connect provider such as Ke
 other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
 you: one sign-in for all the suite's apps, the suite dashboard shows the application's numbers and the day's
 quotations, the suite's calendars show the quotations' deadlines, the quotation editor takes products from
-the price lists of Price List Builder, and an accepted quotation becomes a contract draft in Contract Reminder.
+the price lists of Price List Builder and tells when their prices change, an accepted quotation becomes a contract
+draft in Contract Reminder, and customers and Contract Reminder's partners fill in each other.
 
 Register the application at the provider as a confidential client with:
 
@@ -279,6 +286,13 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   day, with the same ids as in the feed. `from` and `to` are required and the range is at most 92 days; `tz` is
   optional. At most 500 items, sorted by time. The access rules are those of the feed, and a bad range or `tz` gives
   400.
+- **Suite directory.** `GET /api/suite/directory?q=<text>&limit=20` answers another app of the suite, such as
+  Contract Reminder, with the customers whose name, business ID, contact person or email contains the text (in any
+  case), sorted by name: `id` (`customer:<id>`), `name`, `businessId`, `contactPerson`, `email`, `phone`, `address`
+  and `url` (`PUBLIC_URL/customers?edit=<id>`, which opens the customer). The answer also has the application's
+  `name` in the language of `Accept-Language`. `q` is at most 100 characters and `limit` 1 to 50 (20 by default);
+  otherwise 400 with `error` and `message`. Read only; every user sees every customer, so both roles get the same
+  answer, demo customers included. The tokens and errors are as for the summary.
 - **Suite demo data.** `GET /api/suite/demo` tells whether the suite's demo data is there (any role);
   `POST /api/suite/demo?tz=Europe/Helsinki` replaces it with a fresh set and `DELETE /api/suite/demo` removes it
   (`admin` only, otherwise 403). The demo is a fictitious renovation company's eight customers and twenty
@@ -308,6 +322,15 @@ roles) can use it.
   and rounded like every amount of the quotation, with exact decimals (see
   [calculation rules](docs/calculations.md#products-from-price-list-builder)). The purchase cost is not in the
   price list, so it starts at zero. A product in another currency is shown but cannot be added, and says why.
+- **Price changes.** The row remembers the product and the price it took. When a draft quotation is opened, the
+  editor asks Price List Builder for those products (`GET /api/suite/catalog?ids=<id>,<id>&limit=50`, after the page
+  has opened, so it never waits for it) and tells on each row whose price has changed since: "The price in the price
+  list has changed: now €45.00 excl. VAT, was €42.50 excl. VAT", with **Use the new price** / **Käytä uutta
+  hintaa**, which gives the row the new price as adding the product anew would and keeps the rest of the row. A
+  product that is no longer in the person's price lists says so. Nothing changes by itself, and sent, accepted and
+  rejected quotations are never checked: they keep the prices they were offered with. With Price List Builder down
+  the editor says that the prices were not checked and offers to try again; a Price List Builder before 0.6.0 cannot
+  look products up by id, and then no hints are shown.
 - **How it works.** The application's server calls Price List Builder's
   `GET /api/suite/catalog?q=<text>&limit=20` with the signed-in person's own access token, so Price List Builder
   shows only the price lists that the person may see there. No service accounts or shared secrets are needed; in
@@ -353,6 +376,26 @@ accepted quotation gets the panel **Contract** / **Sopimus** next to its totals.
   quotation can be edited as before. Answers are checked before use: only an id and an http or https address are
   stored.
 
+### Customers from other apps
+
+With `SUITE_DIRECTORY_URL` set to the internal address of Contract Reminder (and single sign-on on), the form of a
+new customer gets **Find in another app** / **Hae toisesta sovelluksesta**. Everyone who can add customers (both
+roles) can use it; in Contract Reminder the person needs a role that sees its partners.
+
+- **Searching.** Type a name, business ID, contact person or email and select **Search**. The application's server
+  calls the other app's `GET /api/suite/directory?q=<text>&limit=20` with the signed-in person's own access token,
+  so the other app shows only what the person may see there.
+- **Filling in.** **Use these details** fills in the name, business ID, contact person, email, phone and address of
+  the new customer. Check them and save: nothing is saved before. The customer remembers where the details came
+  from and shows **Details copied from Contract Reminder:** with a link to the partner there (in a new tab). The
+  copy is the customer's own: later changes in either app are not copied over.
+- **The other way round.** Contract Reminder finds the customers here through the [suite directory](#single-sign-on-and-jsp-it-business-suite)
+  endpoint, and its partner links back to the customer (`PUBLIC_URL/customers?edit=<id>`).
+- **When it cannot.** A session without tokens asks the person to sign in again. A person without access to the
+  other app, an app version without the directory, and an app that does not answer within 5 seconds each get a
+  clear note, and the form can be filled in by hand as before. Answers are checked before use: their shape, lengths
+  and links; text is shown as text.
+
 ### Moving to another suite installation
 
 The suite can move all of an organization's data from one installation to another, for example from a hosted
@@ -379,8 +422,10 @@ package and feeds it to the apps of the new, empty installation.
   sign-on. An application with data of its own answers 409 `not_empty`, a document of another format or a newer
   version 400 `unsupported_format`, and a document that is not valid 400 `invalid_document` with a detail; nothing
   is changed then. A quotation's link to its contract in Contract Reminder (`contractLink`: `ref`, `url`, `linkedAt`)
-  is exported and imported with it, and `urlRewrites` (`{"from": ..., "to": ...}`, the longest matching `from`
-  first) move its address to the new installation; other addresses are not stored.
+  is exported and imported with it, and so are a customer's link to the record its details were copied from
+  (`source`: `app`, `title`, `url`) and a row's price list product (`catalogItem`: `id`, `price`, `vatIncluded`).
+  `urlRewrites` (`{"from": ..., "to": ...}`, the longest matching `from` first) move the contract and source
+  addresses to the new installation; other addresses are not stored.
 
 ## Architecture
 
@@ -395,7 +440,8 @@ src/
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
     Suite/                      Single sign-on (OpenID Connect), the JSP-IT Business Suite endpoints, the session
-                                tokens, the Price List Builder catalog client and the Contract Reminder draft client
+                                tokens, the Price List Builder catalog client, the Contract Reminder draft client
+                                and the directory client
 tests/
   QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
   QuotationCalculator.Web.Tests/    Services, components, PDF and HTTP integration tests
@@ -414,7 +460,7 @@ tests/
   signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
   application's client. With single sign-on on, the session cookie is `SameSite=Lax`, because the session starts
   on the provider's cross-site redirect back to the application.
-- With `SUITE_CATALOG_URL` or `SUITE_CONTRACT_URL`, the person's access and refresh tokens stay in the server's
+- With `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL` or `SUITE_DIRECTORY_URL`, the person's access and refresh tokens stay in the server's
   memory, refreshed and discarded as described in [Products from price lists](#products-from-price-lists); the
   session cookie holds only a random id for them. Calls to Price List Builder and Contract Reminder follow no
   redirects and their answers are validated.

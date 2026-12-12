@@ -67,7 +67,43 @@ public sealed partial class PriceListCatalog(SuiteSettings suite, SuiteTokenStor
     /// <summary>The search is available: SUITE_CATALOG_URL is set and single sign-on is on.</summary>
     public bool Enabled => suite.CatalogEnabled;
 
-    public async Task<CatalogResult> SearchAsync(ClaimsPrincipal user, string? query, CancellationToken ct)
+    public Task<CatalogResult> SearchAsync(ClaimsPrincipal user, string? query, CancellationToken ct)
+    {
+        var q = (query ?? string.Empty).Trim();
+        if (q.Length > MaxQueryLength)
+        {
+            q = q[..MaxQueryLength];
+        }
+
+        return FetchAsync(user, $"?q={Uri.EscapeDataString(q)}&limit={Limit.ToString(CultureInfo.InvariantCulture)}", null, ct);
+    }
+
+    /// <summary>
+    /// The current state of items taken earlier (<c>?ids=</c>), such as the rows of a quotation added from a price list:
+    /// the items that still exist, with their prices now. At most <see cref="MaxItems"/> ids are asked; others are left
+    /// out. A Price List Builder version without the lookup ignores <c>ids</c> and answers with other items: that is
+    /// <see cref="CatalogState.Unsupported"/>, so a missing item never looks removed by mistake.
+    /// </summary>
+    public async Task<CatalogResult> LookupAsync(ClaimsPrincipal user, IEnumerable<string> ids, CancellationToken ct)
+    {
+        var asked = LookupIds(ids);
+        if (asked.Count == 0)
+        {
+            return CatalogResult.Of(CatalogState.Ok);
+        }
+
+        var query = $"?ids={string.Join(',', asked.Select(Uri.EscapeDataString))}&limit={MaxItems.ToString(CultureInfo.InvariantCulture)}";
+        return await FetchAsync(user, query, asked.ToHashSet(StringComparer.Ordinal), ct);
+    }
+
+    /// <summary>The ids <see cref="LookupAsync"/> asks about: the valid ones, once each, at most <see cref="MaxItems"/>.</summary>
+    public static IReadOnlyList<string> LookupIds(IEnumerable<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        return [.. ids.Where(id => IdPattern().IsMatch(id)).Distinct(StringComparer.Ordinal).Take(MaxItems)];
+    }
+
+    private async Task<CatalogResult> FetchAsync(ClaimsPrincipal user, string query, HashSet<string>? asked, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(user);
         if (!Enabled)
@@ -81,14 +117,7 @@ public sealed partial class PriceListCatalog(SuiteSettings suite, SuiteTokenStor
             return CatalogResult.Of(CatalogState.SignIn);
         }
 
-        var q = (query ?? string.Empty).Trim();
-        if (q.Length > MaxQueryLength)
-        {
-            q = q[..MaxQueryLength];
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Get,
-            new Uri($"{suite.CatalogUrl}{Path}?q={Uri.EscapeDataString(q)}&limit={Limit.ToString(CultureInfo.InvariantCulture)}"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{suite.CatalogUrl}{Path}{query}"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue(Localizer.CurrentLanguage));
@@ -127,6 +156,12 @@ public sealed partial class PriceListCatalog(SuiteSettings suite, SuiteTokenStor
             {
                 LogMalformed(logger);
                 return CatalogResult.Of(CatalogState.Unavailable);
+            }
+
+            if (asked is not null && items.Any(i => !asked.Contains(i.Id)))
+            {
+                LogNoLookup(logger);
+                return CatalogResult.Of(CatalogState.Unsupported);
             }
 
             return new CatalogResult(CatalogState.Ok, items);
@@ -275,4 +310,7 @@ public sealed partial class PriceListCatalog(SuiteSettings suite, SuiteTokenStor
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Price List Builder is not reachable: {Reason}")]
     private static partial void LogUnavailable(ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "This version of Price List Builder cannot look up catalog items by id")]
+    private static partial void LogNoLookup(ILogger logger);
 }
