@@ -46,6 +46,11 @@ public sealed class FakeContractReminder : HttpMessageHandler
             throw new HttpRequestException("Contract Reminder is down.");
         }
 
+        if (request.Method == HttpMethod.Get && request.RequestUri.GetLeftPart(UriPartial.Path) == BaseUrl + "/api/suite/directory")
+        {
+            return Directory(request, token);
+        }
+
         if (request.Method != HttpMethod.Post || request.RequestUri.GetLeftPart(UriPartial.Path) != BaseUrl + "/api/suite/contract-drafts")
         {
             return new HttpResponseMessage(HttpStatusCode.NotFound);
@@ -71,5 +76,60 @@ public sealed class FakeContractReminder : HttpMessageHandler
             draft = new { id = $"contract:{id}", title = "x", status = "draft", url = $"https://contracts.example.test/contracts/{id}", partner = (object?)null },
         });
         return new HttpResponseMessage(replay ? HttpStatusCode.OK : HttpStatusCode.Created) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+    }
+
+    /// <summary>The partners of the fake's directory: fictitious organizations.</summary>
+    public static readonly object[] Partners =
+    [
+        new
+        {
+            id = "partner:4",
+            name = "Northwind Facilities Oy",
+            businessId = "1234567-8",
+            contactPerson = "Kaisa Lind",
+            email = "kaisa.lind@northwind.example.com",
+            phone = "+358 40 123 4567",
+            address = "Rantakatu 5\n00100 Helsinki",
+            url = "https://contracts.example.test/partners/4",
+        },
+        new
+        {
+            id = "partner:9",
+            name = "Pine Valley Cleaning",
+            businessId = "",
+            contactPerson = "",
+            email = "",
+            phone = "",
+            address = "",
+            url = "https://contracts.example.test/partners/9",
+        },
+    ];
+
+    /// <summary>When set, the directory answers 200 with this body instead of the partners.</summary>
+    public string? DirectoryBody { get; set; }
+
+    private HttpResponseMessage Directory(HttpRequestMessage request, string? token)
+    {
+        if (Status is { } status)
+        {
+            var error = JsonSerializer.Serialize(new { error = "forbidden", message = Message });
+            return new HttpResponseMessage(status) { Content = new StringContent(error, Encoding.UTF8, "application/json") };
+        }
+
+        if (token is null)
+        {
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        }
+
+        var body = DirectoryBody;
+        if (body is null)
+        {
+            var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri!.Query).TryGetValue("q", out var value) ? value.ToString() : string.Empty;
+            var items = Partners.Where(p => JsonSerializer.Serialize(p).Contains(q, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var fi = request.Headers.AcceptLanguage.FirstOrDefault()?.Value == "fi";
+            body = JsonSerializer.Serialize(new { contract = 1, app = "contract-reminder", name = fi ? "Sopimusmuistuttaja" : "Contract Reminder", items });
+        }
+
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
     }
 }

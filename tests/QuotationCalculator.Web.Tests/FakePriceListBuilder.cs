@@ -26,6 +26,12 @@ public sealed class FakePriceListBuilder : HttpMessageHandler
     /// <summary>When true, the request fails as if the app were down.</summary>
     public bool Unreachable { get; set; }
 
+    /// <summary>The items of the price lists now; <see cref="Items"/> unless a test changes them.</summary>
+    public object[] Catalog { get; set; } = Items;
+
+    /// <summary>When true, the fake is an older version that ignores <c>ids</c> and answers as a search.</summary>
+    public bool WithoutLookup { get; set; }
+
     /// <summary>The requests seen: path and query, bearer token and Accept-Language.</summary>
     public ConcurrentQueue<(string PathAndQuery, string? Token, string? Language)> Requests { get; } = new();
 
@@ -102,8 +108,15 @@ public sealed class FakePriceListBuilder : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
 
-        var q = QueryHelpers.ParseQuery(request.RequestUri.Query).TryGetValue("q", out var value) ? value.ToString() : string.Empty;
-        var items = Items.Where(i => JsonSerializer.Serialize(i).Contains(q, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var query = QueryHelpers.ParseQuery(request.RequestUri.Query);
+        var q = query.TryGetValue("q", out var value) ? value.ToString() : string.Empty;
+        var items = Catalog.Where(i => JsonSerializer.Serialize(i).Contains(q, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (!WithoutLookup && query.TryGetValue("ids", out var ids))
+        {
+            var asked = ids.ToString().Split(',').ToHashSet(StringComparer.Ordinal);
+            items = [.. Catalog.Where(i => asked.Contains(JsonSerializer.SerializeToElement(i).GetProperty("id").GetString()!))];
+        }
+
         var json = JsonSerializer.Serialize(new { contract = 1, app = "price-list-builder", items });
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }

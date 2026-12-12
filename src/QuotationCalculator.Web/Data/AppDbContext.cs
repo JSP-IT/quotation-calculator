@@ -38,6 +38,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.Property(c => c.Name).HasMaxLength(200);
             e.HasIndex(c => c.Name);
+            e.Property(c => c.SourceApp).HasMaxLength(40);
+            e.Property(c => c.SourceTitle).HasMaxLength(200);
+            e.Property(c => c.SourceUrl).HasMaxLength(500);
         });
 
         modelBuilder.Entity<Quotation>(e =>
@@ -55,7 +58,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(q => q.Status);
         });
 
-        modelBuilder.Entity<QuoteLine>(e => e.Property(l => l.Description).HasMaxLength(500));
+        modelBuilder.Entity<QuoteLine>(e =>
+        {
+            e.Property(l => l.Description).HasMaxLength(500);
+            e.Property(l => l.CatalogItemId).HasMaxLength(80);
+        });
         modelBuilder.Entity<QuoteScenario>(e => e.Property(s => s.Name).HasMaxLength(100));
     }
 

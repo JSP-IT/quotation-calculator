@@ -1,0 +1,95 @@
+@*
+    "Find in another app" on the new-customer form: searches the directory of the app in SUITE_DIRECTORY_URL, such as
+    Contract Reminder's partners, through the app's own server, as the signed-in person, and hands the chosen entry to
+    the form. Nothing is saved until the person saves the form.
+*@
+@inject SuiteDirectoryLookup Directory
+@inject NavigationManager Navigation
+
+<section class="directory-lookup" aria-labelledby="directory-title">
+    <h3 id="directory-title">@L["directory.title"]</h3>
+    <form class="directory-search" role="search" aria-labelledby="directory-title" @onsubmit="SearchAsync">
+        <div class="field grow">
+            <label for="directory-q">@L["directory.search"]</label>
+            <input id="directory-q" type="search" @bind="query" maxlength="@SuiteDirectory.MaxQueryLength" autocomplete="off" spellcheck="false"
+                   aria-describedby="directory-help" />
+            <span class="help" id="directory-help">@L["directory.help"]</span>
+        </div>
+        <button type="submit" class="button" disabled="@searching">@L["directory.find"]</button>
+    </form>
+
+    <p class="visually-hidden" role="status" aria-live="polite">@Announcement</p>
+
+    @if (searching)
+    {
+        <p class="muted">@L["directory.searching"]</p>
+    }
+    else if (result is { State: DirectoryState.SignIn })
+    {
+        <div class="alert alert-warning catalog-note">
+            <p>@L["directory.signIn"]</p>
+            <a class="button small" href="@SignInUrl" data-enhance-nav="false">@L["catalog.signInLink"]</a>
+        </div>
+    }
+    else if (result is { State: not DirectoryState.Ok } failed)
+    {
+        <div class="alert alert-warning catalog-note">
+            <p>@L["directory.state." + failed.State]</p>
+            @if (failed.State == DirectoryState.Unavailable)
+            {
+                <button type="button" class="button small" @onclick="SearchAsync">@L["catalog.retry"]</button>
+            }
+        </div>
+    }
+    else if (result is { Items.Count: 0 } empty)
+    {
+        <p class="muted">@L["directory.none", empty.AppName]</p>
+    }
+    else if (result is { } found)
+    {
+        <ul class="directory-results" aria-label="@L["directory.results", found.AppName]">
+            @foreach (var entry in found.Items)
+            {
+                <li class="directory-entry">
+                    <span class="directory-entry-text">
+                        <span class="directory-entry-name">@entry.Name</span>
+                        @if (Meta(entry) is { Length: > 0 } meta)
+                        {
+                            <span class="directory-entry-meta">@meta</span>
+                        }
+                    </span>
+                    <button type="button" class="button small" @onclick="() => PickAsync(entry, found)" aria-label="@L["directory.useNamed", entry.Name]">@L["directory.use"]</button>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    /// <summary>Fills the form with the chosen entry.</summary>
+    [Parameter] public EventCallback<DirectoryPick> OnPick { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private string? query;
+    private bool searching;
+    private DirectoryResult? result;
+
+    private string? Announcement => result is { State: DirectoryState.Ok } r ? L["directory.count", r.Items.Count, r.AppName] : null;
+
+    /// <summary>Single sign-on, coming back to this page.</summary>
+    private string SignInUrl => SingleSignOn.LoginPath + "?next=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]);
+
+    private async Task SearchAsync()
+    {
+        searching = true;
+        var user = (await AuthState).User;
+        result = await Directory.SearchAsync(user, query, CancellationToken.None);
+        searching = false;
+    }
+
+    private Task PickAsync(DirectoryEntry entry, DirectoryResult from) => OnPick.InvokeAsync(new DirectoryPick(entry, from.App, from.AppName));
+
+    private static string Meta(DirectoryEntry entry) =>
+        string.Join(" · ", new[] { entry.BusinessId, entry.ContactPerson, entry.Email, entry.Phone }.Where(v => v.Length > 0));
+}

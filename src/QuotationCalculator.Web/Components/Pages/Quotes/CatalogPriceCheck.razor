@@ -1,0 +1,79 @@
+@*
+    Checks the rows of a draft quotation that were added from a price list against Price List Builder's catalog
+    (GET /api/suite/catalog?ids=), as the signed-in person, after the editor has rendered: the editor never waits for
+    Price List Builder. The editor shows the hints on the rows; this component shows what came of the check.
+*@
+@inject PriceListCatalog Catalog
+@inject NavigationManager Navigation
+
+@if (result is { State: CatalogState.SignIn })
+{
+    <div class="alert alert-warning catalog-note">
+        <p>@L["priceCheck.signIn"]</p>
+        <a class="button small" href="@SignInUrl" data-enhance-nav="false">@L["catalog.signInLink"]</a>
+    </div>
+}
+else if (result is { State: CatalogState.Unavailable })
+{
+    <div class="alert alert-warning catalog-note">
+        <p>@L["priceCheck.unavailable"]</p>
+        <button type="button" class="button small" @onclick="CheckAsync">@L["catalog.retry"]</button>
+    </div>
+}
+<p class="visually-hidden" role="status" aria-live="polite">@Announcement</p>
+
+@code {
+    /// <summary>The quotation being edited. A new instance (another quotation, or the same one reloaded) is checked anew.</summary>
+    [Parameter, EditorRequired] public Quotation Quote { get; set; } = default!;
+
+    /// <summary>What the check found, or null when it did not succeed or there was nothing to check.</summary>
+    [Parameter] public EventCallback<CatalogCheck?> OnChecked { get; set; }
+
+    /// <summary>How many rows have a hint, for the announcement.</summary>
+    [Parameter] public int Hints { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Quotation? checkedQuote;
+    private CatalogResult? result;
+
+    private string? Announcement => result is { State: CatalogState.Ok } && Hints > 0 ? L["priceCheck.count", Hints] : null;
+
+    /// <summary>Single sign-on, coming back to this page.</summary>
+    private string SignInUrl => SingleSignOn.LoginPath + "?next=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ReferenceEquals(checkedQuote, Quote))
+        {
+            return;
+        }
+
+        checkedQuote = Quote;
+        await CheckAsync();
+    }
+
+    private async Task CheckAsync()
+    {
+        var quote = Quote;
+        var ids = PriceListCatalog.LookupIds(quote.Lines.Select(l => l.CatalogItemId).OfType<string>());
+        result = null;
+        if (ids.Count == 0)
+        {
+            await OnChecked.InvokeAsync(null);
+            return;
+        }
+
+        var user = (await AuthState).User;
+        var found = await Catalog.LookupAsync(user, ids, CancellationToken.None);
+        // Another quotation was opened meanwhile: this answer is not about it.
+        if (!ReferenceEquals(quote, Quote))
+        {
+            return;
+        }
+
+        result = found;
+        await OnChecked.InvokeAsync(found.State == CatalogState.Ok ? new CatalogCheck(ids, found.Items) : null);
+        StateHasChanged();
+    }
+}

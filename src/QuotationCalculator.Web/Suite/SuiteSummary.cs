@@ -58,25 +58,25 @@ public static class SuiteSummary
         {
             if (result.Failure is not null && SingleSignOn.IsUnavailable(result.Failure))
             {
-                return Refuse(Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The single sign-on provider is not reachable."));
+                return Refuse(Error(StatusCodes.Status503ServiceUnavailable, "unavailable", "The single sign-on provider is not reachable."));
             }
 
             http.Response.Headers.WWWAuthenticate = result.None ? "Bearer" : "Bearer error=\"invalid_token\"";
-            return Refuse(Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: result.None ? "A bearer token is required." : "The token is not valid."));
+            return Refuse(result.None ? Error(StatusCodes.Status401Unauthorized, "unauthenticated", "A bearer token is required.") : Error(StatusCodes.Status401Unauthorized, "invalid_token", "The token is not valid."));
         }
 
         var identity = SsoIdentity.FromClaims(result.Principal, suite.ClientId);
         if (identity is null)
         {
             http.Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
-            return Refuse(Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "The token has no subject."));
+            return Refuse(Error(StatusCodes.Status401Unauthorized, "invalid_token", "The token has no subject."));
         }
 
         // The role comes from the access token; a new user may be created, as at a sign-in.
         var (user, _, _) = await SingleSignOn.ResolveAsync(users, identity, signIn: false, ct);
         if (user is null)
         {
-            return Refuse(Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "No access to this app."));
+            return Refuse(Error(StatusCodes.Status403Forbidden, "forbidden", "No access to this app."));
         }
 
         var language = Language(http.Request.Headers.AcceptLanguage.ToString(), (await settings.GetAsync(ct)).DefaultLanguage);
@@ -84,6 +84,17 @@ public static class SuiteSummary
 
         static (AppUser?, string, IResult) Refuse(IResult error) => (null, Localizer.Finnish, error);
     }
+
+    /// <summary>
+    /// An error answer of the JSP-IT interoperability standard: a problem document that also has the machine-readable
+    /// <c>error</c> code and the human-readable <c>message</c>.
+    /// </summary>
+    public static IResult Error(int status, string error, string message) =>
+        Results.Problem(statusCode: status, title: message, extensions: new Dictionary<string, object?>
+        {
+            ["error"] = error,
+            ["message"] = message,
+        });
 
     /// <summary>
     /// The numbers, counted from the quotations the person can see. Every signed-in user of the quotation tool sees

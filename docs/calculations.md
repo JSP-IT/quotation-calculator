@@ -124,6 +124,11 @@ unit cost  = 0                                       (the price list has no purc
 25.5 % VAT gives 4.90 × 100 / 125.5 = 3.9043… → **3.90** excluding VAT. An item in another currency than the
 quotation's cannot be added, and neither can a price that includes VAT without a VAT rate.
 
+The row also remembers the price as the list gave it and whether it included VAT. A draft quotation compares them
+with the price list's current ones: a different price, or a price that now includes VAT where it did not, is a
+change. **Use the new price** sets the row as adding the product anew would (the fixed unit price from the formula
+above and the list's VAT rate) and keeps its quantity, unit, unit cost, discount and description.
+
 ## Pricing scenarios
 
 A scenario answers "what if" without changing the quotation:

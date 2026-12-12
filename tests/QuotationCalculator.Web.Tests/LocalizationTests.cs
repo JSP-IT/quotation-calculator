@@ -77,7 +77,7 @@ public sealed partial class LocalizationTests
             .Except(["Id", "QuotationId", "SortOrder", "CreatedAt", "UpdatedAt", "ConcurrencyStamp", "Quotations", "CreatedBy", "CreatedById",
                 "NetTotal", "TotalIncludingVat", "Profit", "MarginPercent", "Lines", "Scenarios", "LogoContentType", "OverrideDiscount",
                 "DiscountType", "DiscountValue", "CurrencyDecimals", "CurrencyCode", "Number", "StatusChangedAt", "IsDemo", "LastImportId",
-                "ContractRef", "ContractUrl", "ContractLinkedAt"]);
+                "ContractRef", "ContractUrl", "ContractLinkedAt", "CatalogPrice", "CatalogVatIncluded", "SourceApp", "SourceTitle"]);
         var missing = fields.Distinct().Where(f => !en.ContainsKey("field." + f)).ToList();
         Assert.Empty(missing);
     }

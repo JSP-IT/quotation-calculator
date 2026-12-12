@@ -130,7 +130,16 @@ public sealed class SuiteExportTests
         var first = (await customers.SaveAsync(new Customer { Name = "Asunto Oy Esimerkki", Email = "board@example.com", Language = "fi", Notes = "Board meets monthly." }, Ct)).Value!;
         var gone = (await customers.SaveAsync(new Customer { Name = "Removed Ltd", Language = "en" }, Ct)).Value!;
         Assert.True((await customers.DeleteAsync(gone.Id, Ct)).Succeeded);
-        var second = (await customers.SaveAsync(new Customer { Name = "Café Kulma", ContactPerson = "Sari", Language = "en" }, Ct)).Value!;
+        // The details of the second customer were copied from a partner in Contract Reminder.
+        var second = (await customers.SaveAsync(new Customer
+        {
+            Name = "Café Kulma",
+            ContactPerson = "Sari",
+            Language = "en",
+            SourceApp = "contract-reminder",
+            SourceTitle = "Café Kulma",
+            SourceUrl = "https://contracts.old.example/partners/3",
+        }, Ct)).Value!;
 
         var quotes = source.Service<QuoteService>();
         await using var db = source.Db();
@@ -151,7 +160,16 @@ public sealed class SuiteExportTests
             q.InternalNotes = "Check the scaffolding.";
             q.Scenarios = [new QuoteScenario { Name = "Costs +8 %", CostChangePercent = 8m }, new QuoteScenario { Name = "No discount", OverrideDiscount = true }];
         });
-        var accepted = await Save("Floor renewal", second.Id, QuoteStatus.Accepted, olli.Id, q => (q.DiscountType, q.DiscountValue) = (DiscountType.Amount, 100m));
+        var accepted = await Save("Floor renewal", second.Id, QuoteStatus.Accepted, olli.Id, q =>
+        {
+            (q.DiscountType, q.DiscountValue) = (DiscountType.Amount, 100m);
+            // A row added from a price list in Price List Builder remembers the item and its price.
+            q.Lines.Add(new QuoteLine
+            {
+                SortOrder = 2, Kind = LineKind.Product, Description = "Floor wax", Quantity = 2m, Unit = "l", Pricing = PricingMethod.FixedPrice,
+                PricingValue = 3.90m, VatRatePercent = 25.5m, CatalogItemId = "list-8:row-3", CatalogPrice = 4.90m, CatalogVatIncluded = true,
+            });
+        });
         // The accepted quotation became a contract draft in Contract Reminder.
         await db.Quotations.Where(q => q.Id == accepted).ExecuteUpdateAsync(s => s
             .SetProperty(q => q.ContractRef, "contract:12")
@@ -225,6 +243,9 @@ public sealed class SuiteExportTests
         var customers = data["customers"]!.AsArray();
         Assert.Equal(["Asunto Oy Esimerkki", "Café Kulma"], customers.Select(c => (string)c!["name"]!));
         Assert.Equal(2, (int)customers[1]!["id"]! - (int)customers[0]!["id"]!);
+        Assert.Null(customers[0]!["source"]);
+        Assert.Equal("""{"app":"contract-reminder","title":"Café Kulma","url":"https://contracts.old.example/partners/3"}""",
+            customers[1]!["source"]!.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
 
         var quotations = data["quotations"]!.AsArray();
         Assert.Equal(5, quotations.Count);
@@ -244,6 +265,11 @@ public sealed class SuiteExportTests
         Assert.Equal(("contract:12", "https://contracts.old.example/contracts/12", "2026-12-10T08:30:00+00:00"),
             ((string)contractLink["ref"]!, (string)contractLink["url"]!, (string)contractLink["linkedAt"]!));
         Assert.Null(quotations[0]!["contractLink"]);
+        Assert.Null(quotations[1]!["lines"]![0]!["catalogItem"]);
+        var catalogItem = quotations[1]!["lines"]![2]!["catalogItem"]!;
+        Assert.Equal(["id", "price", "vatIncluded"], catalogItem.AsObject().Select(p => p.Key));
+        Assert.Equal(("list-8:row-3", 4.90m, true), ((string)catalogItem["id"]!,
+            decimal.Parse((string)catalogItem["price"]!, System.Globalization.CultureInfo.InvariantCulture), (bool)catalogItem["vatIncluded"]!));
         Assert.Equal(2, (int)document["counts"]!["customers"]!);
         Assert.Equal(5, (int)document["counts"]!["quotations"]!);
 
@@ -404,6 +430,11 @@ public sealed class SuiteExportTests
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["url"] = "javascript:alert(1)", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["url"] = "/contracts/12", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!.AsObject().Remove("url"), "invalid_document");
+        await RefusedAsync(d => d["data"]!["customers"]![1]!["source"]!["url"] = "javascript:alert(1)", "invalid_document");
+        await RefusedAsync(d => d["data"]!["customers"]![1]!["source"]!["app"] = "Contract Reminder", "invalid_document");
+        await RefusedAsync(d => d["data"]!["customers"]![1]!["source"]!["title"] = "", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![2]!["catalogItem"]!["id"] = "list 8", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![2]!["catalogItem"]!["price"] = 4.9, "invalid_document");
 
         var badRewrite = await target.ImportAsync(JsonNode.Parse(exported)!, urlRewrites: [new JsonObject { ["from"] = "ftp://x", ["to"] = "https://y" }]);
         Assert.Equal(HttpStatusCode.BadRequest, badRewrite.StatusCode);
@@ -428,6 +459,7 @@ public sealed class SuiteExportTests
         Assert.Equal(HttpStatusCode.OK, rewritten.StatusCode);
         var expected = WithoutExportedAt(exported);
         expected["data"]!["quotations"]![1]!["contractLink"]!["url"] = "https://contracts.new.example/c/12";
+        expected["data"]!["customers"]![1]!["source"]!["url"] = "https://contracts.new.example/cr/partners/3";
         Assert.Equal(expected.ToJsonString(), WithoutExportedAt(await target.ExportAsync()).ToJsonString());
     }
 }

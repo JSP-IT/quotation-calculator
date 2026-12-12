@@ -25,6 +25,13 @@ public sealed class CustomerService(IDbContextFactory<AppDbContext> dbFactory, T
             .ToListAsync(ct);
     }
 
+    /// <summary>Every customer with all details, for the suite's directory endpoint.</summary>
+    public async Task<List<Customer>> AllAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Customers.AsNoTracking().ToListAsync(ct);
+    }
+
     public async Task<Customer?> GetAsync(int id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -47,8 +54,23 @@ public sealed class CustomerService(IDbContextFactory<AppDbContext> dbFactory, T
             errors.Add(new(nameof(c.Language), ErrorCodes.OutOfRange));
         }
 
+        // The link to the record the details were copied from: all three parts, or none.
+        if (c.SourceApp is not null || c.SourceTitle is not null || c.SourceUrl is not null)
+        {
+            if (!ValidSource(c.SourceApp, c.SourceTitle, c.SourceUrl))
+            {
+                errors.Add(new(nameof(c.SourceUrl), ErrorCodes.OutOfRange));
+            }
+        }
+
         return errors;
     }
+
+    /// <summary>A source link: an app id such as "contract-reminder", a title of at most 200 characters and an http or https address.</summary>
+    public static bool ValidSource(string? app, string? title, string? url) =>
+        app is { Length: > 0 and <= 40 } && app.All(ch => ch is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-')
+        && title is { Length: > 0 and <= 200 } && title.Trim().Length > 0
+        && Suite.ContractLinks.ValidUrl(url);
 
     public async Task<ServiceResult<Customer>> SaveAsync(Customer input, CancellationToken ct = default)
     {
@@ -80,6 +102,9 @@ public sealed class CustomerService(IDbContextFactory<AppDbContext> dbFactory, T
         customer.Address = input.Address?.Trim() ?? string.Empty;
         customer.Notes = input.Notes?.Trim() ?? string.Empty;
         customer.Language = input.Language;
+        customer.SourceApp = input.SourceApp;
+        customer.SourceTitle = input.SourceTitle;
+        customer.SourceUrl = input.SourceUrl;
         customer.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
         return ServiceResult<Customer>.Success(customer);

@@ -32,14 +32,17 @@ could be triggered on purpose, and denial of service through a single request.
   account exists. With single sign-on (`OIDC_ISSUER`), sign-in uses the OpenID Connect authorization code flow with
   PKCE, `state` and `nonce`, and ID tokens are checked for their signature, issuer, audience, expiry and nonce; the
   suite summary endpoint accepts only signed access tokens whose audience includes the application's client.
-- **Calls to other suite apps:** with `SUITE_CATALOG_URL` set, the server calls Price List Builder with the signed-in
-  person's own access token. The access and refresh tokens are kept in the server's memory only, tied to the
+- **Calls to other suite apps:** with `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL` or `SUITE_DIRECTORY_URL` set, the
+  server calls Price List Builder, Contract Reminder or the directory app with the signed-in person's own access
+  token. The access and refresh tokens are kept in the server's memory only, tied to the
   session by a random id in the encrypted session cookie; they never reach the browser and are never logged. They
   are refreshed at the provider's token endpoint shortly before they expire (one refresh at a time per session) and
   discarded when the person signs out, when the session is invalidated, when the refresh is refused and when the
   session has been idle for 8 hours. A restart forgets them, and the person is asked to sign in again. Calls do not
   follow redirects and time out after 5 seconds. The answers are treated as untrusted input: their shape, types,
-  lengths, decimal formats and links (`http`/`https` only) are checked, and the text is shown escaped.
+  lengths, decimal formats and links (`http`/`https` only) are checked, and the text is shown escaped. The suite
+  directory endpoint offers the customers' contact details read only, to signed access tokens of people with a role
+  in the application.
 - **Suite export and import:** only the `admin` role (from a signed access token) can export all the data or import
   it. The export holds the company's data and the users' email addresses, names and active state, never passwords,
   security stamps or single sign-on subjects. An import goes only into an application without data of its own; the
