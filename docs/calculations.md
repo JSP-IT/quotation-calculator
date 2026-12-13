@@ -161,7 +161,10 @@ expected day = acceptance day + payment term
   "netto 14 pv", "maksuehto 14 päivää" or "maksuaika 21 pv". A number above 365 is not taken as a payment term.
   Without one, 14 days.
 - **Not included.** Drafts, rejected quotations, sent quotations whose validity has ended, quotations in another
-  currency than the company's (they are not converted) and quotations with a total of zero.
+  currency than the company's (they are not converted) and quotations with a total of zero. Nor is a quotation from
+  which a contract draft was made in Contract Reminder (it stores the link to the draft), whatever its status: the
+  contract there carries the payments from then on, in Contract Reminder's own answer to Cashflow Planner, so the
+  same income is not counted twice.
 - A quotation has no delivery date or instalments, so its whole total is one payment. Delivery promises in the
   terms (such as "within 3–4 weeks") are not read.
 

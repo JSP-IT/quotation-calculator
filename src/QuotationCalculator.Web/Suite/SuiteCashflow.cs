@@ -29,7 +29,8 @@ public sealed record CashflowResponse(int Contract, string App, string Currency,
 
 /// <summary>
 /// A sent or accepted quotation as the cash flow needs it, with its total including VAT and the VAT in it calculated
-/// from its rows.
+/// from its rows. <c>HasContractDraft</c>: a contract draft was made from it in Contract Reminder (the quotation
+/// stores the draft's link).
 /// </summary>
 public sealed record CashflowQuote(
     int Id,
@@ -43,12 +44,15 @@ public sealed record CashflowQuote(
     string CurrencyCode,
     string Terms,
     decimal TotalIncludingVat,
-    decimal VatTotal);
+    decimal VatTotal,
+    bool HasContractDraft = false);
 
 /// <summary>
 /// The income that the quotations are expected to bring, for Cashflow Planner's forecast: every sent quotation that has
 /// not expired and every accepted one, as one payment in on its expected payment date (see
-/// <see cref="ExpectedDate"/>). Drafts, rejected and expired quotations are left out. Every signed-in user of the
+/// <see cref="ExpectedDate"/>). Drafts, rejected and expired quotations are left out, and so are quotations from which
+/// a contract draft was made in Contract Reminder: from then on the contract there carries the payments in Contract
+/// Reminder's own answer, and counting the quotation too would count the income twice. Every signed-in user of the
 /// quotation tool sees every quotation with its amounts, so both roles get the same items.
 /// </summary>
 public static partial class SuiteCashflow
@@ -103,8 +107,9 @@ public static partial class SuiteCashflow
     }
 
     /// <summary>
-    /// The quotations that may have a payment in the range, in the app's currency, with their totals calculated from
-    /// their rows. The rows are read only for the quotations whose expected payment date is in the range.
+    /// The quotations that may have a payment in the range, in the app's currency and without a contract draft (see
+    /// <see cref="Counts"/>), with their totals calculated from their rows. The rows are read only for the quotations
+    /// whose expected payment date is in the range.
     /// </summary>
     public static async Task<List<CashflowQuote>> QuotesAsync(IDbContextFactory<AppDbContext> dbFactory, DateOnly from, DateOnly to, DateOnly today,
         TimeZoneInfo zone, string currency, CancellationToken ct)
@@ -114,7 +119,7 @@ public static partial class SuiteCashflow
         var candidates = (await db.Quotations.AsNoTracking()
                 .Where(q => (q.Status == QuoteStatus.Sent || q.Status == QuoteStatus.Accepted) && q.CurrencyCode == currency)
                 .Select(q => new CashflowQuote(q.Id, q.Number, q.Title, q.Customer != null ? q.Customer.Name : null, q.Status, q.IssueDate, q.ValidUntil,
-                    q.StatusChangedAt, q.CurrencyCode, q.Terms, 0m, 0m))
+                    q.StatusChangedAt, q.CurrencyCode, q.Terms, 0m, 0m, q.ContractUrl != null))
                 .ToListAsync(ct))
             .Where(q => Counts(q, today, currency) && ExpectedDate(q, zone) is { } date && date >= from && date <= to)
             .ToList();
@@ -156,7 +161,8 @@ public static partial class SuiteCashflow
 
     /// <summary>
     /// The items of the range, at most <see cref="MaxItems"/>, sorted by date and quotation, the nearest kept: the sent
-    /// quotations that have not expired and the accepted ones, in the app's currency, with a total above zero.
+    /// quotations that have not expired and the accepted ones, in the app's currency, without a contract draft, with a
+    /// total above zero.
     /// </summary>
     public static List<CashflowItem> Items(IEnumerable<CashflowQuote> quotes, DateOnly from, DateOnly to, DateOnly today, TimeZoneInfo zone,
         string currency, string language, string publicUrl)
@@ -175,11 +181,16 @@ public static partial class SuiteCashflow
         ];
     }
 
-    /// <summary>A sent quotation that has not expired, or an accepted one, in the currency.</summary>
+    /// <summary>
+    /// A sent quotation that has not expired, or an accepted one, in the currency, from which no contract draft was
+    /// made in Contract Reminder. A quotation with a draft is left out whatever its status: the draft, and the contract
+    /// once it is active, are Contract Reminder's income from then on.
+    /// </summary>
     public static bool Counts(CashflowQuote quote, DateOnly today, string currency)
     {
         ArgumentNullException.ThrowIfNull(quote);
         return quote.CurrencyCode == currency
+            && !quote.HasContractDraft
             && (quote.Status == QuoteStatus.Accepted || (quote.Status == QuoteStatus.Sent && quote.ValidUntil >= today));
     }
 

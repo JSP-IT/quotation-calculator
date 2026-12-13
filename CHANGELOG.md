@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-13
+
+No double income in Cashflow Planner for quotations made into contracts.
+
+### Fixed
+
+- **Suite cash flow**: a quotation from which a contract draft was made in Contract Reminder (the quotation stores
+  the draft's link) is left out of `GET /api/suite/cashflow`, whatever its status. Contract Reminder's own cash flow
+  answer carries its payments from then on, first the draft's and then the active contract's; until now Cashflow
+  Planner counted the same income twice. The other quotations keep their items and ids.
+
 ## [0.10.0] - 2026-12-13
 
 The quotations as expected income in Cashflow Planner's forecast.
@@ -255,7 +266,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.7.0...v0.8.0
