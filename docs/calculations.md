@@ -140,6 +140,34 @@ A scenario answers "what if" without changing the quotation:
 
 Each scenario is then calculated with exactly the same rules as the quotation. Changes are limited to −99 %…+1000 %.
 
+## Expected income for Cashflow Planner
+
+With [JSP-IT Business Suite](../README.md#expected-income-in-cashflow-planner), Cashflow Planner shows the money that
+the quotations are expected to bring. Each sent quotation that has not expired and each accepted quotation is one
+payment in, in the company's currency:
+
+```
+amount       = total incl. VAT, calculated from the rows as above, rounded to the cent
+VAT          = the VAT in it (Σ over rates), rounded to the cent
+payment term = the days that the terms state (see below), otherwise 14 days
+expected day = acceptance day + payment term
+```
+
+- **Acceptance day.** For an accepted quotation, the day its status was set to accepted, in the server's time zone
+  (for a quotation accepted before version 0.4.0, which did not store the time, its issue date). For a sent
+  quotation, the last day of its validity: the latest day the customer can accept it.
+- **Payment term.** The first payment term that the quotation's terms state, in English or Finnish and in any case:
+  "14 days net", "net 30", "payment term 14 days", "terms of payment: 30 days", "14 päivää netto", "14 pv netto",
+  "netto 14 pv", "maksuehto 14 päivää" or "maksuaika 21 pv". A number above 365 is not taken as a payment term.
+  Without one, 14 days.
+- **Not included.** Drafts, rejected quotations, sent quotations whose validity has ended, quotations in another
+  currency than the company's (they are not converted) and quotations with a total of zero.
+- A quotation has no delivery date or instalments, so its whole total is one payment. Delivery promises in the
+  terms (such as "within 3–4 weeks") are not read.
+
+**Example:** the sample "Meeting room renovation" (sent, valid for 30 days, "Payment term 14 days net") is expected
+44 days after its issue date: 6 615.26 including VAT 1 344.14.
+
 ## Validation
 
 Every value is checked before anything is calculated or saved:
