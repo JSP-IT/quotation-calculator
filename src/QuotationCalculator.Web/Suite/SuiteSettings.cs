@@ -3,8 +3,8 @@ namespace QuotationCalculator.Web.Suite;
 /// <summary>
 /// Single sign-on and JSP-IT Business Suite settings (integration contract 1). They are plain configuration keys, so
 /// the environment variables have the same names as in every other app of the suite: OIDC_ISSUER, OIDC_CLIENT_ID,
-/// OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE), OIDC_PROVIDER_NAME, AUTH_LOCAL_LOGIN, SUITE_URL, PUBLIC_URL,
-/// SUITE_CATALOG_URL, SUITE_CONTRACT_URL and SUITE_DIRECTORY_URL.
+/// OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE), OIDC_PROVIDER_NAME, AUTH_LOCAL_LOGIN, SUITE_URL, SUITE_INTERNAL_URL,
+/// PUBLIC_URL, SUITE_CATALOG_URL, SUITE_CONTRACT_URL and SUITE_DIRECTORY_URL.
 /// </summary>
 public sealed class SuiteSettings
 {
@@ -25,6 +25,12 @@ public sealed class SuiteSettings
 
     /// <summary>The suite dashboard, linked from the header, or empty.</summary>
     public string SuiteUrl { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The dashboard's address for calls from this server (the suite bar), without a trailing slash, or empty to use
+    /// <see cref="SuiteUrl"/>. In the suite's compose file this is the dashboard's internal address.
+    /// </summary>
+    public string SuiteInternalUrl { get; init; } = string.Empty;
 
     /// <summary>The public base URL of the app without a trailing slash, or empty.</summary>
     public string PublicUrl { get; init; } = string.Empty;
@@ -58,6 +64,18 @@ public sealed class SuiteSettings
 
     /// <summary>The customer form finds details in another app: SUITE_DIRECTORY_URL is set and single sign-on is on.</summary>
     public bool DirectoryEnabled => Enabled && DirectoryUrl.Length > 0;
+
+    /// <summary>The suite bar (the bell and the administrators' messages) is shown: SUITE_URL is set and single sign-on is on.</summary>
+    public bool SuiteBarEnabled => Enabled && SuiteUrl.Length > 0;
+
+    /// <summary>
+    /// Single sign-on sessions keep the person's access and refresh tokens on the server: some feature calls another app
+    /// of the suite or the dashboard as the person.
+    /// </summary>
+    public bool KeepsTokens => CatalogEnabled || ContractsEnabled || DirectoryEnabled || SuiteBarEnabled;
+
+    /// <summary>The dashboard's address for calls from this server: SUITE_INTERNAL_URL, or SUITE_URL without it.</summary>
+    public string SuiteApiUrl => SuiteInternalUrl.Length > 0 ? SuiteInternalUrl : SuiteUrl;
 
     /// <summary>Password sign-in, the first-run setup page and password management are available.</summary>
     public bool LocalLogin => !Enabled || AllowLocalLogin;
@@ -125,6 +143,7 @@ public sealed class SuiteSettings
             ProviderName = Get("OIDC_PROVIDER_NAME"),
             AllowLocalLogin = localLogin,
             SuiteUrl = Get("SUITE_URL").TrimEnd('/'),
+            SuiteInternalUrl = Get("SUITE_INTERNAL_URL").TrimEnd('/'),
             PublicUrl = Get("PUBLIC_URL").TrimEnd('/'),
             CatalogUrl = catalogUrls.Count > 0 ? catalogUrls[0] : string.Empty,
             ContractUrl = contractUrls.Count > 0 ? contractUrls[0] : string.Empty,
@@ -161,6 +180,11 @@ public sealed class SuiteSettings
         if (settings.SuiteUrl.Length > 0 && !IsHttpUrl(settings.SuiteUrl))
         {
             errors.Add("SUITE_URL must start with https:// or http://");
+        }
+
+        if (settings.SuiteInternalUrl.Length > 0 && !IsHttpUrl(settings.SuiteInternalUrl))
+        {
+            errors.Add("SUITE_INTERNAL_URL must start with https:// or http://");
         }
 
         if (settings.CatalogUrl.Length > 0 && !IsHttpUrl(settings.CatalogUrl))

@@ -46,7 +46,8 @@ builder.Services.AddSingleton<SuiteTokenStore>();
 builder.Services.AddScoped<PriceListCatalog>();
 builder.Services.AddScoped<ContractReminderDrafts>();
 builder.Services.AddScoped<SuiteDirectoryLookup>();
-// Calls to the other apps of the suite: no redirects (they would carry the person's token elsewhere) and no cookies.
+builder.Services.AddSingleton<SuiteBarClient>();
+// Calls to the other apps of the suite and to the dashboard's suite bar: no redirects (they would carry the person's token elsewhere) and no cookies.
 builder.Services.AddHttpClient(PriceListCatalog.HttpClientName, c => c.Timeout = SuiteTokenStore.CallTimeout)
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
 

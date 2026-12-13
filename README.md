@@ -16,7 +16,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.7.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, and rows can be added from the price lists of Price List Builder. New in 0.7.0: an accepted quotation becomes a contract draft in Contract Reminder with one click, and the two link to each other. See the [changelog](CHANGELOG.md).
+> **Status: v0.9.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, and customers are shared with Contract Reminder. New in 0.9.0: the suite dashboard's bell tells about your quotations that are about to expire, and the top bar shows the bell and the administrators' messages. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -75,6 +75,8 @@ Runs on your own server with a single SQLite file. No paid services, external AP
   (or another app's directory), and offer the customers to the other apps the same way.
 - **Contracts from accepted quotations**: in JSP-IT Business Suite, make a contract draft of an accepted quotation
   in Contract Reminder, with the customer, the value and the dates; the quotation and the contract link to each other.
+- **Suite notifications**: in JSP-IT Business Suite, the dashboard's bell tells about your quotations that are about
+  to expire, and the top bar shows the bell and the administrators' messages.
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
 
@@ -216,7 +218,8 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
 | `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on, the header also gets the suite bar; see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite). |
+| `SUITE_INTERNAL_URL` | (`SUITE_URL`) | The dashboard's internal address for the suite bar's calls from the server, for example `http://portal:8080`. |
 | `SUITE_CATALOG_URL` | – | Internal base URL of Price List Builder, for example `http://pricelists:8080`. With single sign-on on, the quotation editor offers **Add from price list**. Empty: no button. See [Products from price lists](#products-from-price-lists). |
 | `SUITE_CONTRACT_URL` | – | Internal base URL of Contract Reminder, for example `http://contracts:8080`. With single sign-on on, an accepted quotation offers **Make a contract draft**. Empty: no button. See [Contracts from accepted quotations](#contracts-from-accepted-quotations). |
 | `SUITE_DIRECTORY_URL` | – | Internal base URL of the app whose directory the customer form searches, normally Contract Reminder, for example `http://contracts:8080`. With single sign-on on, a new customer offers **Find in another app**. Empty: no search. See [Customers from other apps](#customers-from-other-apps). |
@@ -305,6 +308,26 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   without the customer; real data is never changed by adding the demo. The application sends no email, reminders or webhooks,
   so the demo data can never notify anyone; the suite's summary, feed and agenda show it like real data. See the
   suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+
+### Notifications and messages in the suite
+
+With single sign-on and `SUITE_URL`, the application takes part in the suite dashboard's notifications (JSP-IT
+Business Suite 0.11.0 or later):
+
+- **Notifications endpoint.** `GET /api/suite/notifications?since=<RFC 3339 time>` tells the dashboard's bell what
+  waits for the person: their own sent quotations whose validity ends within 7 days, from the start of that week (or
+  from sending, if later) until the validity has ended. Each links to the quotation. `since` defaults to 30 days
+  back, and a bad value gives 400; at most 100 items, newest first. Every user sees every quotation, but only the
+  person who made a quotation is notified about it. The tokens and errors are as for the summary. The dashboard
+  keeps what has been read or dismissed.
+- **Suite bar.** Next to the link back to the dashboard the top bar shows a bell with the number of unread
+  notifications; it opens the dashboard's notification panel. The administrators' messages appear as notices under
+  the top bar, with *Read more* and *Dismiss*, which hides the message in every app. The application asks the
+  dashboard from its server after the page has appeared (`SUITE_INTERNAL_URL`, or `SUITE_URL` without it), with the
+  person's own access token, which stays on the server; the answer is kept for a minute and refreshed every five
+  minutes while the page is open. When the dashboard is down, slow (3-second limit) or the session has no token (a
+  password sign-in, or a session from before a restart), there is no bell and no notice, and everything else works
+  as before.
 
 ### Products from price lists
 
@@ -440,8 +463,8 @@ src/
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
     Suite/                      Single sign-on (OpenID Connect), the JSP-IT Business Suite endpoints, the session
-                                tokens, the Price List Builder catalog client, the Contract Reminder draft client
-                                and the directory client
+                                tokens, the Price List Builder catalog client, the Contract Reminder draft client,
+                                the directory client and the suite bar client
 tests/
   QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
   QuotationCalculator.Web.Tests/    Services, components, PDF and HTTP integration tests
@@ -460,10 +483,10 @@ tests/
   signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
   application's client. With single sign-on on, the session cookie is `SameSite=Lax`, because the session starts
   on the provider's cross-site redirect back to the application.
-- With `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL` or `SUITE_DIRECTORY_URL`, the person's access and refresh tokens stay in the server's
+- With `SUITE_URL`, `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL` or `SUITE_DIRECTORY_URL`, the person's access and refresh tokens stay in the server's
   memory, refreshed and discarded as described in [Products from price lists](#products-from-price-lists); the
-  session cookie holds only a random id for them. Calls to Price List Builder and Contract Reminder follow no
-  redirects and their answers are validated.
+  session cookie holds only a random id for them. Calls to Price List Builder, Contract Reminder and the suite
+  dashboard follow no redirects and their answers are validated; the suite bar's text is shown as text.
 - Passwords are hashed with the ASP.NET Core Identity password hasher (PBKDF2). Accounts are locked for 15 minutes
   after five failed sign-ins, and sign-in and setup are rate-limited per IP address.
 - Encrypted `HttpOnly`, `SameSite=Strict` session cookies (`SameSite=Lax` with single sign-on), invalidated within

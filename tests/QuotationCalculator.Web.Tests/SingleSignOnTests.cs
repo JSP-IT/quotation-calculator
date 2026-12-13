@@ -692,6 +692,8 @@ public sealed class SingleSignOnWithPasswordsTests(AppFactoryFixture plain) : IC
             ["Input.Password"] = DemoData.AdminPassword,
         };
         Assert.Equal(HttpStatusCode.Redirect, (await client.PostAsync(new Uri("/login", UriKind.Relative), new FormUrlEncodedContent(form), Ct)).StatusCode);
+        // A password session has no tokens, so there is no suite bar.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync(new Uri("/suite-bar", UriKind.Relative), Ct)).StatusCode);
         var users = await client.GetStringAsync(new Uri("/users", UriKind.Relative), Ct);
         Assert.Contains("new-user-heading", users, StringComparison.Ordinal);
         Assert.DoesNotContain("Kertakirjautuminen määrää roolin", users, StringComparison.Ordinal);
@@ -720,11 +722,15 @@ public sealed class SingleSignOnWithPasswordsTests(AppFactoryFixture plain) : IC
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/summary", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/feed?date=2026-12-07&tz=Europe/Helsinki", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/agenda?from=2026-12-01&to=2026-12-31", UriKind.Relative), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/notifications", UriKind.Relative), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/notifications?since=not-a-time", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri("/api/suite/demo", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(new Uri("/api/suite/demo", UriKind.Relative), null, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(new Uri("/api/suite/demo", UriKind.Relative), Ct)).StatusCode);
         var callback = await client.GetAsync(new Uri("/auth/oidc/callback?code=x&state=y", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.NotFound, callback.StatusCode);
+        // No suite bar either.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync(new Uri("/suite-bar", UriKind.Relative), Ct)).StatusCode);
 
         var login = await client.GetAsync(new Uri("/login", UriKind.Relative), Ct);
         var html = await login.Content.ReadAsStringAsync(Ct);
