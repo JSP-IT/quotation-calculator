@@ -16,7 +16,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.9.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, and customers are shared with Contract Reminder. New in 0.9.0: the suite dashboard's bell tells about your quotations that are about to expire, and the top bar shows the bell and the administrators' messages. See the [changelog](CHANGELOG.md).
+> **Status: v0.10.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, customers are shared with Contract Reminder, and the dashboard's bell tells about your quotations that are about to expire. New in 0.10.0: Cashflow Planner can show the sent and accepted quotations as expected income in its forecast. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -66,7 +66,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
   language, independent of the user's interface language.
 - **Users**: administrators and users, first-run setup, user management and password change.
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, a daily
-  feed, an agenda of deadlines and removable demo data for
+  feed, an agenda of deadlines, the expected income and removable demo data for
   [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
 - **Products from price lists**: in JSP-IT Business Suite, add rows from the price lists of Price List Builder,
   with prices converted to the quotation's prices excluding VAT. A draft tells which rows' prices have changed in
@@ -77,6 +77,8 @@ Runs on your own server with a single SQLite file. No paid services, external AP
   in Contract Reminder, with the customer, the value and the dates; the quotation and the contract link to each other.
 - **Suite notifications**: in JSP-IT Business Suite, the dashboard's bell tells about your quotations that are about
   to expire, and the top bar shows the bell and the administrators' messages.
+- **Expected income in the cash flow forecast**: in JSP-IT Business Suite, Cashflow Planner shows the sent and
+  accepted quotations as income on their expected payment dates, linked back to the quotation.
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
 
@@ -110,19 +112,19 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.8.0`, or `0.8` for the latest 0.8 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.10.0`, or `0.10` for the latest 0.10 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 or later for the
 latest security fixes.
 
-1. Download `quotation-calculator-v0.8.0.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.10.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.8.0
+   cd quotation-calculator-v0.10.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -249,7 +251,8 @@ other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/js
 you: one sign-in for all the suite's apps, the suite dashboard shows the application's numbers and the day's
 quotations, the suite's calendars show the quotations' deadlines, the quotation editor takes products from
 the price lists of Price List Builder and tells when their prices change, an accepted quotation becomes a contract
-draft in Contract Reminder, and customers and Contract Reminder's partners fill in each other.
+draft in Contract Reminder, customers and Contract Reminder's partners fill in each other, and Cashflow Planner
+forecasts the quotations' expected income.
 
 Register the application at the provider as a confidential client with:
 
@@ -328,6 +331,32 @@ Business Suite 0.11.0 or later):
   minutes while the page is open. When the dashboard is down, slow (3-second limit) or the session has no token (a
   password sign-in, or a session from before a restart), there is no bell and no notice, and everything else works
   as before.
+
+### Expected income in Cashflow Planner
+
+With single sign-on on, Cashflow Planner (in server mode, with this application's address in its
+`SUITE_CASHFLOW_URLS`) shows the quotations as expected income in its forecast, each line linked back to the
+quotation. Nothing needs to be set here, and nothing changes in the calculator's own pages.
+
+- **Cash flow endpoint.** `GET /api/suite/cashflow?from=YYYY-MM-DD&to=YYYY-MM-DD` answers with one payment in
+  (`direction` `in`) per quotation whose expected payment date is in the range, both days included: every sent
+  quotation that has not expired (`status` `sent`) and every accepted one (`status` `accepted`). Drafts, rejected and
+  expired quotations are left out, and so are quotations in another currency than the company's and quotations with
+  a total of zero. `from` and `to` are required and at most 731 days apart; otherwise 400 `invalid_range` with
+  `error` and `message`.
+- **Each item.** `id` and `source` are `quote:<id>`, the same as long as the quotation exists (also after the suite's
+  move to another installation). `amount` is the total including VAT and `vat` the VAT in it, both calculated from
+  the quotation's rows and rounded to the cent (`"6615.26"`); `currency` (the company's) is at the top. `title` is
+  "Quotation Q-2026-0001 Meeting room renovation" in the language of `Accept-Language`, `counterparty` the customer
+  (empty without one) and `url` `PUBLIC_URL/quotes/<id>`. `probability` is 100 for an accepted quotation and `null`
+  for a sent one: the person sets its win probability in Cashflow Planner. At most 2000 items, sorted by date.
+- **The expected payment date** is the acceptance day plus the payment term. An accepted quotation counts from the
+  day it was accepted (its issue date if it was accepted before version 0.4.0), a sent one from the last day of its
+  validity, the latest day the customer can accept it. The payment term is read from the quotation's terms ("Payment
+  term 14 days net", "net 30", "Maksuehto 14 päivää netto", "14 pv netto" and so on); without one it is 14 days. See
+  [the rule in full](docs/calculations.md#expected-income-for-cashflow-planner).
+- **Access.** Every user sees every quotation with its amounts, so both roles get the same items; a person without a
+  role gets 403. The tokens and errors are as for the summary, and the answer is never cached.
 
 ### Products from price lists
 

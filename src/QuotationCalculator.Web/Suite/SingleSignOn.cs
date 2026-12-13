@@ -144,6 +144,7 @@ public static partial class SingleSignOn
         app.MapSuiteDemo();
         app.MapSuiteExport();
         app.MapSuiteNotifications();
+        app.MapSuiteCashflow();
         app.MapSuiteBar();
     }
 
