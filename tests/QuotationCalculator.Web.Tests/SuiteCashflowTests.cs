@@ -24,8 +24,9 @@ public sealed class SuiteCashflowItemsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static CashflowQuote Quote(int id, QuoteStatus status, DateOnly validUntil, DateTimeOffset? acceptedAt = null, string terms = "",
-        decimal total = 1240m, decimal vat = 240m, string currency = "EUR", string title = "Office renovation", string? customer = "Harbor Oy") =>
-        new(id, $"Q-2026-{id:0000}", title, customer, status, validUntil.AddDays(-30), validUntil, acceptedAt, currency, terms, total, vat);
+        decimal total = 1240m, decimal vat = 240m, string currency = "EUR", string title = "Office renovation", string? customer = "Harbor Oy",
+        bool contractDraft = false) =>
+        new(id, $"Q-2026-{id:0000}", title, customer, status, validUntil.AddDays(-30), validUntil, acceptedAt, currency, terms, total, vat, contractDraft);
 
     private static List<CashflowItem> Items(IEnumerable<CashflowQuote> quotes, DateOnly? from = null, DateOnly? to = null, DateOnly? today = null,
         string language = "en") =>
@@ -71,6 +72,32 @@ public sealed class SuiteCashflowItemsTests
         Assert.Equal(("sent", (int?)null), (items[2].Status, items[2].Probability));
         Assert.Equal(string.Empty, items[0].Counterparty);
         Assert.Equal("Tarjous Q-2026-0002 Office renovation", Items(quotes, language: "fi")[3].Title);
+    }
+
+    [Fact]
+    public void A_quotation_with_a_contract_draft_in_Contract_Reminder_is_left_out_and_the_others_keep_their_items()
+    {
+        var acceptedAt = new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
+        var withoutDraft = new[]
+        {
+            Quote(1, QuoteStatus.Sent, Today.AddDays(10)),
+            Quote(2, QuoteStatus.Accepted, Today.AddDays(20), acceptedAt),
+            Quote(3, QuoteStatus.Accepted, Today.AddDays(20), acceptedAt.AddDays(1), "Net 30"),
+        };
+        var before = Items(withoutDraft);
+        Assert.Equal(["quote:2", "quote:1", "quote:3"], before.Select(i => i.Id));
+
+        // A contract draft is made of the accepted quotation 2: Contract Reminder answers for its payments from then on.
+        var drafted = withoutDraft.Select(q => q.Id == 2 ? q with { HasContractDraft = true } : q).ToList();
+        var after = Items(drafted);
+        Assert.Equal(["quote:1", "quote:3"], after.Select(i => i.Id));
+        Assert.Equal(before.Where(i => i.Id != "quote:2"), after);
+        Assert.False(SuiteCashflow.Counts(drafted[1], Today, "EUR"));
+        Assert.True(SuiteCashflow.Counts(drafted[0], Today, "EUR"));
+
+        // The link stays when the status is changed back to sent: the draft is still in Contract Reminder.
+        Assert.Empty(Items([Quote(4, QuoteStatus.Sent, Today.AddDays(10), contractDraft: true)]));
+        Assert.Empty(Items([Quote(5, QuoteStatus.Accepted, Today, acceptedAt, contractDraft: true)], language: "fi"));
     }
 
     [Fact]
@@ -244,6 +271,56 @@ public sealed class SuiteCashflowItemsTests
         // Quotations whose payment is outside the range are not read.
         Assert.Empty(await SuiteCashflow.QuotesAsync(s.DbFactory, from, new DateOnly(2026, 4, 13), today, TimeZoneInfo.Utc, "EUR", Ct));
         Assert.Equal([accepted], (await SuiteCashflow.QuotesAsync(s.DbFactory, from, new DateOnly(2026, 4, 14), today, TimeZoneInfo.Utc, "EUR", Ct)).Select(q => q.Id));
+    }
+
+    [Fact]
+    public async Task An_accepted_quotation_linked_to_a_contract_draft_is_left_out_of_the_stored_quotations()
+    {
+        await using var s = new TestServices();
+        var anna = (await s.Users.CreateAsync(new UserInput("anna@example.com", "Anna", UserRole.User, "a long enough password"), Ct)).Value!;
+
+        async Task<int> SaveAsync(QuoteStatus status)
+        {
+            var quote = TestServices.SampleQuote();
+            quote.Status = status;
+            var saved = await s.Quotes.SaveAsync(quote, anna.Id, Ct);
+            Assert.True(saved.Succeeded);
+            return saved.Value;
+        }
+
+        var sent = await SaveAsync(QuoteStatus.Sent);
+        var accepted = await SaveAsync(QuoteStatus.Accepted);
+        var drafted = await SaveAsync(QuoteStatus.Accepted);
+        var today = s.Quotes.Today;
+        var from = new DateOnly(2026, 1, 1);
+        var to = new DateOnly(2026, 12, 31);
+
+        async Task<List<CashflowItem>> ItemsAsync() =>
+            SuiteCashflow.Items(await SuiteCashflow.QuotesAsync(s.DbFactory, from, to, today, TimeZoneInfo.Utc, "EUR", Ct), from, to, today,
+                TimeZoneInfo.Utc, "EUR", "en", Url);
+
+        // Without a draft link every one of them is income.
+        var before = await ItemsAsync();
+        Assert.Equal([$"quote:{accepted}", $"quote:{drafted}", $"quote:{sent}"], before.Select(i => i.Id));
+
+        // "Create a contract draft" stores the draft's link in the quotation, as ContractReminderDrafts does.
+        await using (var db = await s.DbFactory.CreateDbContextAsync(Ct))
+        {
+            await db.Quotations.Where(q => q.Id == drafted).ExecuteUpdateAsync(u => u
+                .SetProperty(q => q.ContractRef, "contract:12")
+                .SetProperty(q => q.ContractUrl, "https://contracts.example.test/contracts/12")
+                .SetProperty(q => q.ContractLinkedAt, s.Clock.GetUtcNow()), Ct);
+        }
+
+        // Its rows are not even read.
+        var quotes = await SuiteCashflow.QuotesAsync(s.DbFactory, from, to, today, TimeZoneInfo.Utc, "EUR", Ct);
+        Assert.Equal([sent, accepted], quotes.Select(q => q.Id).Order());
+        Assert.All(quotes, q => Assert.False(q.HasContractDraft));
+
+        // The others keep their items, ids and all.
+        var after = await ItemsAsync();
+        Assert.Equal([$"quote:{accepted}", $"quote:{sent}"], after.Select(i => i.Id));
+        Assert.Equal(before.Where(i => i.Id != $"quote:{drafted}"), after);
     }
 }
 
