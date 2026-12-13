@@ -23,7 +23,7 @@ public static partial class SingleSignOn
     /// <summary>The OpenID Connect sign-in scheme.</summary>
     public const string Scheme = "oidc";
 
-    /// <summary>The bearer scheme for the provider's access tokens, used only by the suite endpoints (summary, feed, agenda, demo).</summary>
+    /// <summary>The bearer scheme for the provider's access tokens, used only by the suite endpoints (summary, feed, agenda, notifications, demo).</summary>
     public const string BearerScheme = "suite-bearer";
 
     public const string LoginPath = "/auth/oidc/login";
@@ -143,6 +143,8 @@ public static partial class SingleSignOn
         app.MapSuiteDirectory();
         app.MapSuiteDemo();
         app.MapSuiteExport();
+        app.MapSuiteNotifications();
+        app.MapSuiteBar();
     }
 
     /// <summary>
@@ -303,10 +305,11 @@ public static partial class SingleSignOn
         context.Properties.IsPersistent = false;
 
         // The session that this sign-in replaces no longer needs its tokens. The new session keeps its access and
-        // refresh tokens on the server, for calls to the other apps; the cookie only names them with a random id.
+        // refresh tokens on the server, for calls to the other apps and to the dashboard's suite bar, when one of them is
+        // set up; the cookie only names them with a random id.
         var tokens = http.RequestServices.GetRequiredService<SuiteTokenStore>();
         tokens.RemoveCookieSession(http);
-        if (suite.CatalogEnabled && http.Items[PendingTokensKey] is SuiteTokenSet pending)
+        if (suite.KeepsTokens && http.Items[PendingTokensKey] is SuiteTokenSet pending)
         {
             ((ClaimsIdentity)context.Principal.Identity!).AddClaim(new Claim(SuiteTokenStore.SessionClaim, tokens.Add(user.Id, pending)));
         }

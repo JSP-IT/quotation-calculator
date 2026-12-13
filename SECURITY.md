@@ -34,7 +34,9 @@ could be triggered on purpose, and denial of service through a single request.
   suite summary endpoint accepts only signed access tokens whose audience includes the application's client.
 - **Calls to other suite apps:** with `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL` or `SUITE_DIRECTORY_URL` set, the
   server calls Price List Builder, Contract Reminder or the directory app with the signed-in person's own access
-  token. The access and refresh tokens are kept in the server's memory only, tied to the
+  token, and with `SUITE_URL` and single sign-on it asks the suite dashboard for the suite bar the same way
+  (`SUITE_INTERNAL_URL`, or `SUITE_URL`; 3-second limit, answers kept for a minute per session, a dismissal only
+  from the application's own page: its interactive connection, or a post with the anti-forgery token). The access and refresh tokens are kept in the server's memory only, tied to the
   session by a random id in the encrypted session cookie; they never reach the browser and are never logged. They
   are refreshed at the provider's token endpoint shortly before they expire (one refresh at a time per session) and
   discarded when the person signs out, when the session is invalidated, when the refresh is refused and when the
@@ -68,7 +70,7 @@ could be triggered on purpose, and denial of service through a single request.
 - **Storage:** the data directory is created with `0700` permissions on Linux and macOS, and the Docker image runs
   as a non-root user. Cookie encryption keys are stored in the data directory. Nothing is sent to external
   services, and there is no telemetry; the only outgoing calls are to the single sign-on provider and, when
-  configured, to Price List Builder of the same JSP-IT Business Suite.
+  configured, to the dashboard, Price List Builder and Contract Reminder of the same JSP-IT Business Suite.
 
 ## Deployment recommendations
 

@@ -77,8 +77,8 @@ p { margin: 0 0 .75rem; }
 .shell {
     display: grid;
     grid-template-columns: 220px 1fr;
-    grid-template-rows: auto 1fr;
-    grid-template-areas: "top top" "side main";
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "top top" "messages messages" "side main";
     min-height: 100vh;
 }
 
@@ -121,7 +121,7 @@ main { grid-area: main; padding: 1.5rem 2rem 3rem; min-width: 0; }
 main:focus { outline: none; }
 
 @media (max-width: 860px) {
-    .shell { grid-template-columns: 1fr; grid-template-areas: "top" "main"; }
+    .shell { grid-template-columns: 1fr; grid-template-areas: "top" "messages" "main"; }
     .menu-toggle { display: inline-flex; }
     .sidebar { display: none; position: fixed; top: 52px; left: 0; bottom: 0; width: 240px; z-index: 30; box-shadow: var(--shadow); }
     .sidebar.open { display: flex; }
@@ -398,6 +398,29 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .suite-link { color: var(--muted); font-size: .88rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .suite-link:hover { color: var(--text); text-decoration: underline; }
 
+/* The suite bar: the bell next to the link back to the dashboard, and the administrators' messages under the top bar. */
+.suite-bell {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2rem; height: 2rem; flex: none;
+    border-radius: 6px;
+    color: var(--muted);
+}
+.suite-bell:hover { color: var(--text); background: var(--surface-2); }
+.suite-bell svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
+.suite-bell-badge {
+    position: absolute; top: -.2rem; right: -.35rem;
+    min-width: 1.1rem; padding: 0 .3rem;
+    border-radius: 999px;
+    background: var(--text); color: var(--surface);
+    font-size: .7rem; font-weight: 700; line-height: 1.1rem; text-align: center;
+}
+.suite-messages { grid-area: messages; display: grid; gap: .5rem; padding: .75rem 1.25rem 0; }
+.suite-message { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0; color: var(--text); }
+.suite-message p { margin: 0; }
+.suite-message a { margin-left: .35rem; }
+.alert-info { background: var(--surface); border-color: var(--border); }
+
 /* Blazor error UI */
 #blazor-error-ui {
     display: none;
@@ -409,7 +432,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 #blazor-error-ui .dismiss { position: absolute; right: .75rem; top: .5rem; border: 0; background: none; font-size: 1.2rem; cursor: pointer; color: inherit; }
 
 @media print {
-    .topbar, .sidebar, .header-actions, .button-row { display: none !important; }
+    .topbar, .sidebar, .header-actions, .button-row, .suite-messages { display: none !important; }
     .shell { display: block; }
 }
 

@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
 @inject SuiteSettings Suite
+@using Microsoft.AspNetCore.Components.Sections
 
 <a class="skip-link" href="@SkipHref">@L["nav.skip"]</a>
 <div class="shell">
@@ -11,6 +12,7 @@
         @if (Suite.SuiteUrl.Length > 0)
         {
             <a class="suite-link" href="@(Suite.SuiteUrl + "/")">@L["sso.suiteLink"]</a>
+            <SectionOutlet SectionName="@SuiteBar.BellSection" />
         }
         <a class="brand" href="">
             <Logo />
@@ -33,6 +35,11 @@
             </AuthorizeView>
         </div>
     </header>
+    <AuthorizeView>
+        <Authorized>
+            <SuiteBar />
+        </Authorized>
+    </AuthorizeView>
     <nav id="sidebar" class="sidebar @(menuOpen ? "open" : null)" aria-label="@L["nav.main"]" @onclick="() => menuOpen = false">
         <NavLink href="" Match="NavLinkMatch.All">@L["nav.dashboard"]</NavLink>
         <NavLink href="quotes">@L["nav.quotes"]</NavLink>
