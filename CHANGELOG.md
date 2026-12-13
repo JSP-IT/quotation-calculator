@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-13
+
+The quotations as expected income in Cashflow Planner's forecast.
+
+### Added
+
+- **Suite cash flow**: `GET /api/suite/cashflow?from=YYYY-MM-DD&to=YYYY-MM-DD` answers Cashflow Planner with one
+  expected payment in per sent quotation that has not expired and per accepted quotation whose expected payment date
+  is in the range (both days included, at most 731 days apart; otherwise 400 `invalid_range`). Each item has a stable
+  `id` and `source` (`quote:<id>`), the date, the total including VAT and the VAT in it calculated from the rows and
+  rounded to the cent, the title in the language of `Accept-Language`, the customer, the status (`sent` or
+  `accepted`), a probability of 100 for an accepted quotation and `null` for a sent one, and a link to the
+  quotation. Drafts, rejected and expired quotations, quotations in another currency than the company's and
+  quotations with a total of zero are left out. At most 2000 items, sorted by date. Both roles get the same items;
+  the tokens and errors are as for the summary.
+- **Expected payment date**: the acceptance day (an accepted quotation's day of acceptance, or its issue date if it
+  was accepted before 0.4.0; a sent quotation's last day of validity) plus the payment term that the quotation's
+  terms state, such as "Payment term 14 days net" or "Maksuehto 14 päivää netto", or 14 days without one. Documented
+  in [docs/calculations.md](docs/calculations.md#expected-income-for-cashflow-planner).
+
 ## [0.9.0] - 2026-12-13
 
 Notifications and messages from the suite dashboard.
@@ -235,7 +255,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.1...v0.7.0
