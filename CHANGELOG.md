@@ -6,6 +6,32 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+Notifications and messages from the suite dashboard.
+
+### Added
+
+- **Suite notifications**: `GET /api/suite/notifications?since=` tells the suite dashboard's bell about the person's
+  own sent quotations whose validity ends within 7 days (kind `quote_expiring`), linked to the quotation. `since` is
+  an RFC 3339 time, 30 days back by default; a bad value gives 400. At most 100 items, newest first. Single sign-on
+  only; the tokens and errors are as for the summary.
+- **Suite bar**: with single sign-on and `SUITE_URL`, the top bar shows a bell with the number of unread
+  notifications, linked to the dashboard's notification panel, and the administrators' messages appear under it
+  with *Read more* and *Dismiss*. The server asks the dashboard after the page has appeared, with the person's own
+  access token, keeps the answer for a minute and hides the bar when the dashboard is down or slow (3 seconds).
+- `SUITE_INTERNAL_URL`: the dashboard's internal address for those calls; `SUITE_URL` is used without it.
+
+### Changed
+
+- With single sign-on and `SUITE_URL`, the person's access and refresh tokens are kept in the server's memory for
+  the suite bar, as with the other suite settings.
+
+### Fixed
+
+- With only `SUITE_CONTRACT_URL` or `SUITE_DIRECTORY_URL` set (without `SUITE_CATALOG_URL`), the session's tokens
+  were not kept, so making a contract draft or searching the directory asked to sign in again.
+
 ## [0.8.0] - 2026-12-12
 
 Customers shared with Contract Reminder, and price list rows that tell when their price has changed.
@@ -209,7 +235,9 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.5.1...v0.6.0
