@@ -563,7 +563,9 @@ dotnet run --project src/QuotationCalculator.Web --launch-profile http
 - Database changes: `dotnet tool restore`, then
   `dotnet ef migrations add <Name> --project src/QuotationCalculator.Web --output-dir Data/Migrations`.
 - Screenshots and the sample PDF: start the application with the sample data, then run
-  `npm install --no-save playwright-core && node scripts/screenshots.mjs`. It uses Microsoft Edge; set
+  `npm install --no-save playwright-core pdfjs-dist && node scripts/screenshots.mjs`. It takes the English
+  screenshots into `docs/screenshots/` and the same views in Finnish into `docs/screenshots/fi/` with the same file
+  names; with `pdfjs-dist` it also renders the PDF as `pdf.png` in both languages. It uses Microsoft Edge; set
   `BROWSER_CHANNEL=chrome` to use Chrome.
 - Dependency licenses: `python3 scripts/check-licenses.py` after a restore (see
   [docs/dependency-licenses.md](docs/dependency-licenses.md)).
