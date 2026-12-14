@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- **Phone layout**: on narrow screens (360–390 px) the quotation editor's summary card no longer runs off the right
+  edge with its amounts and help text cut off, and the dashboard's latest quotations no longer widen the page. The
+  quotation, customer and user lists no longer let the whole page scroll sideways into empty space; a wide table
+  scrolls inside its own box.
+
 ## [0.10.1] - 2026-12-13
 
 No double income in Cashflow Planner for quotations made into contracts.
