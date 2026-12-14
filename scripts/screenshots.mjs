@@ -1,9 +1,12 @@
-// Captures the README screenshots from a running instance with demo data, in English into docs/screenshots/ and the
-// same views in Finnish into docs/screenshots/fi/ (same file names; the demo data is the same, only the user
-// interface language changes).
+// Captures the README screenshots from running instances with demo data: in English into docs/screenshots/ and, with
+// a Finnish instance, the same views in Finnish into docs/screenshots/fi/ (same file names). The demo data is written
+// in the language that QuotationCalculator__DemoDataLanguage sets, so the two languages come from separate instances
+// with empty databases; start them at the same time, as the demo dates are relative to the day.
 //   npm install --no-save playwright-core [pdfjs-dist]
 //   QuotationCalculator__SeedDemoData=true dotnet run --project src/QuotationCalculator.Web --launch-profile http
-//   node scripts/screenshots.mjs [baseUrl]
+//   (and a second instance with QuotationCalculator__DemoDataLanguage=fi, its own DataDirectory and another port)
+//   node scripts/screenshots.mjs [English base URL] [Finnish base URL]
+// dashboard-fi.png and quote-editor-fi.png show the English instance's Finnish quotations in the Finnish interface.
 // Uses the locally installed Microsoft Edge (set BROWSER_CHANNEL=chrome for Google Chrome). With pdfjs-dist installed,
 // the first page of the sample quotation PDF is also saved as pdf.png in both languages (110 dpi).
 import { chromium } from 'playwright-core';
@@ -11,7 +14,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
-const base = process.argv[2] ?? 'http://localhost:5221';
+const [base = 'http://localhost:5221', fiBase] = process.argv.slice(2);
 const out = new URL('../docs/screenshots/', import.meta.url);
 await mkdir(new URL('fi/', out), { recursive: true });
 
@@ -21,16 +24,16 @@ const browsers = { en: await launch('en-GB'), fi: await launch('fi-FI') };
 const browser = browsers.en;
 const problems = [];
 
-async function session(language) {
+async function session(language, url = base) {
   const context = await browsers[language].newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: language === 'fi' ? 'fi-FI' : 'en-GB' });
   const page = await context.newPage();
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`[${language}] console ${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`[${language}] page error: ${e.message}`));
-  await page.goto(`${base}/culture/${language}?returnUrl=/login`);
+  await page.goto(`${url}/culture/${language}?returnUrl=/login`);
   await page.fill('#email', 'admin@example.com');
   await page.fill('#password', 'admin-demo-2026');
   await Promise.all([page.waitForURL((u) => !u.pathname.startsWith('/login')), page.click('button[type=submit]')]);
-  return { context, page };
+  return { context, page, base: url };
 }
 
 async function ready(page) {
@@ -41,7 +44,7 @@ async function ready(page) {
 
 const file = (name) => new URL(name, out).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 
-async function shot(page, path, name, options = {}) {
+async function shot({ page, base }, path, name, options = {}) {
   await page.goto(`${base}${path}`);
   await ready(page);
   if (options.before) await options.before(page);
@@ -92,47 +95,53 @@ await logoPage.setContent(`<div id="logo" style="display:inline-flex;align-items
   <span>Kivijärvi<br><span style="font-weight:400;font-size:22px;color:#4a5563">Interiors</span></span></div>`);
 const logo = await logoPage.locator('#logo').screenshot({ omitBackground: true });
 await logoPage.close();
-await en.page.goto(`${base}/settings`);
-await ready(en.page);
-await en.page.setInputFiles('#s-logo', { name: 'logo.png', mimeType: 'image/png', buffer: logo });
-await en.page.waitForSelector('img.logo-preview');
+async function uploadLogo(s) {
+  await s.page.goto(`${s.base}/settings`);
+  await ready(s.page);
+  await s.page.setInputFiles('#s-logo', { name: 'logo.png', mimeType: 'image/png', buffer: logo });
+  await s.page.waitForSelector('img.logo-preview');
+}
+await uploadLogo(en);
 
 // The same views in both languages; Finnish ones go to fi/ with the same names.
+const mainQuote = { en: 'Meeting room renovation', fi: 'Neuvotteluhuoneen remontti' };
 async function views(s, language) {
   const dir = language === 'fi' ? 'fi/' : '';
-  await shot(s.page, '/', `${dir}dashboard.png`);
-  await shot(s.page, '/quotes', `${dir}quotes.png`);
-  const quote = await s.page.locator('tr', { hasText: 'Meeting room renovation' }).locator('a').getAttribute('href');
-  await shot(s.page, `/${quote}`, `${dir}quote-editor.png`, { fullPage: true });
-  await shot(s.page, `/${quote}`, `${dir}scenarios.png`, {
+  await shot(s, '/', `${dir}dashboard.png`);
+  await shot(s, '/quotes', `${dir}quotes.png`);
+  const quote = await s.page.locator('tr', { hasText: mainQuote[language] }).locator('a').getAttribute('href');
+  await shot(s, `/${quote}`, `${dir}quote-editor.png`, { fullPage: true });
+  await shot(s, `/${quote}`, `${dir}scenarios.png`, {
     before: async (p) => { await p.evaluate(() => { document.getElementById('scenario-heading').scrollIntoView({ block: 'start' }); window.scrollBy(0, -80); }); },
   });
-  await shot(s.page, '/customers', `${dir}customers.png`);
-  await shot(s.page, '/settings', `${dir}settings.png`, { fullPage: true });
+  await shot(s, '/customers', `${dir}customers.png`);
+  await shot(s, '/settings', `${dir}settings.png`, { fullPage: true });
 
-  // PDF of the same quotation; the English one in its own language, the Finnish one with Finnish texts.
-  const pdf = await s.page.request.get(`${base}/${quote}/pdf${language === 'fi' ? '?lang=fi' : ''}`);
+  // PDF of the same quotation, in the quotation's own language.
+  const pdf = await s.page.request.get(`${s.base}/${quote}/pdf`);
   if (!pdf.ok()) problems.push(`[${language}] PDF request failed: ${pdf.status()}`);
   if (language === 'en') {
     await writeFile(new URL('../docs/sample-quotation.pdf', import.meta.url), await pdf.body());
     console.log('saved docs/sample-quotation.pdf');
   }
   await pdfImage(await pdf.body(), `${dir}pdf.png`);
-  return quote;
+
+  const mobile = await browsers[language].newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await s.context.storageState() });
+  await shot({ page: await mobile.newPage(), base: s.base }, `/${quote}`, `${dir}mobile-editor.png`);
 }
 
-const firstQuote = await views(en, 'en');
+await views(en, 'en');
 
-const fi = await session('fi');
-await shot(fi.page, '/', 'dashboard-fi.png');
-const fiQuote = await fi.page.locator('ul.quote-list a', { hasText: 'Myymälän' }).first().getAttribute('href');
-await shot(fi.page, `/${fiQuote}`, 'quote-editor-fi.png');
-await views(fi, 'fi');
+// The README's Finnish images: the English instance's Finnish quotations in the Finnish interface.
+const enFi = await session('fi');
+await shot(enFi, '/', 'dashboard-fi.png');
+const fiQuote = await enFi.page.locator('ul.quote-list a', { hasText: 'Myymälän' }).first().getAttribute('href');
+await shot(enFi, `/${fiQuote}`, 'quote-editor-fi.png');
 
-for (const [s, dir, language] of [[en, '', 'en'], [fi, 'fi/', 'fi']]) {
-  const mobile = await browsers[language].newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await s.context.storageState() });
-  const mp = await mobile.newPage();
-  await shot(mp, `/${firstQuote}`, `${dir}mobile-editor.png`);
+if (fiBase) {
+  const fi = await session('fi', fiBase);
+  await uploadLogo(fi);
+  await views(fi, 'fi');
 }
 
 for (const b of Object.values(browsers)) await b.close();

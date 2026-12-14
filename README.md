@@ -143,8 +143,11 @@ The development profile (<http://localhost:5221>) seeds the sample data into an 
 ### Sample data
 
 With `SeedDemoData` enabled, an empty database gets an example company, VAT rates, three customers and three
-quotations: a sent English quotation with two scenarios, an accepted Finnish one with a fixed discount, and a draft
-below the minimum margin.
+quotations: a sent quotation with two scenarios, an accepted one with a fixed discount, and a draft below the
+minimum margin. `QuotationCalculator__DemoDataLanguage` chooses the language: with `en` (the default) the company
+details, the VAT rate names and the sent quotation, for an English-speaking customer, are in English; with `fi` the
+same data is in Finnish, and the sent quotation is for a Finnish customer. The other two quotations are Finnish in
+both. The sample data offered on the first-run setup page follows the default language chosen there.
 
 | Account | Password | Role |
 | --- | --- | --- |
@@ -211,6 +214,7 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | --- | --- | --- |
 | `QuotationCalculator__DataDirectory` | `App_Data` (`/data` in Docker) | Folder for the SQLite database `quotations.db` and the cookie encryption keys. |
 | `QuotationCalculator__SeedDemoData` | `false` | Fill an empty database with sample users, customers and quotations. For evaluation only. |
+| `QuotationCalculator__DemoDataLanguage` | `en` | Language of that sample data: `en` or `fi`. See [Sample data](#sample-data). |
 | `QuotationCalculator__SecureCookies` | `false` | Send cookies over HTTPS only. Set to `true` in production behind TLS. |
 | `QuotationCalculator__ForwardedHeaders` | `false` | Trust `X-Forwarded-For` and `X-Forwarded-Proto` from a reverse proxy. Enable only behind a proxy that sets them. |
 | `ASPNETCORE_URLS` | `http://+:8080` in Docker | Address and port to listen on. |
@@ -562,11 +566,12 @@ dotnet run --project src/QuotationCalculator.Web --launch-profile http
   application in memory with a temporary database.
 - Database changes: `dotnet tool restore`, then
   `dotnet ef migrations add <Name> --project src/QuotationCalculator.Web --output-dir Data/Migrations`.
-- Screenshots and the sample PDF: start the application with the sample data, then run
-  `npm install --no-save playwright-core pdfjs-dist && node scripts/screenshots.mjs`. It takes the English
-  screenshots into `docs/screenshots/` and the same views in Finnish into `docs/screenshots/fi/` with the same file
-  names; with `pdfjs-dist` it also renders the PDF as `pdf.png` in both languages. It uses Microsoft Edge; set
-  `BROWSER_CHANNEL=chrome` to use Chrome.
+- Screenshots and the sample PDF: start two instances with the sample data and empty databases, one with
+  `QuotationCalculator__DemoDataLanguage=fi` (its own `DataDirectory` and port), then run
+  `npm install --no-save playwright-core pdfjs-dist && node scripts/screenshots.mjs <English URL> <Finnish URL>`.
+  It takes the English screenshots into `docs/screenshots/` and the same views with the Finnish demo data into
+  `docs/screenshots/fi/` with the same file names; with `pdfjs-dist` it also renders the PDF as `pdf.png` in both
+  languages. It uses Microsoft Edge; set `BROWSER_CHANNEL=chrome` to use Chrome.
 - Dependency licenses: `python3 scripts/check-licenses.py` after a restore (see
   [docs/dependency-licenses.md](docs/dependency-licenses.md)).
 

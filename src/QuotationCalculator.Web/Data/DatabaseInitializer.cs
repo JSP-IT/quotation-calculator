@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using QuotationCalculator.Web.Localization;
 
 namespace QuotationCalculator.Web.Data;
 
 public static class DatabaseInitializer
 {
     /// <summary>Applies migrations, creates the settings row and, if asked, demo data in an empty database.</summary>
-    public static async Task InitializeAsync(IServiceProvider services, bool seedDemoData, CancellationToken ct = default)
+    /// <param name="demoLanguage">The language of the demo data: "fi", or English for anything else.</param>
+    public static async Task InitializeAsync(IServiceProvider services, bool seedDemoData, string demoLanguage = Localizer.English, CancellationToken ct = default)
     {
         await using var scope = services.CreateAsyncScope();
         var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
@@ -24,7 +26,8 @@ public static class DatabaseInitializer
         {
             var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
             var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
-            await DemoData.SeedAsync(db, clock, hasher, includeUsers: true, ct);
+            var language = demoLanguage == Localizer.Finnish ? Localizer.Finnish : Localizer.English;
+            await DemoData.SeedAsync(db, clock, hasher, includeUsers: true, language, ct);
         }
     }
 }
