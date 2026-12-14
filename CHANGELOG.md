@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-14
+
+Finnish sample data and a phone layout fix.
+
 ### Added
 
 - **Finnish sample data**: `QuotationCalculator__DemoDataLanguage=fi` writes the sample data in Finnish: the same
@@ -281,7 +285,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.8.0...v0.9.0
