@@ -119,7 +119,8 @@
         if (Input.SampleData)
         {
             await using var db = await DbFactory.CreateDbContextAsync();
-            await DemoData.SeedAsync(db, Clock, hasher: null, includeUsers: false);
+            // The sample data follows the language chosen for the company.
+            await DemoData.SeedAsync(db, Clock, hasher: null, includeUsers: false, settings.DefaultLanguage);
         }
 
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, AppClaims.CreatePrincipal(created.Value));

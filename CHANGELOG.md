@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Finnish sample data**: `QuotationCalculator__DemoDataLanguage=fi` writes the sample data in Finnish: the same
+  customers, quotations, amounts, dates and statuses as in English, with the company details, terms, PDF footer, VAT
+  rate names, rows, scenarios and notes in Finnish, and the sent quotation for a Finnish customer
+  (Satamalogistiikka Oy, "Neuvotteluhuoneen remontti"). The default `en` keeps the English sample data as it was.
+  The sample data that the first-run setup page offers follows the default language chosen there.
+
 ### Fixed
 
 - **Phone layout**: on narrow screens (360–390 px) the quotation editor's summary card no longer runs off the right

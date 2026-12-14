@@ -118,7 +118,7 @@ builder.Services.AddRazorComponents()
 
 var app = builder.Build();
 
-await DatabaseInitializer.InitializeAsync(app.Services, options.SeedDemoData);
+await DatabaseInitializer.InitializeAsync(app.Services, options.SeedDemoData, options.DemoDataLanguage);
 
 if (options.ForwardedHeaders)
 {
