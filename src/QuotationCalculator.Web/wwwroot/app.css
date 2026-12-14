@@ -149,7 +149,8 @@ main:focus { outline: none; }
 .form-card.narrow { max-width: 480px; }
 
 .two-column { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
-@media (max-width: 1000px) { .two-column { grid-template-columns: 1fr; } }
+/* minmax(0, 1fr): a long quotation title or a wide table must not widen the column past the screen. */
+@media (max-width: 1000px) { .two-column { grid-template-columns: minmax(0, 1fr); } }
 
 /* Buttons */
 .button {
@@ -230,7 +231,8 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 /* Tables */
 .toolbar { display: flex; gap: .75rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1rem; }
 .toolbar .grow { flex: 1 1 260px; max-width: 420px; }
-.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 1rem; }
+/* position: relative keeps the visually hidden texts in the cells inside the scrolling box, so the page itself does not scroll sideways. */
+.table-wrap { position: relative; overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 1rem; }
 .card .table-wrap { margin-top: 1rem; }
 .data-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .data-table th, .data-table td { padding: .6rem .8rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
@@ -295,7 +297,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 1.25rem; align-items: start; }
 .editor-summary { position: sticky; top: 70px; }
 @media (max-width: 1150px) {
-    .editor-grid { grid-template-columns: 1fr; }
+    .editor-grid { grid-template-columns: minmax(0, 1fr); }
     .editor-summary { position: static; order: -1; }
 }
 
