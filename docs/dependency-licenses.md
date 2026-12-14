@@ -50,3 +50,4 @@ These are not shipped and not part of the release archives or the Docker image:
 | Microsoft.AspNetCore.Mvc.Testing | MIT |
 | dotnet-ef (local tool) | MIT |
 | Playwright (screenshots, installed on demand with `--no-save`) | Apache-2.0 |
+| pdf.js, `pdfjs-dist` (PDF screenshot, installed on demand with `--no-save`) | Apache-2.0 |

@@ -1,20 +1,28 @@
-// Captures the README screenshots from a running instance with demo data.
-//   npm install --no-save playwright-core
+// Captures the README screenshots from a running instance with demo data, in English into docs/screenshots/ and the
+// same views in Finnish into docs/screenshots/fi/ (same file names; the demo data is the same, only the user
+// interface language changes).
+//   npm install --no-save playwright-core [pdfjs-dist]
 //   QuotationCalculator__SeedDemoData=true dotnet run --project src/QuotationCalculator.Web --launch-profile http
 //   node scripts/screenshots.mjs [baseUrl]
-// Uses the locally installed Microsoft Edge (set BROWSER_CHANNEL=chrome for Google Chrome).
+// Uses the locally installed Microsoft Edge (set BROWSER_CHANNEL=chrome for Google Chrome). With pdfjs-dist installed,
+// the first page of the sample quotation PDF is also saved as pdf.png in both languages (110 dpi).
 import { chromium } from 'playwright-core';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 
 const base = process.argv[2] ?? 'http://localhost:5221';
 const out = new URL('../docs/screenshots/', import.meta.url);
-await mkdir(out, { recursive: true });
+await mkdir(new URL('fi/', out), { recursive: true });
 
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', args: ['--lang=en-GB'] });
+// Date inputs follow the browser's own language, so each language gets its own browser.
+const launch = (locale) => chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', args: [`--lang=${locale}`] });
+const browsers = { en: await launch('en-GB'), fi: await launch('fi-FI') };
+const browser = browsers.en;
 const problems = [];
 
 async function session(language) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: language === 'fi' ? 'fi-FI' : 'en-GB' });
+  const context = await browsers[language].newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: language === 'fi' ? 'fi-FI' : 'en-GB' });
   const page = await context.newPage();
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`[${language}] console ${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`[${language}] page error: ${e.message}`));
@@ -31,11 +39,47 @@ async function ready(page) {
   await page.waitForTimeout(600);
 }
 
+const file = (name) => new URL(name, out).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+
 async function shot(page, path, name, options = {}) {
   await page.goto(`${base}${path}`);
   await ready(page);
   if (options.before) await options.before(page);
-  await page.screenshot({ path: new URL(name, out).pathname.replace(/^\/([A-Za-z]:)/, '$1'), fullPage: options.fullPage ?? false });
+  await page.screenshot({ path: file(name), fullPage: options.fullPage ?? false });
+  console.log('saved', name);
+}
+
+// The first page of a PDF as an image, rendered with pdf.js (pdfjs-dist) in the browser. Skipped without pdfjs-dist.
+let pdfjs;
+try {
+  pdfjs = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/build/pdf.min.mjs'));
+} catch {
+  console.log('pdfjs-dist not installed: pdf.png not updated');
+}
+async function pdfImage(bytes, name) {
+  if (!pdfjs) return;
+  const context = await browser.newContext({ deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  await page.route('http://pdf.invalid/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"><canvas id="page"></canvas>' });
+    if (path === '/quotation.pdf') return route.fulfill({ contentType: 'application/pdf', body: bytes });
+    return route.fulfill({ contentType: 'text/javascript', path: join(pdfjs, path.slice(1)) });
+  });
+  await page.goto('http://pdf.invalid/');
+  await page.evaluate(async () => {
+    const lib = await import('/pdf.min.mjs');
+    lib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+    const doc = await lib.getDocument({ url: new URL('/quotation.pdf', location.href).href }).promise;
+    const first = await doc.getPage(1);
+    const viewport = first.getViewport({ scale: 110 / 72 });
+    const canvas = document.getElementById('page');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await first.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+  });
+  await page.locator('#page').screenshot({ path: file(name) });
+  await context.close();
   console.log('saved', name);
 }
 
@@ -53,32 +97,45 @@ await ready(en.page);
 await en.page.setInputFiles('#s-logo', { name: 'logo.png', mimeType: 'image/png', buffer: logo });
 await en.page.waitForSelector('img.logo-preview');
 
-await shot(en.page, '/', 'dashboard.png');
-await shot(en.page, '/quotes', 'quotes.png');
-const firstQuote = await en.page.locator('tr', { hasText: 'Meeting room renovation' }).locator('a').getAttribute('href');
-await shot(en.page, `/${firstQuote}`, 'quote-editor.png', { fullPage: true });
-await shot(en.page, `/${firstQuote}`, 'scenarios.png', {
-  before: async (p) => { await p.evaluate(() => { document.getElementById('scenario-heading').scrollIntoView({ block: 'start' }); window.scrollBy(0, -80); }); },
-});
-await shot(en.page, '/customers', 'customers.png');
-await shot(en.page, '/settings', 'settings.png', { fullPage: true });
+// The same views in both languages; Finnish ones go to fi/ with the same names.
+async function views(s, language) {
+  const dir = language === 'fi' ? 'fi/' : '';
+  await shot(s.page, '/', `${dir}dashboard.png`);
+  await shot(s.page, '/quotes', `${dir}quotes.png`);
+  const quote = await s.page.locator('tr', { hasText: 'Meeting room renovation' }).locator('a').getAttribute('href');
+  await shot(s.page, `/${quote}`, `${dir}quote-editor.png`, { fullPage: true });
+  await shot(s.page, `/${quote}`, `${dir}scenarios.png`, {
+    before: async (p) => { await p.evaluate(() => { document.getElementById('scenario-heading').scrollIntoView({ block: 'start' }); window.scrollBy(0, -80); }); },
+  });
+  await shot(s.page, '/customers', `${dir}customers.png`);
+  await shot(s.page, '/settings', `${dir}settings.png`, { fullPage: true });
 
-// PDF of the same quotation.
-const pdf = await en.page.request.get(`${base}/${firstQuote}/pdf`);
-if (!pdf.ok()) problems.push(`PDF request failed: ${pdf.status()}`);
-await writeFile(new URL('../docs/sample-quotation.pdf', import.meta.url), await pdf.body());
-console.log('saved docs/sample-quotation.pdf');
+  // PDF of the same quotation; the English one in its own language, the Finnish one with Finnish texts.
+  const pdf = await s.page.request.get(`${base}/${quote}/pdf${language === 'fi' ? '?lang=fi' : ''}`);
+  if (!pdf.ok()) problems.push(`[${language}] PDF request failed: ${pdf.status()}`);
+  if (language === 'en') {
+    await writeFile(new URL('../docs/sample-quotation.pdf', import.meta.url), await pdf.body());
+    console.log('saved docs/sample-quotation.pdf');
+  }
+  await pdfImage(await pdf.body(), `${dir}pdf.png`);
+  return quote;
+}
+
+const firstQuote = await views(en, 'en');
 
 const fi = await session('fi');
 await shot(fi.page, '/', 'dashboard-fi.png');
 const fiQuote = await fi.page.locator('ul.quote-list a', { hasText: 'Myymälän' }).first().getAttribute('href');
 await shot(fi.page, `/${fiQuote}`, 'quote-editor-fi.png');
+await views(fi, 'fi');
 
-const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await en.context.storageState() });
-const mp = await mobile.newPage();
-await shot(mp, `/${firstQuote}`, 'mobile-editor.png');
+for (const [s, dir, language] of [[en, '', 'en'], [fi, 'fi/', 'fi']]) {
+  const mobile = await browsers[language].newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await s.context.storageState() });
+  const mp = await mobile.newPage();
+  await shot(mp, `/${firstQuote}`, `${dir}mobile-editor.png`);
+}
 
-await browser.close();
+for (const b of Object.values(browsers)) await b.close();
 if (problems.length) {
   console.error('Problems found:\n' + problems.join('\n'));
   process.exitCode = 1;
