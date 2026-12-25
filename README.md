@@ -16,7 +16,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.11.0.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, customers are shared with Contract Reminder, and the dashboard's bell tells about your quotations that are about to expire. New in 0.10.0: Cashflow Planner can show the sent and accepted quotations as expected income in its forecast; in 0.10.1 a quotation made into a contract draft in Contract Reminder is left out, as the contract carries its payments. New in 0.11.0: Finnish sample data and a phone layout fix. See the [changelog](CHANGELOG.md).
+> **Status: v0.11.1.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, customers are shared with Contract Reminder, and the dashboard's bell tells about your quotations that are about to expire. New in 0.10.0: Cashflow Planner can show the sent and accepted quotations as expected income in its forecast; in 0.10.1 a quotation made into a contract draft in Contract Reminder is left out, as the contract carries its payments. New in 0.11.0: Finnish sample data and a phone layout fix. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -112,19 +112,19 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.11.0`, or `0.11` for the latest 0.11 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.11.1`, or `0.11` for the latest 0.11 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 or later for the
 latest security fixes.
 
-1. Download `quotation-calculator-v0.11.0.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.11.1.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.11.0
+   cd quotation-calculator-v0.11.1
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
