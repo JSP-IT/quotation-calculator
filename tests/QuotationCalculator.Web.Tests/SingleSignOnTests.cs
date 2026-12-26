@@ -158,6 +158,21 @@ public sealed class SsoLinkingTests
     }
 
     [Fact]
+    public async Task A_new_persons_first_requests_at_the_same_time_add_one_user()
+    {
+        // The dashboard asks for several things at once.
+        await using var s = new TestServices();
+        for (var i = 0; i < 5; i++)
+        {
+            var (subject, email) = ($"same{i}", $"same{i}@example.com");
+            var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() =>
+                s.Users.LinkSingleSignOnAsync(subject, email, emailVerified: true, "Same", UserRole.User, signIn: false, Ct), Ct)));
+            Assert.All(results, r => Assert.Equal(SsoLinkOutcome.Success, r.Outcome));
+            Assert.Single(results.Select(r => r.User!.Id).Distinct());
+        }
+    }
+
+    [Fact]
     public async Task The_provider_may_demote_the_last_administrator_but_not_reactivate_a_user()
     {
         await using var s = new TestServices();
