@@ -39,7 +39,7 @@ public sealed class AppUser
     /// <summary>The single sign-on provider's subject (<c>sub</c>) of a linked user, or null.</summary>
     public string? OidcSubject { get; set; }
 
-    /// <summary>Example data of the JSP-IT Business Suite demo, removed with it.</summary>
+    /// <summary>Example data of the Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
 
     /// <summary>The user can sign in with a password. Users created by single sign-on have none.</summary>
@@ -82,7 +82,7 @@ public sealed class CompanySettings
     public string DefaultTerms { get; set; } = string.Empty;
     public string PdfFooter { get; set; } = string.Empty;
 
-    /// <summary>The export id of the last import from another JSP-IT Business Suite installation, or null.</summary>
+    /// <summary>The export id of the last import from another Business Suite installation, or null.</summary>
     public string? LastImportId { get; set; }
 
     public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");
@@ -127,7 +127,7 @@ public sealed class Customer
     /// <summary>The address of the record there (http or https), or null.</summary>
     public string? SourceUrl { get; set; }
 
-    /// <summary>Example data of the JSP-IT Business Suite demo, removed with it.</summary>
+    /// <summary>Example data of the Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
     public List<Quotation> Quotations { get; set; } = [];
 }
@@ -181,7 +181,7 @@ public sealed class Quotation
     /// <summary>When the contract draft was made.</summary>
     public DateTimeOffset? ContractLinkedAt { get; set; }
 
-    /// <summary>Example data of the JSP-IT Business Suite demo, removed with it.</summary>
+    /// <summary>Example data of the Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
     public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");
     public List<QuoteLine> Lines { get; set; } = [];
@@ -214,7 +214,7 @@ public sealed class QuoteLine
     /// <summary>Whether that price includes VAT.</summary>
     public bool? CatalogVatIncluded { get; set; }
 
-    /// <summary>Example data of the JSP-IT Business Suite demo, removed with it.</summary>
+    /// <summary>Example data of the Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
 }
 
@@ -230,6 +230,6 @@ public sealed class QuoteScenario
     public DiscountType DiscountType { get; set; }
     public decimal DiscountValue { get; set; }
 
-    /// <summary>Example data of the JSP-IT Business Suite demo, removed with it.</summary>
+    /// <summary>Example data of the Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
 }

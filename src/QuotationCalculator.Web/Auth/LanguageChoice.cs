@@ -4,7 +4,7 @@ using QuotationCalculator.Web.Localization;
 namespace QuotationCalculator.Web.Auth;
 
 /// <summary>
-/// The language a person has chosen, with the switch of the app or in JSP-IT Business Suite. The app keeps it in the
+/// The language a person has chosen, with the switch of the app or in Business Suite. The app keeps it in the
 /// browser's language cookie; a user has no saved language.
 /// </summary>
 public static class LanguageChoice
