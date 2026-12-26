@@ -6,7 +6,7 @@
 //   QuotationCalculator__SeedDemoData=true dotnet run --project src/QuotationCalculator.Web --launch-profile http
 //   (and a second instance with QuotationCalculator__DemoDataLanguage=fi, its own DataDirectory and another port)
 //   node scripts/screenshots.mjs [English base URL] [Finnish base URL]
-// dashboard-fi.png and quote-editor-fi.png show the English instance's Finnish quotations in the Finnish interface.
+// dashboard-fi.png and quote-editor-fi.png, the README's Finnish images, come from the Finnish instance too.
 // Uses the locally installed Microsoft Edge (set BROWSER_CHANNEL=chrome for Google Chrome). With pdfjs-dist installed,
 // the first page of the sample quotation PDF is also saved as pdf.png in both languages (110 dpi).
 import { chromium } from 'playwright-core';
@@ -132,16 +132,14 @@ async function views(s, language) {
 
 await views(en, 'en');
 
-// The README's Finnish images: the English instance's Finnish quotations in the Finnish interface.
-const enFi = await session('fi');
-await shot(enFi, '/', 'dashboard-fi.png');
-const fiQuote = await enFi.page.locator('ul.quote-list a', { hasText: 'Myymälän' }).first().getAttribute('href');
-await shot(enFi, `/${fiQuote}`, 'quote-editor-fi.png');
-
 if (fiBase) {
   const fi = await session('fi', fiBase);
   await uploadLogo(fi);
   await views(fi, 'fi');
+  // The README's Finnish images.
+  await shot(fi, '/', 'dashboard-fi.png');
+  const fiQuote = await fi.page.locator('ul.quote-list a', { hasText: mainQuote.fi }).first().getAttribute('href');
+  await shot(fi, `/${fiQuote}`, 'quote-editor-fi.png');
 }
 
 for (const b of Object.values(browsers)) await b.close();

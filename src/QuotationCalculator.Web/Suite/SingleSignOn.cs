@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -14,7 +15,7 @@ using QuotationCalculator.Web.Services;
 namespace QuotationCalculator.Web.Suite;
 
 /// <summary>
-/// Sign-in through an OpenID Connect provider such as the Keycloak of JSP-IT Business Suite: authorization code flow
+/// Sign-in through an OpenID Connect provider such as the Keycloak of Business Suite: authorization code flow
 /// with PKCE, state and nonce. The provider's person is linked to a local user, who then gets the same cookie session
 /// as after a password sign-in.
 /// </summary>
@@ -37,6 +38,9 @@ public static partial class SingleSignOn
 
     /// <summary>The access and refresh tokens of a callback, until the person is linked to a user.</summary>
     private const string PendingTokensKey = "qc:suite-tokens";
+
+    /// <summary>The language chosen in the suite, in the protected state of a sign-in.</summary>
+    private const string LanguageKey = "suite_language";
 
     public static AuthenticationBuilder AddSingleSignOn(this AuthenticationBuilder builder, SuiteSettings suite, bool secureCookies)
     {
@@ -89,6 +93,11 @@ public static partial class SingleSignOn
                 OnRedirectToIdentityProvider = context =>
                 {
                     context.ProtocolMessage.RedirectUri = suite.RedirectUri;
+                    if (context.Properties.Items.TryGetValue(LanguageKey, out var language))
+                    {
+                        context.ProtocolMessage.UiLocales = language;
+                    }
+
                     return Task.CompletedTask;
                 },
                 OnTokenValidated = KeepTokens,
@@ -117,17 +126,25 @@ public static partial class SingleSignOn
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        // GET /auth/oidc/login?next=/path starts single sign-on.
-        app.MapGet(LoginPath, async (HttpContext http, SuiteSettings suite, Localizer l, ILoggerFactory loggers, string? next) =>
+        // GET /auth/oidc/login?next=/path&lang=fi starts single sign-on. The language, which the person has chosen in the
+        // suite, waits beside the address and is taken into use when the person comes back (TicketReceivedAsync).
+        app.MapGet(LoginPath, async (HttpContext http, SuiteSettings suite, Localizer l, ILoggerFactory loggers, string? next, string? lang) =>
         {
             if (!suite.Enabled)
             {
                 return Results.NotFound();
             }
 
+            var properties = new AuthenticationProperties { RedirectUri = AppEndpoints.SafeReturnUrl(next) };
+            if (LanguageChoice.Known(lang) is { } language)
+            {
+                properties.Items[LanguageKey] = language;
+                Use(language);
+            }
+
             try
             {
-                await http.ChallengeAsync(Scheme, new AuthenticationProperties { RedirectUri = AppEndpoints.SafeReturnUrl(next) });
+                await http.ChallengeAsync(Scheme, properties);
             }
             catch (Exception e) when (IsUnavailable(e))
             {
@@ -285,6 +302,7 @@ public static partial class SingleSignOn
         var suite = http.RequestServices.GetRequiredService<SuiteSettings>();
         var l = http.RequestServices.GetRequiredService<Localizer>();
         var logger = http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SingleSignOn));
+        var chosen = TakeLanguage(context.Properties);
         var identity = context.Principal is null ? null : SsoIdentity.FromClaims(context.Principal, suite.ClientId);
         if (identity is null)
         {
@@ -300,6 +318,12 @@ public static partial class SingleSignOn
             await SsoErrorPage.WriteAsync(http, status, l[message]);
             context.HandleResponse();
             return;
+        }
+
+        // The language chosen in the suite holds from the first page on, as if chosen with the app's own switch.
+        if (chosen is not null)
+        {
+            LanguageChoice.Remember(http, chosen);
         }
 
         // The same session as after a password sign-in, with the ID token kept above.
@@ -319,9 +343,28 @@ public static partial class SingleSignOn
         }
     }
 
+    /// <summary>
+    /// Takes the language chosen in the suite from the state of the sign-in into use for the rest of the request, such as
+    /// a page that tells why the sign-in did not succeed; null without one.
+    /// </summary>
+    private static string? TakeLanguage(AuthenticationProperties? properties)
+    {
+        if (properties is null || !properties.Items.Remove(LanguageKey, out var language) || language is null)
+        {
+            return null;
+        }
+
+        Use(language);
+        return language;
+    }
+
+    private static void Use(string language) =>
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = Localizer.CultureFor(language);
+
     private static async Task RemoteFailureAsync(RemoteFailureContext context)
     {
         var http = context.HttpContext;
+        TakeLanguage(context.Properties);
         var l = http.RequestServices.GetRequiredService<Localizer>();
         var logger = http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SingleSignOn));
         var unavailable = context.Failure is not null && IsUnavailable(context.Failure);

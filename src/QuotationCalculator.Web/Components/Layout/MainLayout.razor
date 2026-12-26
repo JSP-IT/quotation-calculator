@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
 @inject SuiteSettings Suite
+@inject SuiteBarClient Bar
 @using Microsoft.AspNetCore.Components.Sections
 
 <a class="skip-link" href="@SkipHref">@L["nav.skip"]</a>
@@ -13,10 +14,8 @@
         {
             <a class="suite-link" href="@(Suite.SuiteUrl + "/")" aria-label="@L["sso.suiteLink"]">
                 <span aria-hidden="true">←</span>
-                <span class="suite-link-full">@L["sso.suiteLink"]</span>
-                <span class="suite-link-short">@L["sso.suiteLinkShort"]</span>
+                <span>@L["sso.suiteLink"]</span>
             </a>
-            <SectionOutlet SectionName="@SuiteBar.BellSection" />
         }
         <a class="brand" href="">
             <Logo />
@@ -27,11 +26,15 @@
             <AuthorizeView Roles="@AppClaims.AdminRole" Context="admin"><span class="isolated-badge">@L["isolated.badge"]</span></AuthorizeView>
         }
         <div class="topbar-actions">
+            @if (Suite.SuiteUrl.Length > 0)
+            {
+                <SectionOutlet SectionName="@SuiteBar.BellSection" />
+            }
             <div class="language-switch" role="group" aria-label="@L["nav.language"]">
                 @foreach (var lang in Localizer.Languages)
                 {
                     <button type="button" class="@(lang == Localizer.CurrentLanguage ? "active" : null)" aria-pressed="@(lang == Localizer.CurrentLanguage ? "true" : "false")"
-                            lang="@lang" @onclick="() => SetLanguage(lang)">@lang.ToUpperInvariant()</button>
+                            lang="@lang" @onclick="() => SetLanguageAsync(lang)">@lang.ToUpperInvariant()</button>
                 }
             </div>
             <AuthorizeView>
@@ -80,12 +83,21 @@
 </div>
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
     private bool menuOpen;
 
     private string SkipHref => Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0] + "#main";
 
-    private void SetLanguage(string language)
+    private async Task SetLanguageAsync(string language)
     {
+        // The choice holds in the whole suite; when the dashboard cannot be told, the app changes its language anyway.
+        if (AuthState is not null)
+        {
+            await Bar.ChooseLanguageAsync((await AuthState).User, language, CancellationToken.None);
+        }
+
         var returnUrl = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
         Navigation.NavigateTo($"culture/{language}?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
     }

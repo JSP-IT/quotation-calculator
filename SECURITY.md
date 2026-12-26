@@ -74,7 +74,7 @@ could be triggered on purpose, and denial of service through a single request.
 - **Storage:** the data directory is created with `0700` permissions on Linux and macOS, and the Docker image runs
   as a non-root user. Cookie encryption keys are stored in the data directory. Nothing is sent to external
   services, and there is no telemetry; the only outgoing calls are to the single sign-on provider and, when
-  configured, to the dashboard, Price List Builder and Contract Reminder of the same JSP-IT Business Suite.
+  configured, to the dashboard, Price List Builder and Contract Reminder of the same Business Suite.
 
 ## Deployment recommendations
 

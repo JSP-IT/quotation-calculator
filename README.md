@@ -4,19 +4,19 @@
 [![Release](https://img.shields.io/github/v/release/JSP-IT/quotation-calculator)](https://github.com/JSP-IT/quotation-calculator/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Quotation Calculator also works on its own, as described below.
+> **Part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Quotation Calculator also works on its own, as described below.
 
 A self-hosted **quotation and pricing calculator** for small businesses that sell products, materials, services and
 labour. Build a quotation row by row from purchase costs, price each row with a **markup**, a **margin** or a fixed
 price, apply row and quotation discounts, and see the **totals excluding and including VAT** and the **profit
 margin** update as you type. Compare **pricing scenarios** before sending, then download a branded **PDF** in
-Finnish or English.
+Finnish or English. In Finnish the app is called *Tarjouslaskuri*.
 
 Runs on your own server with a single SQLite file. No paid services, external APIs or telemetry.
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.11.2.** Single sign-on (OpenID Connect) and [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, customers are shared with Contract Reminder, and the dashboard's bell tells about your quotations that are about to expire. New in 0.10.0: Cashflow Planner can show the sent and accepted quotations as expected income in its forecast; in 0.10.1 a quotation made into a contract draft in Contract Reminder is left out, as the contract carries its payments. New in 0.11.0: Finnish sample data and a phone layout fix. See the [changelog](CHANGELOG.md).
+> **Status: v0.12.0.** One language and one sign-out with the suite, and an isolated mode for closed networks. Single sign-on (OpenID Connect) and [Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, customers are shared with Contract Reminder, and the dashboard's bell tells about your quotations that are about to expire. New in 0.10.0: Cashflow Planner can show the sent and accepted quotations as expected income in its forecast; in 0.10.1 a quotation made into a contract draft in Contract Reminder is left out, as the contract carries its payments. New in 0.11.0: Finnish sample data and a phone layout fix. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -29,7 +29,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - [Calculation rules](#calculation-rules)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
-- [Single sign-on and JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite)
+- [Single sign-on and Business Suite](#single-sign-on-and-business-suite)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Backup and restore](#backup-and-restore)
@@ -69,17 +69,17 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Users**: administrators and users, first-run setup, user management and password change.
 - **Single sign-on**: optional sign-in through an OpenID Connect provider such as Keycloak, and a summary, a daily
   feed, an agenda of deadlines, the expected income and removable demo data for
-  [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite).
-- **Products from price lists**: in JSP-IT Business Suite, add rows from the price lists of Price List Builder,
+  [Business Suite](https://github.com/JSP-IT/jsp-business-suite).
+- **Products from price lists**: in Business Suite, add rows from the price lists of Price List Builder,
   with prices converted to the quotation's prices excluding VAT. A draft tells which rows' prices have changed in
   the price list since, and takes the new price with one click.
-- **Customers from other apps**: in JSP-IT Business Suite, fill in a new customer from Contract Reminder's partners
+- **Customers from other apps**: in Business Suite, fill in a new customer from Contract Reminder's partners
   (or another app's directory), and offer the customers to the other apps the same way.
-- **Contracts from accepted quotations**: in JSP-IT Business Suite, make a contract draft of an accepted quotation
+- **Contracts from accepted quotations**: in Business Suite, make a contract draft of an accepted quotation
   in Contract Reminder, with the customer, the value and the dates; the quotation and the contract link to each other.
-- **Suite notifications**: in JSP-IT Business Suite, the dashboard's bell tells about your quotations that are about
+- **Suite notifications**: in Business Suite, the dashboard's bell tells about your quotations that are about
   to expire, and the top bar shows the bell and the administrators' messages.
-- **Expected income in the cash flow forecast**: in JSP-IT Business Suite, Cashflow Planner shows the sent and
+- **Expected income in the cash flow forecast**: in Business Suite, Cashflow Planner shows the sent and
   accepted quotations as income on their expected payment dates, linked back to the quotation.
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
@@ -114,19 +114,19 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.11.2`, or `0.11` for the latest 0.11 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.12.0`, or `0.12` for the latest 0.12 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 or later for the
 latest security fixes.
 
-1. Download `quotation-calculator-v0.11.2.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.12.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.11.2
+   cd quotation-calculator-v0.12.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -159,7 +159,7 @@ both. The sample data offered on the first-run setup page follows the default la
 The sample VAT rates are examples only. **Never use the demo accounts in production.**
 
 This sample data is not marked and stays like any other data. The
-[JSP-IT Business Suite](#single-sign-on-and-jsp-it-business-suite) has its own demo data, which an administrator can add
+[Business Suite](#single-sign-on-and-business-suite) has its own demo data, which an administrator can add
 to a running installation and remove again.
 
 ## Usage
@@ -167,10 +167,10 @@ to a running installation and remove again.
 1. **Settings** (administrator): enter the company details, upload a logo, pick the accent colour, and add the VAT
    rates you use, marking one as the default. Set the currency, the quotation number prefix, the validity period,
    the default markup and the minimum and target margins.
-2. **Customers**: add the customers, each with the language their quotations should be in. In JSP-IT Business
+2. **Customers**: add the customers, each with the language their quotations should be in. In Business
    Suite, **Find in another app** fills in a new customer from Contract Reminder's partners.
 3. **New quotation**: choose the customer, add rows and enter each row's cost and pricing. Totals, VAT and the
-   margin update as you type; invalid values are highlighted with an explanation. In JSP-IT Business Suite,
+   margin update as you type; invalid values are highlighted with an explanation. In Business Suite,
    **Add from price list** adds rows from the price lists of Price List Builder.
 4. **Scenarios**: add scenarios to see how cost increases, price changes or a different discount would affect the
    total and the margin.
@@ -190,7 +190,7 @@ internet. By default it runs as a server with its own user accounts.
 | Server | Supported | The only way it runs. Everyone who makes quotations shares the same customers and quotations. |
 | Local | Not supported | Quotations are never kept in the browser. On one's own computer it still runs as a server. |
 | Offline | Not supported | The editor needs a live connection to the server, which calculates the prices. |
-| Isolated | Supported **from the next release** | `ISOLATED_MODE=true`: no connection leaves the application. Single sign-on and the suite features are off; pricing, customers and the PDF work as usual. |
+| Isolated | Supported | `ISOLATED_MODE=true`: no connection leaves the application. Single sign-on and the suite features are off; pricing, customers and the PDF work as usual. |
 | Headless | Not supported | There is no command-line tool; a quotation is made in the browser. |
 | Suite-integrated | Supported | Single sign-on, the dashboard's views and bell, products from price lists, contract drafts, shared customers and expected income. |
 
@@ -199,7 +199,7 @@ internet. By default it runs as a server with its own user accounts.
 | Needs a server | Yes: a container, or the ASP.NET Core Runtime 10 on Linux, Windows or macOS |
 | Internet | Not needed to run; only for downloading the application, or when you set a provider that is there |
 | Local network | Browsers must reach the server; the server must reach the provider and other applications only when they are set |
-| Sign-in | Own accounts with a password, [single sign-on](#single-sign-on-and-jsp-it-business-suite), or both |
+| Sign-in | Own accounts with a password, [single sign-on](#single-sign-on-and-business-suite), or both |
 | Where the data is | SQLite file `quotations.db` in the data directory (`/data` in the `quotation-data` volume). Other databases are not supported |
 | Data this app owns | Quotations with their rows and scenarios, customers, company details, VAT rates and pricing defaults |
 | Synchronization | None. Products and customers are copied once; a draft can tell that a price has changed since |
@@ -221,7 +221,7 @@ internet. By default it runs as a server with its own user accounts.
 **Alone, for one company.** `docker compose up -d --build`, create the administrator and fill in the company details.
 Quotations go to customers as PDF files that you send yourself, so no mail server is needed.
 
-**In JSP-IT Business Suite.** The suite's Compose file sets everything. With your own provider and Price List Builder,
+**In Business Suite.** The suite's Compose file sets everything. With your own provider and Price List Builder,
 put the settings in a `docker-compose.override.yml` next to `docker-compose.yml`, which Docker Compose reads by itself:
 
 ```yaml
@@ -261,7 +261,7 @@ Every integration is optional, and Quotation Calculator works fully without them
 | [Price List Builder](https://github.com/JSP-IT/price-list-builder) | [Products for the rows of a quotation](#products-from-price-lists) | In: products, units and prices. Out: only the search words and the ids of the products to check | Single sign-on and `SUITE_CATALOG_URL` here |
 | [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Makes a contract draft from an accepted quotation](#contracts-from-accepted-quotations) | Out: the title, number, customer, dates, total without VAT and a link. In: the draft's link | Single sign-on and `SUITE_CONTRACT_URL` here |
 | Contract Reminder | [Finds a new customer's details](#customers-from-other-apps) | In: the partner's name, business id, contact person, email, phone and address | Single sign-on and `SUITE_DIRECTORY_URL` here |
-| Contract Reminder, [JSP-Timesheet](https://github.com/JSP-IT/timesheet) | Find a customer of this application | Out: the same details of the customers here | Single sign-on here; `SUITE_DIRECTORY_URL` in the other app |
+| Contract Reminder, [Timesheet](https://github.com/JSP-IT/timesheet) | Find a customer of this application | Out: the same details of the customers here | Single sign-on here; `SUITE_DIRECTORY_URL` in the other app |
 | [Cashflow Planner](https://github.com/JSP-IT/cashflow-planner) | [Expected income in the forecast](#expected-income-in-cashflow-planner) | Out: sent and accepted quotations with their amounts and dates | Single sign-on here; `SUITE_CASHFLOW_URLS` in Cashflow Planner |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Show when quotations expire | Out: the last days of validity of sent quotations | Single sign-on here; `SUITE_AGENDA_URLS` in the other app |
 | [Dashboard of the suite](https://github.com/JSP-IT/jsp-business-suite) | Summary, "Today", bell, example data, moving to another installation | Out: numbers, events and notifications of quotations, and an administrator's export. In: example data and an import | Single sign-on and `PUBLIC_URL` here |
@@ -276,8 +276,8 @@ Every integration is optional, and Quotation Calculator works fully without them
 - **What is coming in.** Cashflow Planner shows the quotations that wait for an answer and those accepted as expected
   income. A quotation that has become a contract is left out, so that it is not counted twice.
 
-**Setting up.** [Single sign-on](#single-sign-on-and-jsp-it-business-suite) first, then the addresses in
-[Configuration](#configuration). A feature without its address is hidden. In JSP-IT Business Suite all is set for you.
+**Setting up.** [Single sign-on](#single-sign-on-and-business-suite) first, then the addresses in
+[Configuration](#configuration). A feature without its address is hidden. In Business Suite all is set for you.
 
 **Sign-in and roles.** Calls are made with the signed-in person's own access token, so each application applies the role
 that the person has there. Callers need the role `user` or `admin` here.
@@ -337,12 +337,12 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `ASPNETCORE_URLS` | `http://+:8080` in Docker | Address and port to listen on. |
 | `PUBLIC_URL` | – | The address people use, for example `https://quotes.example.com`. Needed with `OIDC_ISSUER`: the sign-in redirect address and the summary links are built from it. |
 | `ISOLATED_MODE` | `false` | `true`: the application opens no outbound connections at all, whatever the other settings say (single sign-on and the suite features are off). Any other value than `true` or `false` stops the start. See [Operating Modes](#operating-modes-and-deployment-options). |
-| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
+| `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-business-suite). |
 | `OIDC_CLIENT_ID` | `quotation-calculator` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked first in the header at every screen width. With single sign-on, the header also gets the suite bar; see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite). |
+| `SUITE_URL` | – | Address of the Business Suite dashboard, linked first in the header at every screen width. With single sign-on, the header also gets the suite bar; see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite). |
 | `SUITE_INTERNAL_URL` | (`SUITE_URL`) | The dashboard's internal address for the suite bar's calls from the server, for example `http://portal:8080`. |
 | `SUITE_CATALOG_URL` | – | Internal base URL of Price List Builder, for example `http://pricelists:8080`. With single sign-on on, the quotation editor offers **Add from price list**. Empty: no button. See [Products from price lists](#products-from-price-lists). |
 | `SUITE_CONTRACT_URL` | – | Internal base URL of Contract Reminder, for example `http://contracts:8080`. With single sign-on on, an accepted quotation offers **Make a contract draft**. Empty: no button. See [Contracts from accepted quotations](#contracts-from-accepted-quotations). |
@@ -366,10 +366,10 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 The quotation tool is shared: every signed-in user sees every quotation, including costs and margins. There is
 always at least one active administrator (with single sign-on, the provider decides the roles; see below).
 
-## Single sign-on and JSP-IT Business Suite
+## Single sign-on and Business Suite
 
 The application can sign people in through an OpenID Connect provider such as Keycloak, Microsoft Entra ID or any
-other standard provider. In [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
+other standard provider. In [Business Suite](https://github.com/JSP-IT/jsp-business-suite) this is set up for
 you: one sign-in for all the suite's apps, the suite dashboard shows the application's numbers and the day's
 quotations, the suite's calendars show the quotations' deadlines, the quotation editor takes products from
 the price lists of Price List Builder and tells when their prices change, an accepted quotation becomes a contract
@@ -447,7 +447,7 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
 
 ### Notifications and messages in the suite
 
-With single sign-on and `SUITE_URL`, the application takes part in the suite dashboard's notifications (JSP-IT
+With single sign-on and `SUITE_URL`, the application takes part in the suite dashboard's notifications (
 Business Suite 0.11.0 or later):
 
 - **Notifications endpoint.** `GET /api/suite/notifications?since=<RFC 3339 time>` tells the dashboard's bell what
@@ -464,6 +464,12 @@ Business Suite 0.11.0 or later):
   minutes while the page is open. When the dashboard is down, slow (3-second limit) or the session has no token (a
   password sign-in, or a session from before a restart), there is no bell and no notice, and everything else works
   as before.
+- **One language.** The application is in the language the person has chosen in the suite. The dashboard's link
+  (`/auth/oidc/login?next=...&lang=fi`) decides the first page, and a page opened in another way follows the `language`
+  of the suite bar: it is kept in the browser's language cookie and the page is loaded again once, unless the person has
+  already typed something (then the next page is in the new language). FI/EN in the top bar changes the language here
+  at once and tells the dashboard (`PUT /api/suite-bar/language`, at most 3 seconds), so that the other apps follow; if
+  that fails, the session keeps its own language.
 
 ### Expected income in Cashflow Planner
 
@@ -578,7 +584,7 @@ roles) can use it; in Contract Reminder the person needs a role that sees its pa
   the new customer. Check them and save: nothing is saved before. The customer remembers where the details came
   from and shows **Details copied from Contract Reminder:** with a link to the partner there (in a new tab). The
   copy is the customer's own: later changes in either app are not copied over.
-- **The other way round.** Contract Reminder finds the customers here through the [suite directory](#single-sign-on-and-jsp-it-business-suite)
+- **The other way round.** Contract Reminder finds the customers here through the [suite directory](#single-sign-on-and-business-suite)
   endpoint, and its partner links back to the customer (`PUBLIC_URL/customers?edit=<id>`).
 - **When it cannot.** A session without tokens asks the person to sign in again. A person without access to the
   other app, an app version without the directory, and an app that does not answer within 5 seconds each get a
@@ -628,7 +634,7 @@ src/
     Pdf/                        PDF quotation (PDFsharp/MigraDoc, embedded Lato font)
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
-    Suite/                      Single sign-on (OpenID Connect), the JSP-IT Business Suite endpoints, the session
+    Suite/                      Single sign-on (OpenID Connect), the Business Suite endpoints, the session
                                 tokens, the Price List Builder catalog client, the Contract Reminder draft client,
                                 the directory client and the suite bar client
 tests/

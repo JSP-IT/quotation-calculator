@@ -8,7 +8,7 @@ namespace QuotationCalculator.Web.Tests;
 
 public sealed partial class LocalizationTests
 {
-    private static IReadOnlyDictionary<string, string> Table(string name) =>
+    internal static IReadOnlyDictionary<string, string> Table(string name) =>
         (IReadOnlyDictionary<string, string>)typeof(Localizer).Assembly.GetType("QuotationCalculator.Web.Localization.Strings")!
             .GetField(name, BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
 

@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Sections;
 using Microsoft.AspNetCore.Components.Web;
@@ -38,6 +39,7 @@ public sealed class SuiteBarComponentTests : BunitContext
         Services.AddSingleton<SuiteTokenStore>();
         Services.AddSingleton<SuiteBarClient>();
         Services.AddHttpClient(PriceListCatalog.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => dashboard);
+        Services.AddSingleton<AntiforgeryStateProvider, NoAntiforgery>();
         JSInterop.Mode = JSRuntimeMode.Loose;
         var auth = AddAuthorization();
         var session = Services.GetRequiredService<SuiteTokenStore>().Add(1, new SuiteTokenSet { AccessToken = AccessToken, AccessTokenExpiresAt = clock.GetUtcNow().AddHours(1) });
@@ -52,7 +54,39 @@ public sealed class SuiteBarComponentTests : BunitContext
         dashboard.Dispose();
     }
 
+    /// <summary>The sign-out form of the layout has no token here.</summary>
+    private sealed class NoAntiforgery : AntiforgeryStateProvider
+    {
+        public override AntiforgeryRequestToken? GetAntiforgeryToken() => null;
+    }
+
     private IRenderedComponent<SuiteBarHost> RenderBar() => Render<SuiteBarHost>();
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_language_switch_tells_the_dashboard_and_opens_the_page_in_the_language_also_when_the_dashboard_is_down(bool down)
+    {
+        if (down)
+        {
+            // The bar, then the choice.
+            dashboard.Down();
+            dashboard.Down();
+        }
+
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("quotes?status=Sent");
+        var cut = Render<MainLayout>();
+        cut.WaitForAssertion(() => Assert.Single(dashboard.Requests), TimeSpan.FromSeconds(5));
+        Assert.Equal("Business Suite", cut.Find("a.suite-link > span:last-child").TextContent);
+
+        cut.Find(".language-switch button[lang=fi]").Click();
+
+        cut.WaitForAssertion(() => Assert.EndsWith("/culture/fi?returnUrl=%2Fquotes%3Fstatus%3DSent", navigation.Uri, StringComparison.Ordinal), TimeSpan.FromSeconds(5));
+        var put = dashboard.Requests.Last();
+        Assert.Equal((HttpMethod.Put, "/api/suite-bar/language", "Bearer " + AccessToken, "{\"language\":\"fi\"}"),
+            (put.Method, put.Url.AbsolutePath, put.Authorization, put.Body));
+    }
 
     [Fact]
     public async Task The_bell_and_the_messages_appear_after_the_page_and_a_message_can_be_dismissed()
@@ -70,7 +104,7 @@ public sealed class SuiteBarComponentTests : BunitContext
         // Nothing to announce on the first answer: only a growing number is announced.
         Assert.Equal(string.Empty, cut.Find("[aria-live=polite]").TextContent);
 
-        Assert.Equal("Messages from JSP-IT Business Suite", cut.Find("section.suite-messages").GetAttribute("aria-label"));
+        Assert.Equal("Messages from Business Suite", cut.Find("section.suite-messages").GetAttribute("aria-label"));
         var messages = cut.FindAll(".suite-message");
         Assert.Equal(2, messages.Count);
         Assert.Contains("alert-warning", messages[0].ClassName, StringComparison.Ordinal);

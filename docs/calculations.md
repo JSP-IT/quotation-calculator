@@ -109,7 +109,7 @@ The status is always shown as text and a symbol as well as a colour.
 
 ## Products from Price List Builder
 
-With [JSP-IT Business Suite](../README.md#single-sign-on-and-jsp-it-business-suite), a row can be added from a price
+With [Business Suite](../README.md#single-sign-on-and-business-suite), a row can be added from a price
 list of Price List Builder. Its price arrives as an exact decimal string (never a floating-point number) together
 with the list's VAT rate and whether the price includes VAT. The new row is an ordinary fixed-price row:
 
@@ -142,7 +142,7 @@ Each scenario is then calculated with exactly the same rules as the quotation. C
 
 ## Expected income for Cashflow Planner
 
-With [JSP-IT Business Suite](../README.md#expected-income-in-cashflow-planner), Cashflow Planner shows the money that
+With [Business Suite](../README.md#expected-income-in-cashflow-planner), Cashflow Planner shows the money that
 the quotations are expected to bring. Each sent quotation that has not expired and each accepted quotation is one
 payment in, in the company's currency:
 

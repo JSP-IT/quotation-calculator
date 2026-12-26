@@ -6,9 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
 ### Security
 
-- **Signing out of JSP-IT Business Suite signs out here too.** Before, the app stayed signed in until its own session
+- **Signing out of Business Suite signs out here too.** Before, the app stayed signed in until its own session
   expired, so on a shared computer the next person got in. Now the sign-in service tells the app when a person signs out
   in the suite or in another app of it, or when an administrator ends their sessions there. The sessions of that browser end at
   once, and a page that is open within a minute. Other browsers, and sessions that started with a password, go on. The
@@ -20,12 +22,17 @@ All notable changes to this project are documented in this file. The format is b
   settings: single sign-on and every suite feature are off, and people sign in with the app's own passwords. The log names the settings that are
   ignored, and administrators see a badge on every page and the reason in the settings. If everybody has used single
   sign-on, the setup page gives an administrator a password with a code from the server's log.
-- The example data that JSP-IT Business Suite adds tells the suite the address of the accepted club room quotation, so
+- The example data that Business Suite adds tells the suite the address of the accepted club room quotation, so
   that the example data of other apps, such as the contract draft made from it, can link to it.
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is shorter on small screens, and the header fits the screen of a phone: the
+- The link back to Business Suite always says **Business Suite**, the name the suite and its apps now use for it
+  everywhere. On a phone it is on a row of its own above the app's name, beside the menu button.
+- In Finnish, this app and the others of Business Suite are called by their Finnish names everywhere, as here
+  *Tarjouslaskuri*. Earlier the names of the other apps were in English, for example where rows are added from the price
+  lists of *Hinnastotyökalu* and a contract draft is made in *Sopimusmuistuttaja*.
+- The bell of the suite's notifications is beside the language switch, and the header fits the screen of a phone: the
   account page and signing out are in the menu there.
 - The dashboard's lists no longer make the page wider than the screen, and on a phone a quotation's status and amount
   no longer cover the customer's name.
@@ -33,6 +40,15 @@ All notable changes to this project are documented in this file. The format is b
   as the *Sent, expired* view of the quotation list does. A quotation is marked as a warning when it expires within
   7 days, as the dashboard's number counts, and no longer weeks before.
 - The dashboard can show only your own quotations: each one tells whether you made it.
+
+### Fixed
+
+- **The app follows the language chosen in Business Suite**, and the suite follows the language chosen in the app. An
+  app opened from the suite's dashboard shows its first page in the language of the dashboard, a page opened from a
+  bookmark changes to it, and FI/EN here changes the language of the whole suite. A page on which you have
+  already typed something is not loaded again: the next page is in the new language.
+- The customer list has a space between the customer's name and business ID, and the Finnish heading of the unit cost
+  no longer covers the next one.
 
 ## [0.11.2] - 2026-12-26
 
@@ -327,7 +343,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.1...v0.11.0

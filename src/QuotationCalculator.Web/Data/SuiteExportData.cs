@@ -143,7 +143,7 @@ public sealed record ImportOutcome(Dictionary<string, int> Imported, int UsersMa
 public sealed class InvalidDocumentException(string detail) : Exception(detail);
 
 /// <summary>
-/// Moving the organization's data from one JSP-IT Business Suite installation to another: the export document of the
+/// Moving the organization's data from one Business Suite installation to another: the export document of the
 /// app's own content (no demo rows, no passwords, security stamps or single sign-on subjects), and its import into an
 /// empty app in one transaction. Records keep their ids; people are referred to by a reference in the document and
 /// matched by email address on import.
