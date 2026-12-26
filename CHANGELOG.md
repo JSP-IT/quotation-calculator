@@ -19,7 +19,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - The link back to JSP-IT Business Suite is shorter on small screens, and the header fits the screen of a phone: the
   account page and signing out are in the menu there.
-- The dashboard's lists no longer make the page wider than the screen.
+- The dashboard's lists no longer make the page wider than the screen, and on a phone a quotation's status and amount
+  no longer cover the customer's name.
 - "Today" on the suite's dashboard shows an expired quotation without an answer as overdue, with a title that says so,
   as the *Sent, expired* view of the quotation list does. A quotation is marked as a warning when it expires within
   7 days, as the dashboard's number counts, and no longer weeks before.

@@ -298,6 +298,8 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .quote-list-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quote-list-meta { font-size: .82rem; color: var(--muted); }
 .quote-list-side { display: flex; align-items: center; gap: .6rem; }
+/* On a phone the status and the amount move under the quotation when they do not fit beside it. */
+@media (max-width: 640px) { .quote-list li { flex-wrap: wrap; row-gap: .3rem; } .quote-list a { flex: 1 1 10rem; } }
 .amount { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 
 /* Quotation editor */
