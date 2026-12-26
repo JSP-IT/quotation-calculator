@@ -19,6 +19,18 @@ public static class SuiteDemoData
     /// <summary>Put before the app's own quotation number format: DEMO-Q-2026-0001.</summary>
     public const string NumberPrefix = "DEMO-";
 
+    /// <summary>The accepted quotation that the example data of other apps continues from.</summary>
+    private const string ClubRoomFi = "Kerhohuoneen remontti";
+    private const string ClubRoomEn = "Club room renovation";
+
+    /// <summary>The id of the example quotation for the club room, or null when it is not there.</summary>
+    public static async Task<int?> ClubRoomIdAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return await db.Quotations.Where(q => q.IsDemo && (q.Title == ClubRoomFi || q.Title == ClubRoomEn))
+            .OrderBy(q => q.Id).Select(q => (int?)q.Id).FirstOrDefaultAsync(ct);
+    }
+
     /// <summary>The number of demo rows stored.</summary>
     public static async Task<int> CountAsync(AppDbContext db, CancellationToken ct = default)
     {
@@ -227,7 +239,7 @@ public static class SuiteDemoData
         var acceptedToday = -Math.Min(2, today.Day - 1);
         Quote("Työpisteiden sähköpöydät", "Height-adjustable desks for the workstations", 4, QuoteStatus.Accepted, acceptedToday, acceptedToday + 30, null,
             Desks(12), Chairs(12), Installation(10), Delivery());
-        Quote("Kerhohuoneen remontti", "Club room renovation", 0, QuoteStatus.Accepted, -25, 5, 0, Demolition(8), Vinyl(40), Flooring(16), Paint(6), Painting(24));
+        Quote(ClubRoomFi, ClubRoomEn, 0, QuoteStatus.Accepted, -25, 5, 0, Demolition(8), Vinyl(40), Flooring(16), Paint(6), Painting(24));
         Quote("Kahvilan valaistus", "Café lighting", 2, QuoteStatus.Accepted, -60, -30, null, Lights(10), Electrical(8), Design(3));
         Quote("Odotustilan kalusteet", "Waiting room furniture", 5, QuoteStatus.Accepted, -120, -90, 2, Chairs(10), Panels(6), Installation(4), Delivery());
         Quote("Salin lattia", "Gym hall flooring", 6, QuoteStatus.Accepted, -200, -170, null, Demolition(24), Vinyl(260), Flooring(70), Delivery());

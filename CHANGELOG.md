@@ -12,6 +12,8 @@ All notable changes to this project are documented in this file. The format is b
   settings: single sign-on and every suite feature are off, and people sign in with the app's own passwords. The log names the settings that are
   ignored, and administrators see a badge on every page and the reason in the settings. If everybody has used single
   sign-on, the setup page gives an administrator a password with a code from the server's log.
+- The example data that JSP-IT Business Suite adds tells the suite the address of the accepted club room quotation, so
+  that the example data of other apps, such as the contract draft made from it, can link to it.
 
 ## [0.11.2] - 2026-12-26
 

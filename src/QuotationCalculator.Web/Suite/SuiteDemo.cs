@@ -1,11 +1,16 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using QuotationCalculator.Web.Data;
 using QuotationCalculator.Web.Services;
 
 namespace QuotationCalculator.Web.Suite;
 
-/// <summary>Whether the suite's demo data is stored, and how many demo rows there are.</summary>
-public sealed record DemoState(bool Present, int Items);
+/// <summary>
+/// Whether demo data is stored, how many demo rows there are, and the public addresses of the example records that other
+/// apps' example data can point to. The addresses are left out when there are none.
+/// </summary>
+public sealed record DemoState(bool Present, int Items,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Records = null);
 
 /// <summary>The answer of <c>GET</c>, <c>POST</c> and <c>DELETE /api/suite/demo</c> (integration contract 1).</summary>
 public sealed record DemoResponse(int Contract, string App, DemoState Demo);
@@ -34,7 +39,7 @@ public static class SuiteDemo
             }
 
             await using var db = await dbFactory.CreateDbContextAsync(ct);
-            return Answer(await SuiteDemoData.CountAsync(db, ct));
+            return await AnswerAsync(db, suite, await SuiteDemoData.CountAsync(db, ct), ct);
         }).AllowAnonymous();
 
         // POST /api/suite/demo?tz=Europe/Helsinki: the dates are relative to today in the zone (by default the server's).
@@ -53,7 +58,8 @@ public static class SuiteDemo
             }
 
             await using var db = await dbFactory.CreateDbContextAsync(ct);
-            return Answer(await SuiteDemoData.ReplaceAsync(db, user.Id, today, zone, clock.GetUtcNow(), language, ct));
+            var items = await SuiteDemoData.ReplaceAsync(db, user.Id, today, zone, clock.GetUtcNow(), language, ct);
+            return await AnswerAsync(db, suite, items, ct);
         }).AllowAnonymous();
 
         app.MapDelete(Path, async (HttpContext http, SuiteSettings suite, UserService users, SettingsService settings,
@@ -67,7 +73,7 @@ public static class SuiteDemo
 
             await using var db = await dbFactory.CreateDbContextAsync(ct);
             await SuiteDemoData.RemoveAsync(db, ct);
-            return Answer(await SuiteDemoData.CountAsync(db, ct));
+            return await AnswerAsync(db, suite, await SuiteDemoData.CountAsync(db, ct), ct);
         }).AllowAnonymous();
     }
 
@@ -81,5 +87,15 @@ public static class SuiteDemo
             : (user, language, error);
     }
 
-    private static IResult Answer(int items) => Results.Json(new DemoResponse(1, SuiteSummary.App, new DemoState(items > 0, items)));
+    /// <summary>The answer, with the address of the example quotation for the club room when it is there and the app knows its own public address.</summary>
+    private static async Task<IResult> AnswerAsync(AppDbContext db, SuiteSettings suite, int items, CancellationToken ct)
+    {
+        Dictionary<string, string>? records = null;
+        if (items > 0 && suite.PublicUrl.Length > 0 && await SuiteDemoData.ClubRoomIdAsync(db, ct) is { } id)
+        {
+            records = new() { ["quotation-clubroom"] = $"{suite.PublicUrl}/quotes/{id}" };
+        }
+
+        return Results.Json(new DemoResponse(1, SuiteSummary.App, new DemoState(items > 0, items, records)));
+    }
 }
