@@ -213,7 +213,8 @@ public sealed partial class SuiteDirectoryLookup(SuiteSettings suite, SuiteToken
             return null;
         }
 
-        var name = Text(root, "name", 1, 100) is { } given && PriceListCatalog.Clean(given) is { Length: > 0 } clean ? clean : SuiteApps.Name(app);
+        var name = SuiteApps.Known(app, Localizer.CurrentLanguage)
+            ?? (Text(root, "name", 1, 100) is { } given && PriceListCatalog.Clean(given) is { Length: > 0 } clean ? clean : app);
         var entries = new List<DirectoryEntry>();
         foreach (var element in items.EnumerateArray().Take(SuiteDirectory.MaxLimit))
         {

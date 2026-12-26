@@ -10,7 +10,7 @@ A self-hosted **quotation and pricing calculator** for small businesses that sel
 labour. Build a quotation row by row from purchase costs, price each row with a **markup**, a **margin** or a fixed
 price, apply row and quotation discounts, and see the **totals excluding and including VAT** and the **profit
 margin** update as you type. Compare **pricing scenarios** before sending, then download a branded **PDF** in
-Finnish or English.
+Finnish or English. In Finnish the app is called *Tarjouslaskuri*.
 
 Runs on your own server with a single SQLite file. No paid services, external APIs or telemetry.
 
@@ -340,7 +340,7 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `quotation-calculator` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the setup page and user and password management when single sign-on is on. |
 | `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked first in the header at every screen width. With single sign-on, the header also gets the suite bar; see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite). |
 | `SUITE_INTERNAL_URL` | (`SUITE_URL`) | The dashboard's internal address for the suite bar's calls from the server, for example `http://portal:8080`. |
@@ -464,6 +464,12 @@ Business Suite 0.11.0 or later):
   minutes while the page is open. When the dashboard is down, slow (3-second limit) or the session has no token (a
   password sign-in, or a session from before a restart), there is no bell and no notice, and everything else works
   as before.
+- **One language.** The application is in the language the person has chosen in the suite. The dashboard's link
+  (`/auth/oidc/login?next=...&lang=fi`) decides the first page, and a page opened in another way follows the `language`
+  of the suite bar: it is kept in the browser's language cookie and the page is loaded again once, unless the person has
+  already typed something (then the next page is in the new language). FI/EN in the top bar changes the language here
+  at once and tells the dashboard (`PUT /api/suite-bar/language`, at most 3 seconds), so that the other apps follow; if
+  that fails, the session keeps its own language.
 
 ### Expected income in Cashflow Planner
 

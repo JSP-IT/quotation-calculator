@@ -94,14 +94,24 @@ public sealed class SuiteDirectoryUnitTests
     [Fact]
     public void A_directory_answer_is_read_as_plain_text()
     {
-        var result = Parse($$"""{"contract":1,"app":"contract-reminder","name":"Sopimusmuistuttaja","items":[{{Entry("{}")}}]}""")!;
-        Assert.Equal((DirectoryState.Ok, "contract-reminder", "Sopimusmuistuttaja"), (result.State, result.App, result.AppName));
+        var result = Parse($$"""{"contract":1,"app":"partner-list","name":"Partner list","items":[{{Entry("{}")}}]}""")!;
+        Assert.Equal((DirectoryState.Ok, "partner-list", "Partner list"), (result.State, result.App, result.AppName));
         var entry = Assert.Single(result.Items);
         Assert.Equal(("partner:4", "Northwind Facilities Oy", "Rantakatu 5\n00100 Helsinki"), (entry.Id, entry.Name, entry.Address));
         Assert.Equal("https://contracts.example.test/partners/4", entry.Url);
 
-        // Without a name the app is named from its id.
-        Assert.Equal("Contract Reminder", Parse("""{"contract":1,"app":"contract-reminder","items":[]}""")!.AppName);
+        // An app of the suite is called by its name in the language of the page, whatever the answer calls it.
+        using (new CultureScope("en-GB"))
+        {
+            Assert.Equal("Contract Reminder", Parse("""{"contract":1,"app":"contract-reminder","items":[]}""")!.AppName);
+        }
+
+        using (new CultureScope("fi-FI"))
+        {
+            Assert.Equal("Sopimusmuistuttaja", Parse("""{"contract":1,"app":"contract-reminder","name":"Contract Reminder","items":[]}""")!.AppName);
+            Assert.Equal("Another app", Parse("""{"contract":1,"app":"another-app","name":"Another app","items":[]}""")!.AppName);
+        }
+
     }
 
     [Theory]
@@ -365,7 +375,7 @@ public sealed class DirectoryLookupTests : BunitContext
     public void Text_from_the_other_app_is_shown_as_text()
     {
         contracts.DirectoryBody = """
-            {"contract":1,"app":"contract-reminder","name":"<b>CR</b>","items":[{"id":"partner:1","name":"<script>alert(1)</script>Acme","url":"https://contracts.example.test/partners/1"}]}
+            {"contract":1,"app":"partner-list","name":"<b>PL</b>","items":[{"id":"partner:1","name":"<script>alert(1)</script>Acme","url":"https://contracts.example.test/partners/1"}]}
             """;
         var cut = OpenNew();
         Search(cut, "acme");

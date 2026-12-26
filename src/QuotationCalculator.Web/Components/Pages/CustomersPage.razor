@@ -24,7 +24,7 @@
         @if (editing.SourceUrl is { } sourceUrl)
         {
             <p class="source-link">
-                @L["customers.source", SuiteApps.Name(editing.SourceApp ?? string.Empty)]
+                @L["customers.source", SuiteApps.Name(editing.SourceApp ?? string.Empty, Localizer.CurrentLanguage)]
                 <a href="@sourceUrl" target="_blank" rel="noopener noreferrer">@editing.SourceTitle <span class="visually-hidden">@L["contract.newTab"]</span><span aria-hidden="true">↗</span></a>
             </p>
         }

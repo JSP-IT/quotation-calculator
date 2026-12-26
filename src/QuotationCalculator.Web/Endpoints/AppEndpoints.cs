@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
+using QuotationCalculator.Web.Auth;
 using QuotationCalculator.Web.Localization;
 using QuotationCalculator.Web.Pdf;
 using QuotationCalculator.Web.Services;
@@ -38,11 +38,7 @@ public static class AppEndpoints
                 return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Unsupported language.");
             }
 
-            var culture = Localizer.CultureFor(language).Name;
-            http.Response.Cookies.Append(
-                CookieRequestCultureProvider.DefaultCookieName,
-                CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(culture)),
-                new CookieOptions { MaxAge = TimeSpan.FromDays(365), HttpOnly = true, SameSite = SameSiteMode.Lax, IsEssential = true, Secure = http.Request.IsHttps });
+            LanguageChoice.Remember(http, language);
             return Results.LocalRedirect(SafeReturnUrl(returnUrl));
         }).AllowAnonymous();
 

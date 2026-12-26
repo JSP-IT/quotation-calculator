@@ -204,7 +204,7 @@ public sealed class IntegrationTests(AppFactoryFixture fixture) : IClassFixture<
         return client;
     }
 
-    private static async Task<HttpResponseMessage> PostLoginAsync(HttpClient client, string email, string password, string returnUrl = "/")
+    internal static async Task<HttpResponseMessage> PostLoginAsync(HttpClient client, string email, string password, string returnUrl = "/")
     {
         var page = await client.GetStringAsync(new Uri("/login", UriKind.Relative), Ct);
         var form = new Dictionary<string, string>(Html.HiddenFields(page, "login"))

@@ -133,9 +133,9 @@ main:focus { outline: none; }
     .sidebar-account { display: block; margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border); }
     .sidebar-account form { margin: .5rem .75rem 0; }
 }
-/* On the narrowest phones there is no room for the name beside the logo; it stays the logo link's name for screen readers. */
+/* On the narrowest phones without the link to the suite there is no room for the name beside the logo; it stays the logo link's name for screen readers. */
 @media (max-width: 600px) { .brand { font-size: .95rem; line-height: 1.15; } .topbar { gap: .5rem; } }
-@media (max-width: 380px) { .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } }
+@media (max-width: 380px) { .topbar:not(:has(> .suite-link)) .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } }
 
 /* Page structure */
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
@@ -406,11 +406,19 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .auth-divider { text-align: center; margin: 1.25rem 0 1rem; font-size: .9rem; }
 
 /* Single sign-on and JSP-IT Business Suite */
-/* The way back to the suite, first in the top bar (after the menu button) at every width; short on small screens. */
+/* The way back to the suite, first in the top bar (after the menu button) at every width and always with its whole name. */
 .suite-link { display: inline-flex; align-items: center; gap: .35rem; min-height: 2rem; color: var(--muted); font-size: .88rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
-.suite-link-short { display: none; }
-@media (max-width: 860px) { .suite-link-full { display: none; } .suite-link-short { display: inline; } }
 .suite-link:hover { color: var(--text); text-decoration: underline; }
+/* On a phone it does not fit beside the app's name: it shares a thin row with the menu button, above the rest. The
+   invisible ::after ends the first row, and the menu opens under the taller bar. */
+@media (max-width: 480px) {
+    .topbar:has(> .suite-link) { flex-wrap: wrap; align-content: center; row-gap: 0; min-height: 5.5rem; padding: .25rem 1rem; }
+    .topbar:has(> .suite-link)::after { content: ""; order: 1; flex-basis: 100%; height: .25rem; }
+    .topbar:has(> .suite-link) > :is(.brand, .isolated-badge, .topbar-actions) { order: 2; }
+    .topbar:has(> .suite-link) > .brand { flex: 1 1 0; min-width: 0; }
+    .topbar:has(> .suite-link) ~ .sidebar { top: 5.5rem; }
+    .suite-link { min-height: 1.75rem; font-size: .8rem; }
+}
 
 /* Isolated mode: shown to administrators. */
 .isolated-badge { border: 1px solid currentColor; border-radius: 999px; padding: .1rem .6rem; font-size: .8rem; font-weight: 600; color: var(--text); white-space: nowrap; }

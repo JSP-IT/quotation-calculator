@@ -25,7 +25,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is shorter on small screens, and the header fits the screen of a phone: the
+- The link back to JSP-IT Business Suite always says **Business Suite**, the name the suite and its apps now use for it
+  everywhere. On a phone it is on a row of its own above the app's name, beside the menu button.
+- In Finnish, this app and the others of JSP-IT Business Suite are called by their Finnish names everywhere, as here
+  *Tarjouslaskuri*. Earlier the names of the other apps were in English, for example where rows are added from the price
+  lists of *Hinnastotyökalu* and a contract draft is made in *Sopimusmuistuttaja*.
+- The bell of the suite's notifications is beside the language switch, and the header fits the screen of a phone: the
   account page and signing out are in the menu there.
 - The dashboard's lists no longer make the page wider than the screen, and on a phone a quotation's status and amount
   no longer cover the customer's name.
@@ -33,6 +38,13 @@ All notable changes to this project are documented in this file. The format is b
   as the *Sent, expired* view of the quotation list does. A quotation is marked as a warning when it expires within
   7 days, as the dashboard's number counts, and no longer weeks before.
 - The dashboard can show only your own quotations: each one tells whether you made it.
+
+### Fixed
+
+- **The app follows the language chosen in JSP-IT Business Suite**, and the suite follows the language chosen in the app. An
+  app opened from the suite's dashboard shows its first page in the language of the dashboard, a page opened from a
+  bookmark changes to it, and FI/EN here changes the language of the whole suite. A page on which you have
+  already typed something is not loaded again: the next page is in the new language.
 
 ## [0.11.2] - 2026-12-26
 

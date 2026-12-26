@@ -227,10 +227,10 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Starts single sign-on like a browser and returns the parameters of the authorization request.</summary>
-    internal static async Task<(HttpClient Client, Dictionary<string, string> Query)> StartAsync(AppFactory app, string next = "/quotes")
+    internal static async Task<(HttpClient Client, Dictionary<string, string> Query)> StartAsync(AppFactory app, string next = "/quotes", string? lang = null)
     {
         var client = app.Client();
-        var start = await client.GetAsync(new Uri("/auth/oidc/login?next=" + Uri.EscapeDataString(next), UriKind.Relative), Ct);
+        var start = await client.GetAsync(new Uri("/auth/oidc/login?next=" + Uri.EscapeDataString(next) + (lang is null ? "" : "&lang=" + Uri.EscapeDataString(lang)), UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
         var location = start.Headers.Location!;
         Assert.StartsWith(FakeOidcProvider.AuthorizationEndpoint + "?", location.AbsoluteUri, StringComparison.Ordinal);
@@ -240,9 +240,9 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
 
     /// <summary>Runs the browser side of single sign-on with an ID token made from the claims.</summary>
     internal static async Task<(HttpClient Client, HttpResponseMessage Callback)> SignInAsync(AppFactory app, FakeOidcProvider provider,
-        Dictionary<string, object?> claims, string next = "/quotes")
+        Dictionary<string, object?> claims, string next = "/quotes", string? lang = null)
     {
-        var (client, query) = await StartAsync(app, next);
+        var (client, query) = await StartAsync(app, next, lang: lang);
         claims.TryAdd("nonce", query["nonce"]);
         var code = provider.IssueCode(provider.Sign(claims), query["code_challenge"]);
         var callback = await client.GetAsync(new Uri($"/auth/oidc/callback?code={code}&state={Uri.EscapeDataString(query["state"])}", UriKind.Relative), Ct);
@@ -457,7 +457,7 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
         Assert.StartsWith(SingleSignOn.LoginPath, Html.Location(await client.GetAsync(new Uri("/login", UriKind.Relative), Ct)), StringComparison.Ordinal);
         var login = await client.GetStringAsync(new Uri("/login", UriKind.Relative), Ct);
         Assert.DoesNotContain("type=\"password\"", login, StringComparison.Ordinal);
-        Assert.Contains("Kirjaudu: JSP-IT Business Suite", login, StringComparison.Ordinal);
+        Assert.Contains("Kirjaudu: Business Suite", login, StringComparison.Ordinal);
         Assert.Contains("href=\"auth/oidc/login?next=%2F\"", login, StringComparison.Ordinal);
 
         var post = await client.PostAsync(new Uri("/login", UriKind.Relative), new FormUrlEncodedContent(new Dictionary<string, string>
@@ -484,7 +484,7 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
 
         // The header links back to the suite, before the app's name and only once: it is not hidden in a menu.
         var header = users[users.IndexOf("<header class=\"topbar\"", StringComparison.Ordinal)..users.IndexOf("</header>", StringComparison.Ordinal)];
-        const string Link = "<a class=\"suite-link\" href=\"http://suite.example.test/\" aria-label=\"JSP-IT Business Suite\">";
+        const string Link = "<a class=\"suite-link\" href=\"http://suite.example.test/\" aria-label=\"Business Suite\">";
         Assert.Contains(Link, header, StringComparison.Ordinal);
         Assert.True(header.IndexOf(Link, StringComparison.Ordinal) < header.IndexOf("class=\"brand\"", StringComparison.Ordinal));
         Assert.Equal(2, users.Split("href=\"http://suite.example.test/\"").Length);
@@ -506,7 +506,7 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
         // Within the minute the page is shown with its button, so a lost session cookie cannot cause a loop.
         var again = await client.GetAsync(new Uri("/login", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
-        Assert.Contains("Kirjaudu: JSP-IT Business Suite", await TextAsync(again), StringComparison.Ordinal);
+        Assert.Contains("Kirjaudu: Business Suite", await TextAsync(again), StringComparison.Ordinal);
 
         // A protected page leads through the sign-in page to single sign-on and, after it, back to the page.
         var browser = app.Client();
@@ -567,7 +567,7 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var text = await TextAsync(login);
         Assert.Contains("Olet kirjautunut ulos.", text, StringComparison.Ordinal);
-        Assert.Contains("Kirjaudu: JSP-IT Business Suite", text, StringComparison.Ordinal);
+        Assert.Contains("Kirjaudu: Business Suite", text, StringComparison.Ordinal);
 
         // The notice is shown once; the next visit goes to single sign-on again.
         Assert.Equal("/auth/oidc/login?next=%2F", Html.Location(await client.GetAsync(new Uri("/login", UriKind.Relative), Ct)));
