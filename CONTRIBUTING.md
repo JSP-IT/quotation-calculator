@@ -34,6 +34,9 @@ CI runs the same steps, plus a Docker build and smoke test. Warnings are treated
 
 ## Guidelines
 
+The lasting rules of the application, for people and AI agents alike, are in
+[.github/copilot-instructions.md](.github/copilot-instructions.md); [AGENTS.md](AGENTS.md) points there.
+
 - **Small, focused pull requests** with a clear description of the change and why it is needed.
 - **Calculations:** pricing logic belongs in `QuotationCalculator.Core`, which has no dependencies. Use `decimal`
   only, round with `RoundingOptions.Round`, and add tests with hand-calculated expected values. If a rule changes,
