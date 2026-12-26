@@ -1,12 +1,18 @@
 @page "/settings"
 @attribute [Authorize(Roles = AppClaims.AdminRole)]
 @inject SettingsService Settings
+@inject SuiteSettings Suite
 
 <PageTitle>@L["nav.settings"] · @L["app.name"]</PageTitle>
 
 <div class="page-header">
     <h1>@L["nav.settings"]</h1>
 </div>
+
+@if (Suite.Isolated)
+{
+    <div class="alert alert-info" role="note">@L["isolated.notice"]</div>
+}
 
 <div class="visually-hidden" role="status" aria-live="polite">@notice</div>
 @if (notice is not null)

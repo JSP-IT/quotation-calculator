@@ -6,6 +6,7 @@
 @using Microsoft.EntityFrameworkCore
 @inject UserService Users
 @inject SuiteSettings Suite
+@inject SetupCode Code
 @inject SettingsService Settings
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject TimeProvider Clock
@@ -14,15 +15,26 @@
 <PageTitle>@L["setup.title"] · @L["app.name"]</PageTitle>
 
 <h1>@L["setup.title"]</h1>
-<p class="muted">@L["setup.intro"]</p>
+<p class="muted">@(state == SetupState.Code ? L["setup.codeIntro"] : L["setup.intro"])</p>
 
 <ErrorList Errors="errors" />
 
 <EditForm Model="Input" method="post" OnSubmit="CreateAsync" FormName="setup" class="form-stack" novalidate>
-    <div class="field">
-        <label for="company">@L["field.CompanyName"]</label>
-        <InputText id="company" @bind-Value="Input.CompanyName" autocomplete="organization" required />
-    </div>
+    @if (state == SetupState.Code)
+    {
+        <div class="field">
+            <label for="code">@L["field.Code"]</label>
+            <InputText id="code" @bind-Value="Input.Code" autocomplete="off" required aria-describedby="code-help" />
+            <span class="help" id="code-help">@L["setup.codeHelp"]</span>
+        </div>
+    }
+    else
+    {
+        <div class="field">
+            <label for="company">@L["field.CompanyName"]</label>
+            <InputText id="company" @bind-Value="Input.CompanyName" autocomplete="organization" required />
+        </div>
+    }
     <div class="field">
         <label for="name">@L["field.DisplayName"]</label>
         <InputText id="name" @bind-Value="Input.DisplayName" autocomplete="name" required />
@@ -40,19 +52,22 @@
         <label for="confirm">@L["field.Confirmation"]</label>
         <InputText id="confirm" @bind-Value="Input.Confirmation" type="password" autocomplete="new-password" required />
     </div>
-    <div class="field">
-        <label for="language">@L["field.DefaultLanguage"]</label>
-        <InputSelect id="language" @bind-Value="Input.Language">
-            @foreach (var lang in Localizer.Languages)
-            {
-                <option value="@lang">@L["language." + lang]</option>
-            }
-        </InputSelect>
-    </div>
-    <label class="checkbox">
-        <InputCheckbox @bind-Value="Input.SampleData" />
-        <span>@L["setup.sampleData"]</span>
-    </label>
+    @if (state != SetupState.Code)
+    {
+        <div class="field">
+            <label for="language">@L["field.DefaultLanguage"]</label>
+            <InputSelect id="language" @bind-Value="Input.Language">
+                @foreach (var lang in Localizer.Languages)
+                {
+                    <option value="@lang">@L["language." + lang]</option>
+                }
+            </InputSelect>
+        </div>
+        <label class="checkbox">
+            <InputCheckbox @bind-Value="Input.SampleData" />
+            <span>@L["setup.sampleData"]</span>
+        </label>
+    }
     <button type="submit" class="button primary wide">@L["setup.submit"]</button>
 </EditForm>
 
@@ -64,12 +79,14 @@
     private SetupInput Input { get; set; } = default!;
 
     private IReadOnlyList<FieldError> errors = [];
+    private SetupState state;
 
     protected override async Task OnInitializedAsync()
     {
         Input ??= new();
         // With single sign-on only the first person with the admin role administers the app; there is no setup.
-        if (!Suite.LocalLogin || await Users.AnyUsersAsync())
+        state = Suite.LocalLogin ? await Users.SetupStateAsync(Suite.Isolated) : SetupState.Done;
+        if (state == SetupState.Done)
         {
             Navigation.NavigateTo("login");
             return;
@@ -86,7 +103,14 @@
         }
 
         var list = new List<FieldError>();
-        if (string.IsNullOrWhiteSpace(Input.CompanyName))
+        if (state == SetupState.Code)
+        {
+            if (!Code.Matches(Input.Code))
+            {
+                list.Add(new(nameof(Input.Code), ErrorCodes.WrongCode));
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(Input.CompanyName))
         {
             list.Add(new(nameof(Input.CompanyName), ErrorCodes.Required));
         }
@@ -99,7 +123,8 @@
         ServiceResult<AppUser>? created = null;
         if (list.Count == 0)
         {
-            created = await Users.CreateFirstAdminAsync(new UserInput(Input.Email ?? string.Empty, Input.DisplayName ?? string.Empty, UserRole.Admin, Input.Password ?? string.Empty));
+            var person = new UserInput(Input.Email ?? string.Empty, Input.DisplayName ?? string.Empty, UserRole.Admin, Input.Password ?? string.Empty);
+            created = state == SetupState.Code ? await Users.CreateIsolatedAdminAsync(person) : await Users.CreateFirstAdminAsync(person);
             list.AddRange(created.Errors);
         }
 
@@ -111,16 +136,20 @@
             return;
         }
 
-        var settings = await Settings.GetAsync();
-        settings.CompanyName = Input.CompanyName!.Trim();
-        settings.DefaultLanguage = Localizer.IsSupported(Input.Language) ? Input.Language! : Localizer.Finnish;
-        await Settings.SaveAsync(settings);
-
-        if (Input.SampleData)
+        // With the code the company's settings and data are there already, and they stay as they are.
+        if (state == SetupState.First)
         {
-            await using var db = await DbFactory.CreateDbContextAsync();
-            // The sample data follows the language chosen for the company.
-            await DemoData.SeedAsync(db, Clock, hasher: null, includeUsers: false, settings.DefaultLanguage);
+            var settings = await Settings.GetAsync();
+            settings.CompanyName = Input.CompanyName!.Trim();
+            settings.DefaultLanguage = Localizer.IsSupported(Input.Language) ? Input.Language! : Localizer.Finnish;
+            await Settings.SaveAsync(settings);
+
+            if (Input.SampleData)
+            {
+                await using var db = await DbFactory.CreateDbContextAsync();
+                // The sample data follows the language chosen for the company.
+                await DemoData.SeedAsync(db, Clock, hasher: null, includeUsers: false, settings.DefaultLanguage);
+            }
         }
 
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, AppClaims.CreatePrincipal(created.Value));
@@ -129,6 +158,7 @@
 
     private sealed class SetupInput
     {
+        public string? Code { get; set; }
         public string? CompanyName { get; set; }
         public string? DisplayName { get; set; }
         public string? Email { get; set; }

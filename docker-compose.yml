@@ -14,6 +14,8 @@ services:
       # Behind a reverse proxy that terminates TLS, enable both:
       QuotationCalculator__ForwardedHeaders: "false"
       QuotationCalculator__SecureCookies: "false"
+      # true: the app opens no outbound connections at all. See "Operating Modes and Deployment Options" in README.md.
+      ISOLATED_MODE: ${ISOLATED_MODE:-false}
     volumes:
       - quotation-data:/data
     restart: unless-stopped

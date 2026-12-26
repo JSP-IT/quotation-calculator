@@ -18,6 +18,10 @@
             <Logo />
             <span>@L["app.name"]</span>
         </a>
+        @if (Suite.Isolated)
+        {
+            <AuthorizeView Roles="@AppClaims.AdminRole" Context="admin"><span class="isolated-badge">@L["isolated.badge"]</span></AuthorizeView>
+        }
         <div class="topbar-actions">
             <div class="language-switch" role="group" aria-label="@L["nav.language"]">
                 @foreach (var lang in Localizer.Languages)

@@ -79,7 +79,7 @@
             {
                 Navigation.NavigateTo(AppEndpoints.SafeReturnUrl(Input.ReturnUrl));
             }
-            else if (Suite.LocalLogin && !await Users.AnyUsersAsync())
+            else if (Suite.LocalLogin && await Users.SetupStateAsync(Suite.Isolated) != SetupState.Done)
             {
                 Navigation.NavigateTo("setup");
             }

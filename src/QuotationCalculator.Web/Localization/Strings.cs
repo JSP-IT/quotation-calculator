@@ -53,6 +53,10 @@ internal static class Strings
         ["setup.passwordHelp"] = "At least {0} characters.",
         ["setup.sampleData"] = "Add sample customers, quotations and example VAT rates",
         ["setup.submit"] = "Create account",
+        ["setup.codeIntro"] = "No administrator can sign in with a password, because single sign-on is off in isolated mode. A person who already has the e-mail address here gets the password and the administrator's role.",
+        ["setup.codeHelp"] = "In the server's log. It changes at every start.",
+        ["isolated.badge"] = "Isolated",
+        ["isolated.notice"] = "Isolated mode: this app makes no outbound connections. Single sign-on and the JSP-IT Business Suite features are off.",
 
         ["account.changePassword"] = "Change password",
         ["account.changePasswordHelp"] = "Changing the password signs you out on every device.",
@@ -384,6 +388,7 @@ internal static class Strings
         ["field.CurrentPassword"] = "Current password",
         ["field.NewPassword"] = "New password",
         ["field.Confirmation"] = "Confirm password",
+        ["field.Code"] = "Code",
         ["field.Role"] = "Role",
 
         ["error.row"] = "Row {0}",
@@ -407,6 +412,7 @@ internal static class Strings
         ["error.password_too_long"] = "is too long",
         ["error.password_mismatch"] = "does not match",
         ["error.wrong_password"] = "is incorrect",
+        ["error.wrong_code"] = "is not correct. It is in the server's log and changes at every start.",
         ["error.last_admin"] = "The last active administrator cannot be removed or deactivated.",
         ["error.in_use"] = "is in use and cannot be deleted",
         ["error.invalid_format"] = "has an invalid format",
@@ -491,6 +497,10 @@ internal static class Strings
         ["setup.passwordHelp"] = "Vähintään {0} merkkiä.",
         ["setup.sampleData"] = "Lisää esimerkkiasiakkaat, -tarjoukset ja esimerkkiverokannat",
         ["setup.submit"] = "Luo tunnus",
+        ["setup.codeIntro"] = "Kukaan pääkäyttäjä ei voi kirjautua salasanalla, koska kertakirjautuminen on pois käytöstä eristetyssä tilassa. Jos sähköpostiosoitteella on jo käyttäjä, hän saa salasanan ja pääkäyttäjän roolin.",
+        ["setup.codeHelp"] = "Palvelimen lokissa. Koodi vaihtuu joka käynnistyksessä.",
+        ["isolated.badge"] = "Eristetty",
+        ["isolated.notice"] = "Eristetty tila: sovellus ei avaa yhteyksiä ulospäin. Kertakirjautuminen ja JSP-IT Business Suiten toiminnot ovat pois käytöstä.",
 
         ["account.changePassword"] = "Vaihda salasana",
         ["account.changePasswordHelp"] = "Salasanan vaihto kirjaa sinut ulos kaikilta laitteilta.",
@@ -822,6 +832,7 @@ internal static class Strings
         ["field.CurrentPassword"] = "Nykyinen salasana",
         ["field.NewPassword"] = "Uusi salasana",
         ["field.Confirmation"] = "Vahvista salasana",
+        ["field.Code"] = "Koodi",
         ["field.Role"] = "Rooli",
 
         ["error.row"] = "Rivi {0}",
@@ -845,6 +856,7 @@ internal static class Strings
         ["error.password_too_long"] = "on liian pitkä",
         ["error.password_mismatch"] = "ei täsmää",
         ["error.wrong_password"] = "on väärin",
+        ["error.wrong_code"] = "ei ole oikein. Se on palvelimen lokissa ja vaihtuu joka käynnistyksessä.",
         ["error.last_admin"] = "Viimeistä aktiivista pääkäyttäjää ei voi poistaa tai ottaa pois käytöstä.",
         ["error.in_use"] = "on käytössä eikä sitä voi poistaa",
         ["error.invalid_format"] = "on virheellisessä muodossa",

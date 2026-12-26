@@ -27,6 +27,9 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     /// <summary>A fake for the other apps of the suite (Price List Builder), reached through the app's HTTP client.</summary>
     public HttpMessageHandler? SuiteApps { get; init; }
 
+    /// <summary>More test services, such as a log.</summary>
+    public Action<IServiceCollection>? TestServices { get; init; }
+
     /// <summary>The app's clock, to let tokens expire.</summary>
     public TimeProvider? Clock { get; init; }
 
@@ -60,6 +63,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
             {
                 services.AddSingleton(clock);
             }
+
+            TestServices?.Invoke(services);
         });
     }
 

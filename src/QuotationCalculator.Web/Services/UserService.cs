@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using QuotationCalculator.Web.Auth;
 using QuotationCalculator.Web.Data;
 
 namespace QuotationCalculator.Web.Services;
@@ -45,6 +46,15 @@ public sealed class UserService(IDbContextFactory<AppDbContext> dbFactory, IPass
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Users.AnyAsync(ct);
+    }
+
+    /// <summary>Whether the page that creates the first administrator is open, and whether it asks for the <see cref="SetupCode"/>.</summary>
+    public async Task<SetupState> SetupStateAsync(bool isolated, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return !await db.Users.AnyAsync(ct) ? SetupState.First
+            : isolated && !await db.Users.AnyAsync(u => u.Role == UserRole.Admin && u.IsActive && !u.IsDemo && u.PasswordHash != "", ct) ? SetupState.Code
+            : SetupState.Done;
     }
 
     public async Task<SignInResult> SignInAsync(string? email, string? password, CancellationToken ct = default)
@@ -229,6 +239,44 @@ public sealed class UserService(IDbContextFactory<AppDbContext> dbFactory, IPass
         }
 
         return await CreateAsync(input with { Role = UserRole.Admin }, ct);
+    }
+
+    /// <summary>
+    /// For isolated mode when everybody has used single sign-on: gives the user with the email address a password and the
+    /// administrator's role, or creates the user. The caller has checked the <see cref="SetupCode"/>. Fails when an
+    /// administrator can already sign in.
+    /// </summary>
+    public async Task<ServiceResult<AppUser>> CreateIsolatedAdminAsync(UserInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (await SetupStateAsync(isolated: true, ct) != SetupState.Code)
+        {
+            return ServiceResult<AppUser>.Fail(string.Empty, ErrorCodes.Duplicate);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var email = Normalize(input.Email);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email && !u.IsDemo, ct);
+        if (user is null)
+        {
+            return await CreateAsync(input with { Role = UserRole.Admin }, ct);
+        }
+
+        var errors = new List<FieldError>();
+        ValidatePassword(errors, nameof(UserInput.Password), input.Password);
+        if (errors.Count > 0)
+        {
+            return ServiceResult<AppUser>.Fail(errors);
+        }
+
+        user.Role = UserRole.Admin;
+        user.IsActive = true;
+        user.PasswordHash = hasher.HashPassword(user, input.Password);
+        user.FailedSignIns = 0;
+        user.LockedUntil = null;
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
+        await db.SaveChangesAsync(ct);
+        return ServiceResult<AppUser>.Success(user);
     }
 
     public Task<ServiceResult> SetRoleAsync(int userId, UserRole role, CancellationToken ct = default) =>
