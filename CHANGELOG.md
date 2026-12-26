@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-26
+
 ### Changed
 
 - The example data that JSP-IT Business Suite adds is now that of the example company the suite's apps share: its
@@ -297,7 +299,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.2...HEAD
+[0.11.2]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.10.0...v0.10.1
