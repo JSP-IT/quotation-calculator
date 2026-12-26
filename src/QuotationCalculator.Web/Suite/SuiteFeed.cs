@@ -16,7 +16,14 @@ public sealed record FeedItem(
     string Title,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail,
     string Tone,
-    string Url);
+    string Url,
+    bool Mine);
+
+/// <summary>
+/// For whom the feed and the agenda are made: the person, today by the application's own clock (as in its lists and
+/// numbers), and the time zone, language and public address of the answer.
+/// </summary>
+public sealed record FeedView(int UserId, DateOnly Today, TimeZoneInfo Zone, string Language, string PublicUrl);
 
 /// <summary>The answer of <c>GET /api/suite/feed</c> (integration contract 1).</summary>
 public sealed record FeedResponse(int Contract, string App, string Date, IReadOnlyList<FeedItem> Items);
@@ -43,24 +50,25 @@ public static class SuiteFeed
                 return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: problem);
             }
 
-            var items = Items(await quotes.ListAsync(ct: ct), day, zone, language, suite.PublicUrl, clock.GetUtcNow());
+            var items = Items(await quotes.ListAsync(ct: ct), day, new FeedView(user.Id, quotes.Today, zone, language, suite.PublicUrl),
+                clock.GetUtcNow());
             return Results.Json(new FeedResponse(1, SuiteSummary.App, day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), items));
         }).AllowAnonymous();
 
     /// <summary>
     /// The items of the day. Every signed-in user of the quotation tool sees every quotation, so both roles get the same
-    /// items: the sent quotations whose validity ends on the day (agenda) and the quotations sent, accepted or rejected
+    /// items, and only <c>mine</c> tells whose they are: the sent quotations whose validity ends on the day (agenda) and the quotations sent, accepted or rejected
     /// during the day until now (activity).
     /// </summary>
-    public static List<FeedItem> Items(IEnumerable<QuoteSummary> quotes, DateOnly day, TimeZoneInfo zone, string language, string publicUrl,
-        DateTimeOffset? now = null)
+    public static List<FeedItem> Items(IEnumerable<QuoteSummary> quotes, DateOnly day, FeedView view, DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(quotes);
+        ArgumentNullException.ThrowIfNull(view);
         var list = quotes as IReadOnlyCollection<QuoteSummary> ?? [.. quotes];
         return
         [
-            .. AgendaItems(list, day, day, zone, language, publicUrl)
-                .Concat(now is { } time ? ActivityItems(list, day, zone, language, publicUrl, time) : [])
+            .. AgendaItems(list, day, day, view, all: true)
+                .Concat(now is { } time ? ActivityItems(list, day, view, time) : [])
                 .OrderBy(i => i.Time, StringComparer.Ordinal)
                 .ThenBy(i => i.Title, StringComparer.Ordinal)
                 .Take(MaxItems),
@@ -69,25 +77,31 @@ public static class SuiteFeed
 
     /// <summary>
     /// The agenda items of the days from <paramref name="from"/> to <paramref name="to"/>, sorted by time and id: the sent
-    /// quotations whose validity ends on the day, as all-day warnings. The feed and the agenda endpoint share them, so a
-    /// quotation has the same id in both.
+    /// quotations whose validity ends on the day, all-day. The feed and the agenda endpoint share them, so a quotation has
+    /// the same id in both. One without an answer stays on its day after it has expired. The tones follow the views of the
+    /// quotation list and the numbers: <c>danger</c> is <see cref="QuoteView.Expired"/> and <c>warning</c> is
+    /// <see cref="QuoteView.ExpiringSoon"/>. With <paramref name="all"/> (<c>scope=all</c>) the title of an expired one
+    /// says so; a calendar keeps the title that it already has.
     /// </summary>
-    public static IEnumerable<FeedItem> AgendaItems(IEnumerable<QuoteSummary> quotes, DateOnly from, DateOnly to, TimeZoneInfo zone, string language,
-        string publicUrl)
+    public static IEnumerable<FeedItem> AgendaItems(IEnumerable<QuoteSummary> quotes, DateOnly from, DateOnly to, FeedView view, bool all)
     {
         ArgumentNullException.ThrowIfNull(quotes);
+        ArgumentNullException.ThrowIfNull(view);
         return quotes
             .Where(q => q.Status == QuoteStatus.Sent && q.ValidUntil >= from && q.ValidUntil <= to)
             .Select(q => new FeedItem(
                 $"quote:{q.Id.ToString(CultureInfo.InvariantCulture)}:valid_until",
                 "agenda",
-                Rfc3339(StartOfDay(q.ValidUntil, zone)),
+                Rfc3339(StartOfDay(q.ValidUntil, view.Zone)),
                 null,
                 true,
-                Limit(Localizer.Format(language, "suite.feed.validUntil", q.Number, q.Title), MaxTitle),
+                Limit(Localizer.Format(view.Language, all && q.IsExpired(view.Today) ? "suite.feed.expired" : "suite.feed.validUntil", q.Number, q.Title),
+                    MaxTitle),
                 Detail(q),
-                "warning",
-                QuoteUrl(publicUrl, q)))
+                QuoteService.InView(q, QuoteView.Expired, view.Today) ? "danger"
+                    : QuoteService.InView(q, QuoteView.ExpiringSoon, view.Today) ? "warning" : "neutral",
+                QuoteUrl(view.PublicUrl, q),
+                IsMine(q, view)))
             .OrderBy(i => i.Time, StringComparer.Ordinal)
             .ThenBy(i => i.Id, StringComparer.Ordinal);
     }
@@ -96,12 +110,12 @@ public static class SuiteFeed
     /// The quotations sent, accepted or rejected during the day, at the stored time of the status change and at most
     /// <paramref name="now"/>. Quotations saved before the time was stored have none and are left out.
     /// </summary>
-    public static IEnumerable<FeedItem> ActivityItems(IEnumerable<QuoteSummary> quotes, DateOnly day, TimeZoneInfo zone, string language,
-        string publicUrl, DateTimeOffset now)
+    public static IEnumerable<FeedItem> ActivityItems(IEnumerable<QuoteSummary> quotes, DateOnly day, FeedView view, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(quotes);
-        var start = StartOfDay(day, zone);
-        var end = StartOfDay(day.AddDays(1), zone);
+        ArgumentNullException.ThrowIfNull(view);
+        var start = StartOfDay(day, view.Zone);
+        var end = StartOfDay(day.AddDays(1), view.Zone);
         return quotes
             .Where(q => q.StatusChangedAt is { } changed && changed >= start && changed < end && changed <= now
                 && q.Status is QuoteStatus.Sent or QuoteStatus.Accepted or QuoteStatus.Rejected)
@@ -116,15 +130,19 @@ public static class SuiteFeed
                 return new FeedItem(
                     $"quote:{q.Id.ToString(CultureInfo.InvariantCulture)}:{status}",
                     "activity",
-                    Rfc3339(TimeZoneInfo.ConvertTime(q.StatusChangedAt!.Value, zone)),
+                    Rfc3339(TimeZoneInfo.ConvertTime(q.StatusChangedAt!.Value, view.Zone)),
                     null,
                     false,
-                    Limit(Localizer.Format(language, "suite.feed." + status, q.Number, q.Title), MaxTitle),
+                    Limit(Localizer.Format(view.Language, "suite.feed." + status, q.Number, q.Title), MaxTitle),
                     Detail(q),
                     q.Status == QuoteStatus.Accepted ? "good" : "neutral",
-                    QuoteUrl(publicUrl, q));
+                    QuoteUrl(view.PublicUrl, q),
+                    IsMine(q, view));
             });
     }
+
+    /// <summary>A quotation is the person's own when they made it, as in the notifications.</summary>
+    private static bool IsMine(QuoteSummary q, FeedView view) => q.CreatedById == view.UserId;
 
     private static string? Detail(QuoteSummary q) => string.IsNullOrWhiteSpace(q.CustomerName) ? null : Limit(q.CustomerName, MaxDetail);
 

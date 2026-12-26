@@ -410,10 +410,14 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   have none and show no activity. Without `date` and `tz` the day is today in the server's time zone. The tokens,
   roles and errors are as for the summary, and a bad `date` or `tz` gives 400.
 - **Suite agenda.** `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=Europe/Helsinki` answers the suite's
-  calendars with the feed's agenda items for every day of the range: the sent quotations whose validity ends on the
-  day, with the same ids as in the feed. `from` and `to` are required and the range is at most 92 days; `tz` is
-  optional. At most 500 items, sorted by time. The access rules are those of the feed, and a bad range or `tz` gives
-  400.
+  calendars with the feed's agenda items for every day of the range: the sent quotations whose validity ends on
+  the day, with the same ids as in the feed. `from` and `to` are required and the range is at most 92 days; `tz`
+  is optional. A quotation without an answer stays on its day after it has expired. The tones follow the views of
+  the quotation list and the numbers: `danger` is *Sent, expired*, and `warning` is the quotations expiring within
+  7 days. `mine` is `true` for the quotations that the person made. The quotations are the same with and without
+  `scope=all`, which the dashboard's "Today" uses; with it the title of an expired one says that it expired
+  without an answer. An unknown `scope` is ignored. At most 500 items, sorted by time. The access rules are those
+  of the feed, and a bad range or `tz` gives 400.
 - **Suite directory.** `GET /api/suite/directory?q=<text>&limit=20` answers another app of the suite, such as
   Contract Reminder, with the customers whose name, business ID, contact person or email contains the text (in any
   case), sorted by name: `id` (`customer:<id>`), `name`, `businessId`, `contactPerson`, `email`, `phone`, `address`

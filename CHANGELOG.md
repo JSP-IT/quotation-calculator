@@ -15,6 +15,13 @@ All notable changes to this project are documented in this file. The format is b
 - The example data that JSP-IT Business Suite adds tells the suite the address of the accepted club room quotation, so
   that the example data of other apps, such as the contract draft made from it, can link to it.
 
+### Changed
+
+- "Today" on the suite's dashboard shows an expired quotation without an answer as overdue, with a title that says so,
+  as the *Sent, expired* view of the quotation list does. A quotation is marked as a warning when it expires within
+  7 days, as the dashboard's number counts, and no longer weeks before.
+- The dashboard can show only your own quotations: each one tells whether you made it.
+
 ## [0.11.2] - 2026-12-26
 
 ### Changed
