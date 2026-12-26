@@ -32,7 +32,8 @@ public static partial class SingleSignOn
     /// <summary>Set for a minute when the sign-in page has sent the browser to single sign-on by itself.</summary>
     public const string AutoRedirectCookie = "qc_sso_auto";
 
-    private const string IdTokenName = "id_token";
+    /// <summary>The name of the ID token among the tokens kept with the session.</summary>
+    internal const string IdTokenName = "id_token";
 
     /// <summary>The access and refresh tokens of a callback, until the person is linked to a user.</summary>
     private const string PendingTokensKey = "qc:suite-tokens";
@@ -137,6 +138,7 @@ public static partial class SingleSignOn
             return Results.Empty;
         }).AllowAnonymous();
 
+        app.MapBackchannelLogout();
         app.MapSuiteSummary();
         app.MapSuiteFeed();
         app.MapSuiteAgenda();
@@ -301,6 +303,7 @@ public static partial class SingleSignOn
         }
 
         // The same session as after a password sign-in, with the ID token kept above.
+        var providerSession = context.Principal!.FindFirstValue("sid");
         context.Principal = AppClaims.CreatePrincipal(user);
         context.Properties ??= new AuthenticationProperties();
         context.Properties.IsPersistent = false;
@@ -312,7 +315,7 @@ public static partial class SingleSignOn
         tokens.RemoveCookieSession(http);
         if (suite.KeepsTokens && http.Items[PendingTokensKey] is SuiteTokenSet pending)
         {
-            ((ClaimsIdentity)context.Principal.Identity!).AddClaim(new Claim(SuiteTokenStore.SessionClaim, tokens.Add(user.Id, pending)));
+            ((ClaimsIdentity)context.Principal.Identity!).AddClaim(new Claim(SuiteTokenStore.SessionClaim, tokens.Add(user.Id, pending, providerSession, identity.Subject)));
         }
     }
 

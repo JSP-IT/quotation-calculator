@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using QuotationCalculator.Web.Auth;
 using QuotationCalculator.Web.Data;
+using QuotationCalculator.Web.Suite;
 
 namespace QuotationCalculator.Web.Services;
 
@@ -106,6 +108,19 @@ public sealed class UserService(IDbContextFactory<AppDbContext> dbFactory, IPass
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, ct);
         return user is { IsActive: true } && user.SecurityStamp == stamp ? user : null;
+    }
+
+    /// <summary>The same for a signed-in person, and null also when the single sign-on provider has ended the session.</summary>
+    public async Task<AppUser?> ValidateSessionAsync(ClaimsPrincipal principal, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+        if (principal.UserId() is not { } id || await ValidateSessionAsync(id, principal.FindFirstValue(AppClaims.SecurityStamp), ct) is not { } user)
+        {
+            return null;
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await BackchannelLogout.HasEndedAsync(db, principal, ct) ? null : user;
     }
 
     public async Task<AppUser?> FindAsync(int userId, CancellationToken ct = default)

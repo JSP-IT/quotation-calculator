@@ -8,7 +8,8 @@ using QuotationCalculator.Web.Suite;
 namespace QuotationCalculator.Web.Auth;
 
 /// <summary>
-/// Signs out cookies whose user was deactivated or whose password or role changed, and discards the session's tokens
+/// Signs out cookies whose user was deactivated, whose password or role changed or whose session the single sign-on
+/// provider has ended, and discards the session's tokens
 /// for the other apps of the suite.
 /// </summary>
 public sealed class CookieSessionEvents(UserService users, SuiteTokenStore tokens) : CookieAuthenticationEvents
@@ -16,8 +17,8 @@ public sealed class CookieSessionEvents(UserService users, SuiteTokenStore token
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
         var principal = context.Principal;
-        var id = principal?.UserId();
-        if (id is null || await users.ValidateSessionAsync(id.Value, principal!.FindFirst(AppClaims.SecurityStamp)?.Value) is null)
+        BackchannelLogout.NameSession(principal, context.Properties);
+        if (principal is null || await users.ValidateSessionAsync(principal) is null)
         {
             tokens.Remove(principal);
             context.RejectPrincipal();
@@ -35,15 +36,9 @@ public sealed class RevalidatingAuthStateProvider(ILoggerFactory loggerFactory, 
     protected override async Task<bool> ValidateAuthenticationStateAsync(AuthenticationState authenticationState, CancellationToken cancellationToken)
     {
         var principal = authenticationState.User;
-        var id = principal.UserId();
-        if (id is null)
-        {
-            return false;
-        }
-
         await using var scope = scopeFactory.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserService>();
-        if (await users.ValidateSessionAsync(id.Value, principal.FindFirst(AppClaims.SecurityStamp)?.Value, cancellationToken) is null)
+        if (await users.ValidateSessionAsync(principal, cancellationToken) is null)
         {
             tokens.Remove(principal);
             return false;

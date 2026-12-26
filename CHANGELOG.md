@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Security
+
+- **Signing out of JSP-IT Business Suite signs out here too.** Before, the app stayed signed in until its own session
+  expired, so on a shared computer the next person got in. Now the sign-in service tells the app when a person signs out
+  in the suite or in another app of it, or when an administrator ends their sessions there. The sessions of that browser end at
+  once, and a page that is open within a minute. Other browsers, and sessions that started with a password, go on. The
+  client at the sign-in service needs the new back-channel logout address; see the README.
+
 ### Added
 
 - **Isolated mode**: with `ISOLATED_MODE=true` the app opens no outbound connections at all. It wins over the other

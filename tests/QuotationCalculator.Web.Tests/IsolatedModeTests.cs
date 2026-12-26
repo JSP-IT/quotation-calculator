@@ -79,6 +79,8 @@ public sealed class IsolatedModeTests
             Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(Page(path), Ct)).StatusCode);
         }
 
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.PostAsync(Page(BackchannelLogout.Path), null, Ct)).StatusCode);
+
         // The log has the names of the ignored settings, never their values.
         var ignored = Assert.Single(log.All, l => l.StartsWith("Isolated mode", StringComparison.Ordinal));
         Assert.Contains("OIDC_ISSUER", ignored, StringComparison.Ordinal);

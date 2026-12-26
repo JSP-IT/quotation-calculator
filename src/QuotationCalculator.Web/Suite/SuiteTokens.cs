@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using QuotationCalculator.Web.Auth;
+using QuotationCalculator.Web.Data;
 
 namespace QuotationCalculator.Web.Suite;
 
@@ -85,13 +86,16 @@ public sealed partial class SuiteTokenStore(TimeProvider clock, SuiteSettings su
     /// <summary>The number of sessions with tokens, for tests and diagnostics.</summary>
     public int Count => sessions.Count;
 
-    /// <summary>Keeps the tokens of a new session and returns its random id for the session cookie.</summary>
-    public string Add(int userId, SuiteTokenSet tokens)
+    /// <summary>
+    /// Keeps the tokens of a new session and returns its random id for the session cookie. The provider's session and
+    /// subject are for <see cref="RemoveEnded"/>.
+    /// </summary>
+    public string Add(int userId, SuiteTokenSet tokens, string? providerSession = null, string? subject = null)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         Sweep();
         var id = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
-        sessions[id] = new Entry(userId, tokens, clock.GetUtcNow());
+        sessions[id] = new Entry(userId, tokens, clock.GetUtcNow()) { ProviderSession = providerSession, Subject = subject };
         return id;
     }
 
@@ -101,6 +105,19 @@ public sealed partial class SuiteTokenStore(TimeProvider clock, SuiteSettings su
         if (!string.IsNullOrEmpty(sessionId))
         {
             sessions.TryRemove(sessionId, out _);
+        }
+    }
+
+    /// <summary>Discards the tokens of the sessions that the provider has ended.</summary>
+    public void RemoveEnded(EndedSession ended)
+    {
+        ArgumentNullException.ThrowIfNull(ended);
+        foreach (var (id, entry) in sessions)
+        {
+            if (ended.SessionId is null ? entry.Subject == ended.Subject : entry.ProviderSession == ended.SessionId)
+            {
+                sessions.TryRemove(id, out _);
+            }
         }
     }
 
@@ -284,6 +301,10 @@ public sealed partial class SuiteTokenStore(TimeProvider clock, SuiteSettings su
     private sealed class Entry(int userId, SuiteTokenSet tokens, DateTimeOffset now)
     {
         public int UserId { get; } = userId;
+
+        public string? ProviderSession { get; init; }
+
+        public string? Subject { get; init; }
 
         public SuiteTokenSet Tokens { get; set; } = tokens;
 
