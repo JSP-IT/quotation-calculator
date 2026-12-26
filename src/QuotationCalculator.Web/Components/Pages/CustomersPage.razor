@@ -112,7 +112,7 @@ else
                 @foreach (var c in list)
                 {
                     <tr>
-                        <th scope="row">@c.Name @if (c.BusinessId.Length > 0) { <span class="muted small">@c.BusinessId</span> }</th>
+                        <th scope="row">@c.Name @if (c.BusinessId.Length > 0) { @(" ")<span class="muted small">@c.BusinessId</span> }</th>
                         <td>@c.ContactPerson</td>
                         <td>@c.Email</td>
                         <td>@c.Phone</td>

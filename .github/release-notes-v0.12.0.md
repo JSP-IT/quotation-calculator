@@ -21,6 +21,7 @@ Quotation Calculator 0.12.0 fits Business Suite 0.19.0: one language and one sig
 ## Fixed
 
 - **The app follows the language chosen in Business Suite**, and the suite follows the language chosen in the app. An app opened from the suite's dashboard shows its first page in the language of the dashboard, a page opened from a bookmark changes to it, and FI/EN here changes the language of the whole suite. A page on which you have already typed something is not loaded again: the next page is in the new language.
+- The customer list has a space between the customer's name and business ID, and the Finnish heading of the unit cost no longer covers the next one.
 
 ## Upgrading
 

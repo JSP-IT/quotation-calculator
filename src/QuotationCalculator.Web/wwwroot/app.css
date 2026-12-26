@@ -318,7 +318,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .line-top .kind { flex: 0 0 9.5rem; }
 .line-actions { display: flex; gap: .3rem; flex: none; margin-bottom: .1rem; }
 /* Quantity, unit, unit cost, pricing, value, discount, VAT. */
-.line-fields { display: grid; grid-template-columns: .8fr .7fr 1fr 1.35fr 1fr .8fr 1.35fr; gap: .6rem; margin-top: .6rem; }
+.line-fields { display: grid; grid-template-columns: .75fr .7fr 1.25fr 1.2fr 1fr .8fr 1.35fr; gap: .6rem; margin-top: .6rem; }
 @media (max-width: 1320px) { .line-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
     .line-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }

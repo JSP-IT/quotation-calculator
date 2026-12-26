@@ -47,6 +47,8 @@ All notable changes to this project are documented in this file. The format is b
   app opened from the suite's dashboard shows its first page in the language of the dashboard, a page opened from a
   bookmark changes to it, and FI/EN here changes the language of the whole suite. A page on which you have
   already typed something is not loaded again: the next page is in the new language.
+- The customer list has a space between the customer's name and business ID, and the Finnish heading of the unit cost
+  no longer covers the next one.
 
 ## [0.11.2] - 2026-12-26
 
