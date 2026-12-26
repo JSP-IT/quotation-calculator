@@ -95,7 +95,7 @@ public static class SuiteDemoData
 
         // Colleagues: inactive, without a password or a single sign-on subject.
         var colleagues = new List<AppUser?>();
-        foreach (var name in new[] { "Maija Virtanen", "Juha Nieminen", "Laura Korhonen" })
+        foreach (var name in new[] { "Maija Virtanen", "Juha Nieminen", "Anna Mäkinen" })
         {
             var email = Email(name);
             if (await db.Users.AnyAsync(u => u.Email == email, ct))
