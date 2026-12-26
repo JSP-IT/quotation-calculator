@@ -342,7 +342,7 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
 | `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
 | `AUTH_LOCAL_LOGIN` | `true` | `false` turns off password sign-in, the setup page and user and password management when single sign-on is on. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the header. With single sign-on, the header also gets the suite bar; see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite). |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked first in the header at every screen width. With single sign-on, the header also gets the suite bar; see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite). |
 | `SUITE_INTERNAL_URL` | (`SUITE_URL`) | The dashboard's internal address for the suite bar's calls from the server, for example `http://portal:8080`. |
 | `SUITE_CATALOG_URL` | – | Internal base URL of Price List Builder, for example `http://pricelists:8080`. With single sign-on on, the quotation editor offers **Add from price list**. Empty: no button. See [Products from price lists](#products-from-price-lists). |
 | `SUITE_CONTRACT_URL` | – | Internal base URL of Contract Reminder, for example `http://contracts:8080`. With single sign-on on, an accepted quotation offers **Make a contract draft**. Empty: no button. See [Contracts from accepted quotations](#contracts-from-accepted-quotations). |
@@ -449,7 +449,7 @@ Business Suite 0.11.0 or later):
   back, and a bad value gives 400; at most 100 items, newest first. Every user sees every quotation, but only the
   person who made a quotation is notified about it. The tokens and errors are as for the summary. The dashboard
   keeps what has been read or dismissed.
-- **Suite bar.** Next to the link back to the dashboard the top bar shows a bell with the number of unread
+- **Suite bar.** The top bar shows a bell with the number of unread
   notifications; it opens the dashboard's notification panel. The administrators' messages appear as notices under
   the top bar, with *Read more* and *Dismiss*, which hides the message in every app. The application asks the
   dashboard from its server after the page has appeared (`SUITE_INTERNAL_URL`, or `SUITE_URL` without it), with the

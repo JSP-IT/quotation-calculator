@@ -11,7 +11,11 @@
         </button>
         @if (Suite.SuiteUrl.Length > 0)
         {
-            <a class="suite-link" href="@(Suite.SuiteUrl + "/")">@L["sso.suiteLink"]</a>
+            <a class="suite-link" href="@(Suite.SuiteUrl + "/")" aria-label="@L["sso.suiteLink"]">
+                <span aria-hidden="true">←</span>
+                <span class="suite-link-full">@L["sso.suiteLink"]</span>
+                <span class="suite-link-short">@L["sso.suiteLinkShort"]</span>
+            </a>
             <SectionOutlet SectionName="@SuiteBar.BellSection" />
         }
         <a class="brand" href="">
@@ -32,7 +36,7 @@
             </div>
             <AuthorizeView>
                 <a class="user-link" href="account" title="@L["nav.account"]">@context.User.Identity?.Name</a>
-                <form method="post" action="account/logout">
+                <form class="topbar-logout" method="post" action="account/logout">
                     <AntiforgeryToken />
                     <button type="submit" class="button ghost small">@L["nav.signOut"]</button>
                 </form>
@@ -52,6 +56,16 @@
             <div class="nav-section">@L["nav.admin"]</div>
             <NavLink href="settings">@L["nav.settings"]</NavLink>
             <NavLink href="users">@L["nav.users"]</NavLink>
+        </AuthorizeView>
+        @* On small screens the account page and signing out are here, because the top bar has no room for them. *@
+        <AuthorizeView>
+            <div class="sidebar-account">
+                <NavLink href="account">@L["nav.account"]</NavLink>
+                <form method="post" action="account/logout">
+                    <AntiforgeryToken />
+                    <button type="submit" class="button ghost small">@L["nav.signOut"]</button>
+                </form>
+            </div>
         </AuthorizeView>
     </nav>
     <main id="main" tabindex="-1">

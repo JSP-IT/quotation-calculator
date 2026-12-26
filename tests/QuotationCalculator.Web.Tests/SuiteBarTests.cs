@@ -403,7 +403,7 @@ public sealed class SuiteBarTests : IClassFixture<SuiteBarFixture>
 
         Assert.False(app.Services.GetRequiredService<SuiteBarClient>().Enabled);
         Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync(new Uri(SuiteBarClient.Path, UriKind.Relative), Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri("/quotes", UriKind.Relative), Ct)).StatusCode);
+        Assert.DoesNotContain("suite-link", await client.GetStringAsync(new Uri("/quotes", UriKind.Relative), Ct), StringComparison.Ordinal);
         Assert.Empty(dashboard.Requests);
     }
 }

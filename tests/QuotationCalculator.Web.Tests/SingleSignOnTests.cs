@@ -482,8 +482,12 @@ public sealed class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFixture<Ss
         Assert.Contains("Käyttäjät lisätään ja poistetaan kertakirjautumispalvelussa.", users, StringComparison.Ordinal);
         Assert.Contains("Kertakirjautuminen määrää roolin", users, StringComparison.Ordinal);
 
-        // The header links back to the suite.
-        Assert.Contains("href=\"http://suite.example.test/\"", users, StringComparison.Ordinal);
+        // The header links back to the suite, before the app's name and only once: it is not hidden in a menu.
+        var header = users[users.IndexOf("<header class=\"topbar\"", StringComparison.Ordinal)..users.IndexOf("</header>", StringComparison.Ordinal)];
+        const string Link = "<a class=\"suite-link\" href=\"http://suite.example.test/\" aria-label=\"JSP-IT Business Suite\">";
+        Assert.Contains(Link, header, StringComparison.Ordinal);
+        Assert.True(header.IndexOf(Link, StringComparison.Ordinal) < header.IndexOf("class=\"brand\"", StringComparison.Ordinal));
+        Assert.Equal(2, users.Split("href=\"http://suite.example.test/\"").Length);
     }
 
     [Fact]
