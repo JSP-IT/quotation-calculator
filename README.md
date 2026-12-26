@@ -24,6 +24,8 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [Usage](#usage)
+- [Operating Modes and Deployment Options](#operating-modes-and-deployment-options)
+- [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications)
 - [Calculation rules](#calculation-rules)
 - [Configuration](#configuration)
 - [Roles and permissions](#roles-and-permissions)
@@ -177,6 +179,121 @@ to a running installation and remove again.
 
 Numbers can be typed with a comma or a dot as the decimal separator.
 
+## Operating Modes and Deployment Options
+
+Quotation Calculator works on its own: it needs no other JSP-IT application, no single sign-on and no service on the
+internet. By default it runs as a server with its own user accounts.
+
+| Mode | Support | In this app |
+| --- | --- | --- |
+| Standalone | Supported | The default. Customers, quotations, pricing and the PDF are all in this one application. |
+| Server | Supported | The only way it runs. Everyone who makes quotations shares the same customers and quotations. |
+| Local | Not supported | Quotations are never kept in the browser. On one's own computer it still runs as a server. |
+| Offline | Not supported | The editor needs a live connection to the server, which calculates the prices. |
+| Isolated | Supported **from the next release** | `ISOLATED_MODE=true`: no connection leaves the application. Single sign-on and the suite features are off; pricing, customers and the PDF work as usual. |
+| Headless | Not supported | There is no command-line tool; a quotation is made in the browser. |
+| Suite-integrated | Supported | Single sign-on, the dashboard's views and bell, products from price lists, contract drafts, shared customers and expected income. |
+
+| | |
+| --- | --- |
+| Needs a server | Yes: a container, or the ASP.NET Core Runtime 10 on Linux, Windows or macOS |
+| Internet | Not needed to run; only for downloading the application, or when you set a provider that is there |
+| Local network | Browsers must reach the server; the server must reach the provider and other applications only when they are set |
+| Sign-in | Own accounts with a password, [single sign-on](#single-sign-on-and-jsp-it-business-suite), or both |
+| Where the data is | SQLite file `quotations.db` in the data directory (`/data` in the `quotation-data` volume). Other databases are not supported |
+| Data this app owns | Quotations with their rows and scenarios, customers, company details, VAT rates and pricing defaults |
+| Synchronization | None. Products and customers are copied once; a draft can tell that a price has changed since |
+| Backup and restore | [Archive the data directory](#backup-and-restore) |
+
+### When something is not available
+
+| Away | What happens |
+| --- | --- |
+| The application's server | Nobody can use the application: the server draws the pages. A browser that loses the connection says so and tries to connect again; what was typed but not saved can be lost. |
+| The single sign-on provider | Nobody can start a new single sign-on session. Sessions that are open go on, and password sign-in works unless `AUTH_LOCAL_LOGIN=false`. |
+| The suite's dashboard | No bell and no administrators' messages, and the link to the dashboard does not open. Everything else works. |
+| Price List Builder | No products can be added from it, and price changes are not checked. Rows are typed by hand; earlier rows keep their prices. |
+| Contract Reminder | No contract draft is made and no customer is found there. The quotation stays accepted, and the button can be pressed again later. |
+| Cashflow Planner | Nothing changes here: it only reads. |
+
+### Examples
+
+**Alone, for one company.** `docker compose up -d --build`, create the administrator and fill in the company details.
+Quotations go to customers as PDF files that you send yourself, so no mail server is needed.
+
+**In JSP-IT Business Suite.** The suite's Compose file sets everything. With your own provider and Price List Builder,
+put the settings in a `docker-compose.override.yml` next to `docker-compose.yml`, which Docker Compose reads by itself:
+
+```yaml
+services:
+  quotation-calculator:
+    environment:
+      PUBLIC_URL: https://quotes.example.com
+      OIDC_ISSUER: https://auth.example.com/realms/jsp-suite
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      SUITE_CATALOG_URL: http://pricelists:8080
+```
+
+**Isolated: no connections out, also when settings are left behind.**
+
+```bash
+ISOLATED_MODE=true docker compose up -d
+```
+
+
+The log names the settings that are ignored, never their values. Administrators see the badge *Isolated* on every page
+and the reason in the settings. People sign in with the application's own passwords, also when
+`AUTH_LOCAL_LOGIN=false`. If everybody has used single sign-on and no administrator has a password, the sign-in page
+leads to the setup page, which asks for a code from the server's log (`docker compose logs`). Give the administrator's
+email address there: the person gets a password, keeps their data, and can give the others a password under **Users**.
+The code changes at every start, and the page closes when an administrator can sign in.
+
+**Limitations.** One company per installation, with SQLite only. The application sends no email. Isolated mode is about
+the server's own connections: a person can still open a link that leads elsewhere. How the modes work in the whole
+suite: [Operating modes](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/operating-modes.md).
+
+## Integrations with other JSP-IT applications
+
+Every integration is optional, and Quotation Calculator works fully without them.
+
+| Application | Integration | Data exchanged | Requirements |
+| --- | --- | --- | --- |
+| [Price List Builder](https://github.com/JSP-IT/price-list-builder) | [Products for the rows of a quotation](#products-from-price-lists) | In: products, units and prices. Out: only the search words and the ids of the products to check | Single sign-on and `SUITE_CATALOG_URL` here |
+| [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Makes a contract draft from an accepted quotation](#contracts-from-accepted-quotations) | Out: the title, number, customer, dates, total without VAT and a link. In: the draft's link | Single sign-on and `SUITE_CONTRACT_URL` here |
+| Contract Reminder | [Finds a new customer's details](#customers-from-other-apps) | In: the partner's name, business id, contact person, email, phone and address | Single sign-on and `SUITE_DIRECTORY_URL` here |
+| Contract Reminder, [JSP-Timesheet](https://github.com/JSP-IT/timesheet) | Find a customer of this application | Out: the same details of the customers here | Single sign-on here; `SUITE_DIRECTORY_URL` in the other app |
+| [Cashflow Planner](https://github.com/JSP-IT/cashflow-planner) | [Expected income in the forecast](#expected-income-in-cashflow-planner) | Out: sent and accepted quotations with their amounts and dates | Single sign-on here; `SUITE_CASHFLOW_URLS` in Cashflow Planner |
+| [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Show when quotations expire | Out: the last days of validity of sent quotations | Single sign-on here; `SUITE_AGENDA_URLS` in the other app |
+| [Dashboard of the suite](https://github.com/JSP-IT/jsp-business-suite) | Summary, "Today", bell, example data, moving to another installation | Out: numbers, events and notifications of quotations, and an administrator's export. In: example data and an import | Single sign-on and `PUBLIC_URL` here |
+| Dashboard of the suite | [Bell and administrators' messages](#notifications-and-messages-in-the-suite) in the top bar | In: the number of unread notifications and the messages. Out: a dismissed message | Single sign-on and `SUITE_URL` here |
+| Customers, without any application | PDF in Finnish or English | Out: the quotation | None |
+
+- **From price list to contract.** You quote the renovation of a club room: the flooring and paint come from the price
+  list in Price List Builder with their current prices, and the hours you type yourself. The customer accepts, and *Make a
+  contract draft* takes the total and the customer to Contract Reminder, where you add the notice period.
+- **A customer only once.** The housing company is already a partner in Contract Reminder. Find it when you add the
+  customer, and the address and contact person are filled in. It is a copy: a later change there does not change it here.
+- **What is coming in.** Cashflow Planner shows the quotations that wait for an answer and those accepted as expected
+  income. A quotation that has become a contract is left out, so that it is not counted twice.
+
+**Setting up.** [Single sign-on](#single-sign-on-and-jsp-it-business-suite) first, then the addresses in
+[Configuration](#configuration). A feature without its address is hidden. In JSP-IT Business Suite all is set for you.
+
+**Sign-in and roles.** Calls are made with the signed-in person's own access token, so each application applies the role
+that the person has there. Callers need the role `user` or `admin` here.
+
+**Who owns the data.** Quotations and customers belong to Quotation Calculator, products and list prices to Price List
+Builder, and contracts and partners to Contract Reminder. A copy keeps a link or id of where it came from. There is no
+shared database and no two-way synchronization.
+
+**When the other end is away or isolated.** Nothing is lost: see
+[When something is not available](#when-something-is-not-available). Pressing *Make a contract draft* again gives the
+same draft, never a second one. When this application is isolated, the buttons for the other applications are hidden,
+saved links and prices stay, and the other applications say that they cannot reach Quotation Calculator.
+
+**Limitations.** A price that changes in the price list never changes a quotation by itself, and the signed contract is
+not reported back here. Who uses whom in the whole suite: [App connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
+
 ## Calculation rules
 
 All figures use exact decimal arithmetic and are rounded to the currency's minor unit (cents for EUR) at fixed
@@ -219,6 +336,7 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `QuotationCalculator__ForwardedHeaders` | `false` | Trust `X-Forwarded-For` and `X-Forwarded-Proto` from a reverse proxy. Enable only behind a proxy that sets them. |
 | `ASPNETCORE_URLS` | `http://+:8080` in Docker | Address and port to listen on. |
 | `PUBLIC_URL` | – | The address people use, for example `https://quotes.example.com`. Needed with `OIDC_ISSUER`: the sign-in redirect address and the summary links are built from it. |
+| `ISOLATED_MODE` | `false` | `true`: the application opens no outbound connections at all, whatever the other settings say (single sign-on and the suite features are off). Any other value than `true` or `false` stops the start. See [Operating Modes](#operating-modes-and-deployment-options). |
 | `OIDC_ISSUER` | – | Single sign-on provider, for example `https://auth.example.com/realms/jsp-suite`. Turns single sign-on on; needs `PUBLIC_URL`. See [Single sign-on](#single-sign-on-and-jsp-it-business-suite). |
 | `OIDC_CLIENT_ID` | `quotation-calculator` | The application's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret (or `OIDC_CLIENT_SECRET_FILE`, a file that holds it). |
@@ -533,7 +651,9 @@ tests/
 - Every amount, quantity and percentage is validated on the server, and logos must be real PNG or JPEG images.
 - The suite export holds all the company's data but no passwords, security stamps or single sign-on subjects; only
   administrators can export or import, and an import goes only into an empty application.
-- The data directory is readable by the application user only. Nothing is sent to external services.
+- The data directory is readable by the application user only. Nothing is sent to
+  external services: the server calls only the single sign-on provider and the applications that you have set, and
+  nothing at all in [isolated mode](#operating-modes-and-deployment-options).
 
 See [SECURITY.md](SECURITY.md) for deployment recommendations and how to report a vulnerability.
 
