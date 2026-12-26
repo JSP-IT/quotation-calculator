@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-26
+
+### Fixed
+
+- When a person opened the dashboard of Business Suite for the very first time, the dashboard could show an error for Quotation Calculator, because several requests
+  tried to add the same new user at once. Now one of them adds the user and the others use it.
+
 ## [0.12.0] - 2026-12-26
 
 ### Security
@@ -343,7 +350,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.0...v0.11.1
