@@ -138,6 +138,21 @@ public sealed class UserService(IDbContextFactory<AppDbContext> dbFactory, IPass
     public async Task<SsoLinkResult> LinkSingleSignOnAsync(string subject, string email, bool emailVerified, string? name, UserRole role,
         bool signIn, CancellationToken ct = default)
     {
+        try
+        {
+            return await LinkOnceAsync(subject, email, emailVerified, name, role, signIn, ct);
+        }
+        catch (DbUpdateException)
+        {
+            // The dashboard asks for several things at once, so a new person's first requests may all try to add the
+            // user. The others find the user that the first one added.
+            return await LinkOnceAsync(subject, email, emailVerified, name, role, signIn, ct);
+        }
+    }
+
+    private async Task<SsoLinkResult> LinkOnceAsync(string subject, string email, bool emailVerified, string? name, UserRole role,
+        bool signIn, CancellationToken ct)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
         email = Normalize(email);
         ArgumentException.ThrowIfNullOrEmpty(email);
@@ -160,18 +175,19 @@ public sealed class UserService(IDbContextFactory<AppDbContext> dbFactory, IPass
         }
         else
         {
+            // A request at the same moment may have added or linked this very person since the question above.
             user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, ct);
             if (user is null)
             {
                 user = new AppUser { Email = email, OidcSubject = subject, Role = role, CreatedAt = now };
                 db.Users.Add(user);
             }
-            else if (user.OidcSubject is not null || user.IsDemo)
+            else if (user.IsDemo || (user.OidcSubject is not null && user.OidcSubject != subject))
             {
                 // A demo user of the suite's example data is never a real person.
                 return new(SsoLinkOutcome.EmailLinkedToOther, null);
             }
-            else if (!emailVerified)
+            else if (user.OidcSubject is null && !emailVerified)
             {
                 return new(SsoLinkOutcome.EmailUnverified, null);
             }
