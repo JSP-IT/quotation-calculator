@@ -236,6 +236,17 @@ public sealed class SuiteDemoTests(SuiteDemoFixture fixture) : IClassFixture<Sui
             Assert.True(await db.Quotations.CountAsync(q => q.IsDemo && q.CreatedById == caller.Id, Ct) >= 5);
         }
 
+        // The example data of other apps can link to the quotation for the club room.
+        foreach (var (language, title) in new[] { ("en", "Club room renovation"), ("fi", "Kerhohuoneen remontti") })
+        {
+            var posted = (await DemoAsync(HttpMethod.Post, language: language)).GetProperty("records");
+            await using var db = Db();
+            var quote = await db.Quotations.SingleAsync(q => q.IsDemo && q.Title == title, Ct);
+            Assert.Equal(QuoteStatus.Accepted, quote.Status);
+            Assert.Equal($"{FakeOidcProvider.PublicUrl}/quotes/{quote.Id}", posted.GetProperty("quotation-clubroom").GetString());
+            Assert.Equal(posted.GetRawText(), (await DemoAsync(HttpMethod.Get)).GetProperty("records").GetRawText());
+        }
+
         // POST again: still one set.
         var second = await DemoAsync(HttpMethod.Post);
         Assert.Equal(items, second.GetProperty("items").GetInt32());
@@ -257,6 +268,7 @@ public sealed class SuiteDemoTests(SuiteDemoFixture fixture) : IClassFixture<Sui
         var deleted = await DemoAsync(HttpMethod.Delete);
         Assert.Equal((false, 0), (deleted.GetProperty("present").GetBoolean(), deleted.GetProperty("items").GetInt32()));
         Assert.False((await DemoAsync(HttpMethod.Get)).GetProperty("present").GetBoolean());
+        Assert.False(deleted.TryGetProperty("records", out _));
         await using (var db = Db())
         {
             Assert.Equal(0, await DemoRowsAsync(db));

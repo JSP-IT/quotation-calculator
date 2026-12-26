@@ -37,6 +37,7 @@ builder.Services.AddDataProtection()
 
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<UserService>();
+builder.Services.AddSingleton<SetupCode>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<QuoteService>();
@@ -47,6 +48,8 @@ builder.Services.AddScoped<PriceListCatalog>();
 builder.Services.AddScoped<ContractReminderDrafts>();
 builder.Services.AddScoped<SuiteDirectoryLookup>();
 builder.Services.AddSingleton<SuiteBarClient>();
+// Every HTTP client goes through the gate, which refuses in isolated mode.
+builder.Services.ConfigureHttpClientDefaults(c => c.AddHttpMessageHandler(() => new OutboundGate(suite)));
 // Calls to the other apps of the suite and to the dashboard's suite bar: no redirects (they would carry the person's token elsewhere) and no cookies.
 builder.Services.AddHttpClient(PriceListCatalog.HttpClientName, c => c.Timeout = SuiteTokenStore.CallTimeout)
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
@@ -119,6 +122,16 @@ builder.Services.AddRazorComponents()
 var app = builder.Build();
 
 await DatabaseInitializer.InitializeAsync(app.Services, options.SeedDemoData, options.DemoDataLanguage);
+
+if (suite.Isolated)
+{
+    SetupCode.LogIsolated(app.Logger, suite.Ignored.Count > 0 ? string.Join(", ", suite.Ignored) : "none");
+    await using var scope = app.Services.CreateAsyncScope();
+    if (await scope.ServiceProvider.GetRequiredService<UserService>().SetupStateAsync(isolated: true) == SetupState.Code)
+    {
+        SetupCode.LogCode(app.Logger, app.Services.GetRequiredService<SetupCode>().Value);
+    }
+}
 
 if (options.ForwardedHeaders)
 {

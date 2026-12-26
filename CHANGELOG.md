@@ -6,6 +6,34 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Security
+
+- **Signing out of JSP-IT Business Suite signs out here too.** Before, the app stayed signed in until its own session
+  expired, so on a shared computer the next person got in. Now the sign-in service tells the app when a person signs out
+  in the suite or in another app of it, or when an administrator ends their sessions there. The sessions of that browser end at
+  once, and a page that is open within a minute. Other browsers, and sessions that started with a password, go on. The
+  client at the sign-in service needs the new back-channel logout address; see the README.
+
+### Added
+
+- **Isolated mode**: with `ISOLATED_MODE=true` the app opens no outbound connections at all. It wins over the other
+  settings: single sign-on and every suite feature are off, and people sign in with the app's own passwords. The log names the settings that are
+  ignored, and administrators see a badge on every page and the reason in the settings. If everybody has used single
+  sign-on, the setup page gives an administrator a password with a code from the server's log.
+- The example data that JSP-IT Business Suite adds tells the suite the address of the accepted club room quotation, so
+  that the example data of other apps, such as the contract draft made from it, can link to it.
+
+### Changed
+
+- The link back to JSP-IT Business Suite is shorter on small screens, and the header fits the screen of a phone: the
+  account page and signing out are in the menu there.
+- The dashboard's lists no longer make the page wider than the screen, and on a phone a quotation's status and amount
+  no longer cover the customer's name.
+- "Today" on the suite's dashboard shows an expired quotation without an answer as overdue, with a title that says so,
+  as the *Sent, expired* view of the quotation list does. A quotation is marked as a warning when it expires within
+  7 days, as the dashboard's number counts, and no longer weeks before.
+- The dashboard can show only your own quotations: each one tells whether you made it.
+
 ## [0.11.2] - 2026-12-26
 
 ### Changed

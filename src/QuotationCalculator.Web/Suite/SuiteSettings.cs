@@ -4,12 +4,28 @@ namespace QuotationCalculator.Web.Suite;
 /// Single sign-on and JSP-IT Business Suite settings (integration contract 1). They are plain configuration keys, so
 /// the environment variables have the same names as in every other app of the suite: OIDC_ISSUER, OIDC_CLIENT_ID,
 /// OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE), OIDC_PROVIDER_NAME, AUTH_LOCAL_LOGIN, SUITE_URL, SUITE_INTERNAL_URL,
-/// PUBLIC_URL, SUITE_CATALOG_URL, SUITE_CONTRACT_URL and SUITE_DIRECTORY_URL.
+/// PUBLIC_URL, SUITE_CATALOG_URL, SUITE_CONTRACT_URL, SUITE_DIRECTORY_URL and ISOLATED_MODE.
 /// </summary>
 public sealed class SuiteSettings
 {
     /// <summary>The client id at the provider when OIDC_CLIENT_ID is not set: the repository name.</summary>
     public const string DefaultClientId = "quotation-calculator";
+
+    /// <summary>The settings that isolated mode ignores, for the note in the log.</summary>
+    private static readonly string[] Outbound =
+    [
+        "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_PROVIDER_NAME",
+        "SUITE_URL", "SUITE_INTERNAL_URL", "SUITE_CATALOG_URL", "SUITE_CONTRACT_URL", "SUITE_DIRECTORY_URL",
+    ];
+
+    /// <summary>
+    /// ISOLATED_MODE: the app opens no outbound connections at all and works with its own accounts. It wins over every
+    /// setting that would connect out: those are then read as empty.
+    /// </summary>
+    public bool Isolated { get; init; }
+
+    /// <summary>The names of the settings that were given but are ignored in isolated mode.</summary>
+    public IReadOnlyList<string> Ignored { get; init; } = [];
 
     /// <summary>The issuer URL without a trailing slash, or empty when single sign-on is off.</summary>
     public string Issuer { get; init; } = string.Empty;
@@ -93,6 +109,25 @@ public sealed class SuiteSettings
         ArgumentNullException.ThrowIfNull(configuration);
         string Get(string key) => configuration[key]?.Trim() ?? string.Empty;
         var errors = new List<string>();
+
+        // A typing error stops the start, so that it never leaves an installation connecting out.
+        var isolated = false;
+        var isolatedText = Get("ISOLATED_MODE");
+        if (isolatedText.Length > 0 && !bool.TryParse(isolatedText, out isolated))
+        {
+            errors.Add("ISOLATED_MODE must be true or false");
+        }
+
+        if (isolated)
+        {
+            var ignored = Outbound.Where(k => Get(k).Length > 0).ToList();
+            if (bool.TryParse(Get("AUTH_LOCAL_LOGIN"), out var passwords) && !passwords)
+            {
+                ignored.Add("AUTH_LOCAL_LOGIN");
+            }
+
+            return new SuiteSettings { Isolated = true, Ignored = ignored, PublicUrl = Get("PUBLIC_URL").TrimEnd('/') };
+        }
 
         var secret = Get("OIDC_CLIENT_SECRET");
         var secretFile = Get("OIDC_CLIENT_SECRET_FILE");

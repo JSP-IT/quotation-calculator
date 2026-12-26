@@ -20,7 +20,8 @@ public sealed record QuoteSummary(
     decimal TotalIncludingVat,
     decimal Profit,
     decimal? MarginPercent,
-    DateTimeOffset? StatusChangedAt = null)
+    DateTimeOffset? StatusChangedAt = null,
+    int? CreatedById = null)
 {
     /// <summary>A sent quotation whose validity has ended.</summary>
     public bool IsExpired(DateOnly today) => Status == QuoteStatus.Sent && ValidUntil < today;
@@ -79,7 +80,7 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         return await query
             .OrderByDescending(q => q.IssueDate).ThenByDescending(q => q.Id)
             .Select(q => new QuoteSummary(q.Id, q.Number, q.Title, q.Customer != null ? q.Customer.Name : null, q.Status, q.IssueDate,
-                q.ValidUntil, q.CurrencyCode, q.CurrencyDecimals, q.NetTotal, q.TotalIncludingVat, q.Profit, q.MarginPercent, q.StatusChangedAt))
+                q.ValidUntil, q.CurrencyCode, q.CurrencyDecimals, q.NetTotal, q.TotalIncludingVat, q.Profit, q.MarginPercent, q.StatusChangedAt, q.CreatedById))
             .ToListAsync(ct);
     }
 

@@ -55,6 +55,10 @@ could be triggered on purpose, and denial of service through a single request.
   cookie is `SameSite=Lax`, because the session starts on the provider's cross-site redirect back to the application. Each user has a security stamp
   that changes when their password, role or active state changes; sessions are checked against it on every request
   and every minute in the interactive editor, so they end promptly.
+  Signing out at the single sign-on provider ends the sessions that came from there (OpenID Connect Back-Channel Logout).
+  `POST /auth/oidc/backchannel-logout` needs no cookie, because the provider's signed logout token is the authorization:
+  its signature, issuer, audience, times and event are checked, and an ID token or an access token is refused. The body
+  is limited to 64 KB, and a token with an unknown key cannot make the application fetch the provider's keys repeatedly.
 - **Authorization:** roles (user, administrator) are checked on the server. Settings, branding, VAT rates and users
   are administrator-only. There is always at least one active administrator.
 - **CSRF:** every form carries an anti-forgery token, and cookies are `SameSite=Strict` (`Lax` with single sign-on,

@@ -12,6 +12,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Quotation> Quotations => Set<Quotation>();
     public DbSet<QuoteLine> QuoteLines => Set<QuoteLine>();
     public DbSet<QuoteScenario> QuoteScenarios => Set<QuoteScenario>();
+    public DbSet<EndedSession> EndedSessions => Set<EndedSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -64,6 +65,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(l => l.CatalogItemId).HasMaxLength(80);
         });
         modelBuilder.Entity<QuoteScenario>(e => e.Property(s => s.Name).HasMaxLength(100));
+
+        modelBuilder.Entity<EndedSession>(e =>
+        {
+            e.Property(s => s.SessionId).HasMaxLength(255);
+            e.Property(s => s.Subject).HasMaxLength(255);
+            e.HasIndex(s => s.SessionId);
+            e.HasIndex(s => s.Subject);
+        });
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

@@ -36,6 +36,7 @@ public static class ErrorCodes
     public const string PasswordTooLong = "password_too_long";
     public const string PasswordMismatch = "password_mismatch";
     public const string WrongPassword = "wrong_password";
+    public const string WrongCode = "wrong_code";
     public const string LastAdmin = "last_admin";
     public const string InUse = "in_use";
     public const string OutOfRange = "out_of_range";
