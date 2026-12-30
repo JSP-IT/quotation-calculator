@@ -1,0 +1,108 @@
+@*
+    On a saved customer that was copied from another app: asks that app for the record's current details and shows what is
+    different. The person decides: the details go to the form, and nothing is saved until the person saves it.
+*@
+@inject SuiteDirectoryLookup Directory
+
+<div class="source-check">
+    <button type="button" class="button small" @onclick="CompareAsync" disabled="@working">@(working ? L["source.comparing"] : L["source.compare"])</button>
+    <div role="status" aria-live="polite">
+        @if (record is { State: not DirectoryState.Ok } failed)
+        {
+            <DirectoryNote State="failed.State" OnRetry="CompareAsync" />
+        }
+        else if (record is { Entry: null })
+        {
+            <p>@L["source.gone", record.AppName]</p>
+        }
+        else if (record is { Entry: { } entry })
+        {
+            @if (entry.Id != Customer.SourceRef)
+            {
+                <p>@L["source.merged", record.AppName, entry.Name]</p>
+            }
+            @if (entry.Archived == true)
+            {
+                <p>@L["source.archived", record.AppName]</p>
+            }
+            @if (Changes(entry) is { Count: > 0 } changes)
+            {
+                <p>@L["source.changed", record.AppName]</p>
+                <dl class="source-changes">
+                    @foreach (var (field, before, now) in changes)
+                    {
+                        <div>
+                            <dt>@L["field." + field]</dt>
+                            <dd><span class="visually-hidden">@L["source.now"]</span> @(now.Length > 0 ? now : "–")</dd>
+                            <dd class="muted">@L["source.here", before.Length > 0 ? before : "–"]</dd>
+                        </div>
+                    }
+                </dl>
+            }
+            else
+            {
+                <p>@L["source.same", record.AppName]</p>
+            }
+            @if (Changes(entry).Count > 0 || entry.Id != Customer.SourceRef)
+            {
+                <button type="button" class="button small" @onclick="UseAsync">@L["directory.use"]</button>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The customer in the form, copied from another app with the record's id.</summary>
+    [Parameter, EditorRequired] public Customer Customer { get; set; } = default!;
+
+    /// <summary>Fills the form with the current details.</summary>
+    [Parameter] public EventCallback<DirectoryPick> OnUse { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private bool working;
+    private DirectoryRecord? record;
+
+    private async Task CompareAsync()
+    {
+        working = true;
+        record = null;
+        try
+        {
+            record = await Directory.FindAsync((await AuthState).User, Customer.SourceApp!, Customer.SourceRef!, CancellationToken.None);
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    private async Task UseAsync()
+    {
+        var pick = new DirectoryPick(record!.Entry!, Customer.SourceApp!, record.AppName);
+        record = null;
+        await OnUse.InvokeAsync(pick);
+    }
+
+    /// <summary>What would change in the form, by field name.</summary>
+    private List<(string Field, string Before, string Now)> Changes(DirectoryEntry entry)
+    {
+        var filled = new Customer { BillingAddress = Customer.BillingAddress ?? string.Empty };
+        CustomersPage.Fill(filled, entry);
+        return
+        [
+            .. new (string Field, string? Before, string Now)[]
+            {
+                (nameof(Customer.Name), Customer.Name, filled.Name),
+                (nameof(Customer.BusinessId), Customer.BusinessId, filled.BusinessId),
+                (nameof(Customer.ContactPerson), Customer.ContactPerson, filled.ContactPerson),
+                (nameof(Customer.Email), Customer.Email, filled.Email),
+                (nameof(Customer.Phone), Customer.Phone, filled.Phone),
+                (nameof(Customer.Address), Customer.Address, filled.Address),
+                (nameof(Customer.BillingAddress), Customer.BillingAddress, filled.BillingAddress),
+            }.Select(f => (f.Field, Before: Plain(f.Before), Now: Plain(f.Now))).Where(f => f.Before != f.Now),
+        ];
+    }
+
+    private static string Plain(string? text) => (text ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+}

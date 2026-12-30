@@ -1,0 +1,85 @@
+@* Why a project or an invoice draft was not made, and what the person can do. *@
+@inject NavigationManager Navigation
+
+<div class="alert alert-warning contract-note">
+    @if (Result.State == DraftState.SignIn)
+    {
+        <p>@L["draft.signIn"]</p>
+        <a class="button small" href="@SignInUrl" data-enhance-nav="false">@L["catalog.signInLink"]</a>
+    }
+    else if (Result.State == DraftState.AlreadyThere)
+    {
+        <p>@L[Kind + ".already"]</p>
+        @if (AlreadyRows.Count > 0)
+        {
+            <ul>
+                @foreach (var row in AlreadyRows)
+                {
+                    <li>@row</li>
+                }
+            </ul>
+        }
+        @if (Result.Existing is { Count: > 0 } existing)
+        {
+            <ul class="record-links">
+                @foreach (var record in existing)
+                {
+                    <li>
+                        <a href="@record.Url" target="_blank" rel="noopener noreferrer">@(record.Title.Length > 0 ? record.Title : record.Ref) <span class="visually-hidden">@L["contract.newTab"]</span><span aria-hidden="true">↗</span></a>
+                        @if (OnLink.HasDelegate)
+                        {
+                            <button type="button" class="button small" @onclick="() => OnLink.InvokeAsync(record)" disabled="@Working">@L["draft.link"]</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p>@L["draft.hidden"]</p>
+        }
+        <button type="button" class="button small" @onclick="() => OnRepeat.InvokeAsync()" disabled="@Working">@L[Kind + ".repeat"]</button>
+    }
+    else
+    {
+        <p>@L[Kind + ".state." + Result.State]</p>
+        @if (Result.Detail is { } detail)
+        {
+            <p>@detail</p>
+        }
+        @if (Result.State == DraftState.Unavailable)
+        {
+            <button type="button" class="button small" @onclick="() => OnRetry.InvokeAsync()" disabled="@Working">@L["catalog.retry"]</button>
+        }
+        else if (Result.State is DraftState.Changed or DraftState.NotAccepted)
+        {
+            <button type="button" class="button small" @onclick="() => OnReload.InvokeAsync()">@L["quotes.reload"]</button>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>"project" or "invoice": the first part of the text keys.</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = default!;
+
+    [Parameter, EditorRequired] public DraftResult Result { get; set; } = default!;
+
+    /// <summary>The descriptions of the rows that are on an invoice already.</summary>
+    [Parameter] public IReadOnlyList<string> AlreadyRows { get; set; } = [];
+
+    [Parameter] public bool Working { get; set; }
+
+    /// <summary>The same request once more.</summary>
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    /// <summary>The person wants another one, knowing what there is.</summary>
+    [Parameter] public EventCallback OnRepeat { get; set; }
+
+    /// <summary>Links the quotation to the record that is there already.</summary>
+    [Parameter] public EventCallback<DraftRecord> OnLink { get; set; }
+
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    /// <summary>Single sign-on, coming back to this page.</summary>
+    private string SignInUrl => SingleSignOn.LoginPath + "?next=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]);
+}

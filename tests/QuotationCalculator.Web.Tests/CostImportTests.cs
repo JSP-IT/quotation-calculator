@@ -234,6 +234,9 @@ public sealed class CostImportServiceTests : IAsyncLifetime
             var line = await db.Set<QuoteLine>().AsNoTracking().SingleAsync(Ct);
             Assert.Equal(("7", 7m), (line.Description, line.UnitCost));
             Assert.Null(line.CostSource);
+
+            // The row's own id is the id that it had when the column was added.
+            Assert.Equal(line.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), line.RowRef);
         }
         finally
         {

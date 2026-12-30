@@ -107,6 +107,10 @@ public sealed class Customer
     public string Email { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
     public string Address { get; set; } = string.Empty;
+
+    /// <summary>The address for invoices, or empty when it is the same as <see cref="Address"/>.</summary>
+    public string BillingAddress { get; set; } = string.Empty;
+
     public string Notes { get; set; } = string.Empty;
 
     /// <summary>Preferred language of documents sent to the customer ("fi" or "en").</summary>
@@ -120,6 +124,12 @@ public sealed class Customer
     /// typed in here.
     /// </summary>
     public string? SourceApp { get; set; }
+
+    /// <summary>
+    /// The id of the record there (such as "customer:12"), or null for a customer copied by an earlier version. It is
+    /// how the current details are asked for, and how other apps find the quotations of the customer.
+    /// </summary>
+    public string? SourceRef { get; set; }
 
     /// <summary>The name of the record there when the details were copied.</summary>
     public string? SourceTitle { get; set; }
@@ -186,12 +196,46 @@ public sealed class Quotation
     public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");
     public List<QuoteLine> Lines { get; set; } = [];
     public List<QuoteScenario> Scenarios { get; set; } = [];
+
+    /// <summary>The projects and invoices made from this quotation in other apps, oldest first.</summary>
+    public List<QuoteLink> Links { get; set; } = [];
+}
+
+/// <summary>A record in another app that was made from a quotation: a project or an invoice.</summary>
+public sealed class QuoteLink
+{
+    public int Id { get; set; }
+    public int QuotationId { get; set; }
+
+    /// <summary>The app's id, such as "invoicing".</summary>
+    public string App { get; set; } = string.Empty;
+
+    /// <summary>The record's id there, such as "invoice:31".</summary>
+    public string Ref { get; set; } = string.Empty;
+
+    /// <summary>The record's name when it was made.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The address of the record there (http or https).</summary>
+    public string Url { get; set; } = string.Empty;
+
+    public DateTimeOffset LinkedAt { get; set; }
+
+    /// <summary>The rows that were sent (<see cref="QuoteLine.RowRef"/>). Empty for a project.</summary>
+    public List<string> Rows { get; set; } = [];
 }
 
 public sealed class QuoteLine
 {
     public int Id { get; set; }
     public int QuotationId { get; set; }
+
+    /// <summary>
+    /// The row's own id, which it keeps when the quotation is saved again: saving gives every row a new
+    /// <see cref="Id"/>. Invoicing remembers by it which rows have been invoiced. A copy of a row is another row.
+    /// </summary>
+    public string RowRef { get; set; } = Guid.NewGuid().ToString("N");
+
     public int SortOrder { get; set; }
     public LineKind Kind { get; set; }
     public string Description { get; set; } = string.Empty;

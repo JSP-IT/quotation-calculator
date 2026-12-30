@@ -32,8 +32,9 @@ could be triggered on purpose, and denial of service through a single request.
   account exists. With single sign-on (`OIDC_ISSUER`), sign-in uses the OpenID Connect authorization code flow with
   PKCE, `state` and `nonce`, and ID tokens are checked for their signature, issuer, audience, expiry and nonce; the
   suite summary endpoint accepts only signed access tokens whose audience includes the application's client.
-- **Calls to other suite apps:** with `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL` or `SUITE_DIRECTORY_URL` set, the
-  server calls Price List Builder, Contract Reminder or the directory app with the signed-in person's own access
+- **Calls to other suite apps:** with `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL`, `SUITE_PROJECT_DRAFT_URL`,
+  `SUITE_INVOICE_DRAFT_URL` or `SUITE_DIRECTORY_URL` set, the server calls Price List Builder, Contract Reminder, Project
+  Management, Invoicing or the directory apps with the signed-in person's own access
   token, and with `SUITE_URL` and single sign-on it asks the suite dashboard for the suite bar the same way
   (`SUITE_INTERNAL_URL`, or `SUITE_URL`; 3-second limit, answers kept for a minute per session, a dismissal only
   from the application's own page: its interactive connection, or a post with the anti-forgery token). The access and refresh tokens are kept in the server's memory only, tied to the
@@ -74,7 +75,7 @@ could be triggered on purpose, and denial of service through a single request.
 - **Storage:** the data directory is created with `0700` permissions on Linux and macOS, and the Docker image runs
   as a non-root user. Cookie encryption keys are stored in the data directory. Nothing is sent to external
   services, and there is no telemetry; the only outgoing calls are to the single sign-on provider and, when
-  configured, to the dashboard, Price List Builder and Contract Reminder of the same Business Suite.
+  configured, to the dashboard, Price List Builder, Contract Reminder, Project Management, Invoicing and the directory apps of the same Business Suite.
 
 ## Deployment recommendations
 

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Bunit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -63,8 +64,20 @@ public sealed class ContractDraftUnitTests
         };
         var body = ContractReminderDrafts.Body(Accepted(1234.565m, customer: customer), new DateOnly(2027, 1, 4), new DateOnly(2027, 3, 31), "https://quotes.example.test");
         Assert.Equal(
-            """{"title":"Club room renovation","reference":"Q-2026-0042","startDate":"2027-01-04","endDate":"2027-03-31","partner":{"name":"Asunto Oy Koivurinne","businessId":"1234567-8","contactPerson":"Anna Laine","email":"anna.laine@example.com","phone":"040 123 4567","address":"Koivukuja 3\n00100 Helsinki"},"value":{"amount":"1234.57","currency":"EUR","period":"one_time"},"source":{"app":"quotation-calculator","title":"Q-2026-0042 Club room renovation","url":"https://quotes.example.test/quotes/42"}}""",
+            """{"title":"Club room renovation","reference":"Q-2026-0042","startDate":"2027-01-04","endDate":"2027-03-31","partner":{"name":"Asunto Oy Koivurinne","businessId":"1234567-8","contactPerson":"Anna Laine","email":"anna.laine@example.com","phone":"040 123 4567","address":"Koivukuja 3\n00100 Helsinki"},"value":{"amount":"1234.57","currency":"EUR","period":"one_time"},"source":{"app":"quotation-calculator","id":"quote:42","title":"Q-2026-0042 Club room renovation","url":"https://quotes.example.test/quotes/42"}}""",
             body.ToJsonString());
+    }
+
+    [Fact]
+    public void The_partner_has_the_reference_of_a_customer_copied_from_another_app()
+    {
+        var customer = new Customer { Name = "Asunto Oy Koivurinne", SourceApp = "customer-management", SourceRef = "customer:12", SourceTitle = "x", SourceUrl = "https://customers.example.test/customers/12" };
+        JsonObject Partner() => ContractReminderDrafts.Body(Accepted(customer: customer), new DateOnly(2027, 1, 4), null, string.Empty)["partner"]!.AsObject();
+        Assert.Equal("""{"app":"customer-management","id":"customer:12","name":"Asunto Oy Koivurinne"}""", Partner().ToJsonString());
+
+        // A customer copied by an earlier version has no id.
+        customer.SourceRef = null;
+        Assert.Equal("""{"name":"Asunto Oy Koivurinne"}""", Partner().ToJsonString());
     }
 
     [Fact]
@@ -74,7 +87,7 @@ public sealed class ContractDraftUnitTests
         var plain = ContractReminderDrafts.Body(Accepted(customer: new Customer { Name = "  " }), new DateOnly(2027, 1, 1), null, string.Empty);
         Assert.Null(plain["partner"]);
         Assert.Null(plain["endDate"]);
-        Assert.Equal("""{"app":"quotation-calculator","title":"Q-2026-0042 Club room renovation"}""", plain["source"]!.ToJsonString());
+        Assert.Equal("""{"app":"quotation-calculator","id":"quote:42","title":"Q-2026-0042 Club room renovation"}""", plain["source"]!.ToJsonString());
         Assert.Equal("7460.00", (string)plain["value"]!["amount"]!);
 
         // A value that is negative, too large or in an odd currency is left out rather than refused.
@@ -91,7 +104,7 @@ public sealed class ContractDraftUnitTests
     private static (string Ref, string Url)? Parse(string json)
     {
         using var document = JsonDocument.Parse(json);
-        return ContractReminderDrafts.Parse(document.RootElement);
+        return SuiteDraftSender.Parse(document.RootElement) is { } draft ? (draft.Ref, draft.Url) : null;
     }
 
     [Fact]
@@ -159,6 +172,7 @@ public sealed class ContractDraftTests : BunitContext
         context.Services.AddOptions();
         context.Services.AddSingleton<SuiteTokenStore>();
         context.Services.AddHttpClient(PriceListCatalog.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => contracts);
+        context.Services.AddScoped<SuiteDraftSender>();
         context.Services.AddScoped<ContractReminderDrafts>();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -322,6 +336,32 @@ public sealed class ContractDraftTests : BunitContext
         // Plain text: the explanation is shown, never run as markup.
         Assert.Contains("&lt;b&gt;A contract draft&lt;/b&gt;", cut.Find(".contract-note").InnerHtml, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll(".contract-note button"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_draft_made_by_an_earlier_version_without_the_reference_is_found_again(bool sameDetails)
+    {
+        var id = await SaveAsync(QuoteStatus.Accepted);
+        await using (var db = await s.DbFactory.CreateDbContextAsync(Ct))
+        {
+            await db.Customers.ExecuteUpdateAsync(u => u.SetProperty(c => c.SourceApp, "customer-management").SetProperty(c => c.SourceRef, "customer:12")
+                .SetProperty(c => c.SourceTitle, "x").SetProperty(c => c.SourceUrl, "https://customers.example.test/customers/12"), Ct);
+        }
+
+        // Contract Reminder knows the partner's reference, so with it this is another request than the one that made the draft.
+        contracts.Refuses = body => !sameDetails || body.GetProperty("partner").TryGetProperty("app", out _);
+        var cut = Open(id);
+        await cut.Find("[data-contract-action] button.primary").ClickAsync(new());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(sameDetails ? "[data-contract-link]" : ".contract-note")));
+        Assert.Equal(2, contracts.Requests.Count);
+        Assert.Single(contracts.Requests.Select(r => r.Key).Distinct());
+        Assert.Equal("customer:12", contracts.Requests.First().Body.GetProperty("partner").GetProperty("id").GetString());
+        Assert.False(contracts.Requests.Last().Body.GetProperty("partner").TryGetProperty("id", out _));
+        Assert.All(contracts.Requests, r => Assert.Equal($"quote:{id}", r.Body.GetProperty("source").GetProperty("id").GetString()));
+        Assert.Equal(sameDetails, (await StoredAsync(id)).ContractUrl is not null);
     }
 
     [Fact]

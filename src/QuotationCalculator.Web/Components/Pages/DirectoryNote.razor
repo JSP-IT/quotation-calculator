@@ -1,0 +1,28 @@
+@* Why another app's directory gave no answer, and what to do about it. *@
+@inject NavigationManager Navigation
+
+<div class="alert alert-warning catalog-note">
+    @if (State == DirectoryState.SignIn)
+    {
+        <p>@L["directory.signIn"]</p>
+        <a class="button small" href="@SignInUrl" data-enhance-nav="false">@L["catalog.signInLink"]</a>
+    }
+    else
+    {
+        <p>@L["directory.state." + State]</p>
+        @if (State == DirectoryState.Unavailable)
+        {
+            <button type="button" class="button small" @onclick="() => OnRetry.InvokeAsync()">@L["catalog.retry"]</button>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>Anything but <see cref="DirectoryState.Ok"/>.</summary>
+    [Parameter, EditorRequired] public DirectoryState State { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    /// <summary>Single sign-on, coming back to this page.</summary>
+    private string SignInUrl => SingleSignOn.LoginPath + "?next=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]);
+}

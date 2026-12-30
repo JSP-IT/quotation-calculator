@@ -333,7 +333,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 /* "Add from price list": a search in Price List Builder's catalog below the row buttons. */
 .catalog-search { margin-top: .9rem; padding: .9rem 1rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); }
 .catalog-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .5rem; }
-.catalog-head h3 { margin: 0; }
+.catalog-head h2, .catalog-head h3 { margin: 0; }
 .catalog-note { margin: .75rem 0 0; }
 .catalog-note .button { margin-top: .5rem; }
 .contract-card { margin-top: 1rem; }
@@ -342,6 +342,21 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .contract-card p { margin: 0 0 .5rem; }
 .contract-note { margin: .75rem 0 0; }
 .contract-note .button { margin-top: .25rem; }
+
+/* The projects and invoices made of a quotation, and the forms for making them. */
+.record-links { list-style: none; margin: 0 0 .75rem; padding: 0; }
+.record-links li { padding: .3rem 0; overflow-wrap: anywhere; }
+.record-links li > .muted { display: block; }
+.draft-form { margin-bottom: 1rem; border-color: var(--accent); }
+.draft-form .checkbox { align-items: flex-start; font-weight: 400; overflow-wrap: anywhere; }
+.draft-row-note { display: block; margin-left: 1.5rem; font-weight: 400; }
+.draft-rows { display: flex; flex-direction: column; gap: .35rem; margin: .75rem 0; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.draft-rows legend { padding: 0 .3rem; font-size: .88rem; font-weight: 600; }
+.draft-sent, .source-changes { margin: .75rem 0; }
+.draft-sent > div { display: flex; gap: 0 .75rem; padding: .2rem 0; }
+.draft-sent dt { flex: 0 0 11rem; color: var(--muted); }
+.draft-sent dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.draft-address { white-space: pre-line; }
 .catalog-results { list-style: none; margin: .75rem 0 0; padding: 0; max-height: 22rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .catalog-item { display: flex; flex-direction: column; gap: .15rem; padding: .55rem .75rem; border-bottom: 1px solid var(--border); cursor: pointer; }
 .catalog-item:last-child { border-bottom: 0; }
@@ -390,6 +405,12 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .directory-entry-text { display: flex; flex-direction: column; min-width: 0; }
 .directory-entry-name { font-weight: 600; }
 .directory-entry-meta { font-size: .84rem; color: var(--muted); overflow-wrap: anywhere; }
+.directory-lookup h4 { margin: .9rem 0 0; font-size: .95rem; }
+.source-check { margin: 0 0 1rem; }
+.source-check p { margin: .5rem 0; }
+.source-changes > div { padding: .3rem 0; border-top: 1px solid var(--border); }
+.source-changes dt { font-size: .84rem; color: var(--muted); }
+.source-changes dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .source-link { margin: 0 0 1rem; font-size: .9rem; color: var(--muted); }
 
 .discount-row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }

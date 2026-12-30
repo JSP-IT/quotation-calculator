@@ -1,0 +1,57 @@
+@*
+    "Project" and "Invoices": the records made of the quotation in Project Management and Invoicing, and the buttons that
+    open the form for making one. A link stays also when the setting is later removed.
+*@
+@inject SuiteSettings Suite
+
+@foreach (var kind in Kinds)
+{
+    var links = Quote.Links.Where(l => l.App == kind.App).ToList();
+    var offered = kind.Enabled && Quote is { Id: not 0, Status: QuoteStatus.Accepted };
+    if (links.Count == 0 && !offered)
+    {
+        continue;
+    }
+
+    <section class="card contract-card" aria-labelledby="@($"{kind.Key}-heading")" data-links="@kind.App">
+        <h2 id="@($"{kind.Key}-heading")">@L[kind.Key + ".title"]</h2>
+        @if (links.Count > 0)
+        {
+            <ul class="record-links">
+                @foreach (var link in links)
+                {
+                    <li>
+                        <a href="@link.Url" target="_blank" rel="noopener noreferrer">@link.Title <span class="visually-hidden">@L["contract.newTab"]</span><span aria-hidden="true">↗</span></a>
+                        <span class="muted small">@L[kind.Key + ".made", Formatter.Date(DateOnly.FromDateTime(link.LinkedAt.ToLocalTime().DateTime))]</span>
+                    </li>
+                }
+            </ul>
+        }
+        @if (offered)
+        {
+            <p class="help">@L[kind.Key + ".help"]</p>
+            <button type="button" class="button @(links.Count == 0 ? "primary" : null)" @onclick="() => OnOpen.InvokeAsync(kind.App)" disabled="@Dirty"
+                    aria-expanded="@(OpenApp == kind.App ? "true" : "false")" aria-describedby="@(Dirty ? kind.Key + "-save-first" : null)">@L[kind.Key + (links.Count == 0 ? ".open" : ".openAnother")]</button>
+            @if (Dirty)
+            {
+                <p class="help" id="@($"{kind.Key}-save-first")">@L["quotes.saveFirst"]</p>
+            }
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The saved quotation, as the editor loaded it.</summary>
+    [Parameter, EditorRequired] public Quotation Quote { get; set; } = default!;
+
+    /// <summary>The editor has unsaved changes: a draft is made of the saved quotation only.</summary>
+    [Parameter] public bool Dirty { get; set; }
+
+    /// <summary>The app whose form is open, or null.</summary>
+    [Parameter] public string? OpenApp { get; set; }
+
+    [Parameter] public EventCallback<string> OnOpen { get; set; }
+
+    private (string App, string Key, bool Enabled)[] Kinds =>
+        [(QuoteDrafts.Projects, "project", Suite.ProjectsEnabled), (QuoteDrafts.Invoices, "invoice", Suite.InvoicesEnabled)];
+}

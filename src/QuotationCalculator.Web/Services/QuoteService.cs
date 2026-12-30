@@ -129,12 +129,14 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
             .Include(q => q.Customer)
             .Include(q => q.Lines)
             .Include(q => q.Scenarios)
+            .Include(q => q.Links)
             .AsSplitQuery()
             .SingleOrDefaultAsync(q => q.Id == id, ct);
         if (quote is not null)
         {
             quote.Lines = [.. quote.Lines.OrderBy(l => l.SortOrder)];
             quote.Scenarios = [.. quote.Scenarios.OrderBy(s => s.SortOrder)];
+            quote.Links = [.. quote.Links.OrderBy(l => l.Id)];
         }
 
         return quote;
@@ -274,6 +276,7 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         quote.InternalNotes = input.InternalNotes?.Trim() ?? string.Empty;
         quote.Lines = [.. input.Lines.Select((l, i) => new QuoteLine
         {
+            RowRef = l.RowRef,
             SortOrder = i,
             Kind = l.Kind,
             Description = l.Description.Trim(),

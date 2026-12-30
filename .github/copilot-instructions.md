@@ -24,8 +24,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rest. CI runs the same steps.
 - **Data.** The app owns quotations, customers, company details, VAT rates and pricing defaults. No shared database
   and no two-way synchronization with other applications: keep a link and, at most, the last known status of their
   records.
-- **Between applications.** Products and customers are copied once with the id or link of their source; a contract
-  draft goes one way, by a person's action, with that person's own token and a stable `Idempotency-Key`.
+- **Between applications.** Products and customers are copied once with the id or link of their source; a contract,
+  project or invoice draft goes one way, by a person's action, with that person's own token and a stable `Idempotency-Key`.
 - **The unit cost file.** `docs/unit-cost-file.md` is the only definition of the file from Expense Calculator, and
   `docs/unit-costs-v1.json` is the same file in both repositories. A change that an older reader would misunderstand
   needs a new `formatVersion`. An imported value is a cost, never a selling price.

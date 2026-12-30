@@ -12,6 +12,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Quotation> Quotations => Set<Quotation>();
     public DbSet<QuoteLine> QuoteLines => Set<QuoteLine>();
     public DbSet<QuoteScenario> QuoteScenarios => Set<QuoteScenario>();
+    public DbSet<QuoteLink> QuoteLinks => Set<QuoteLink>();
     public DbSet<EndedSession> EndedSessions => Set<EndedSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -40,6 +41,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(c => c.Name).HasMaxLength(200);
             e.HasIndex(c => c.Name);
             e.Property(c => c.SourceApp).HasMaxLength(40);
+            e.Property(c => c.SourceRef).HasMaxLength(80);
             e.Property(c => c.SourceTitle).HasMaxLength(200);
             e.Property(c => c.SourceUrl).HasMaxLength(500);
         });
@@ -56,16 +58,26 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasOne(q => q.CreatedBy).WithMany().HasForeignKey(q => q.CreatedById).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(q => q.Lines).WithOne().HasForeignKey(l => l.QuotationId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(q => q.Scenarios).WithOne().HasForeignKey(s => s.QuotationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(q => q.Links).WithOne().HasForeignKey(l => l.QuotationId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(q => q.Status);
         });
 
         modelBuilder.Entity<QuoteLine>(e =>
         {
+            e.Property(l => l.RowRef).HasMaxLength(40);
             e.Property(l => l.Description).HasMaxLength(500);
             e.Property(l => l.CatalogItemId).HasMaxLength(80);
             e.Property(l => l.CostSource).HasConversion(new ValueConverter<CostSource?, string>(s => CostSource.ToJson(s!), json => CostSource.FromJson(json)));
         });
         modelBuilder.Entity<QuoteScenario>(e => e.Property(s => s.Name).HasMaxLength(100));
+
+        modelBuilder.Entity<QuoteLink>(e =>
+        {
+            e.Property(l => l.App).HasMaxLength(40);
+            e.Property(l => l.Ref).HasMaxLength(80);
+            e.Property(l => l.Title).HasMaxLength(200);
+            e.Property(l => l.Url).HasMaxLength(500);
+        });
 
         modelBuilder.Entity<EndedSession>(e =>
         {

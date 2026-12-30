@@ -27,6 +27,10 @@
                 @L["customers.source", SuiteApps.Name(editing.SourceApp ?? string.Empty, Localizer.CurrentLanguage)]
                 <a href="@sourceUrl" target="_blank" rel="noopener noreferrer">@editing.SourceTitle <span class="visually-hidden">@L["contract.newTab"]</span><span aria-hidden="true">↗</span></a>
             </p>
+            @if (editing is { Id: not 0, SourceRef: not null } && Suite.DirectoryEnabled)
+            {
+                <CustomerSourceCheck @key="editing" Customer="editing" OnUse="FillFromAsync" />
+            }
         }
         <form class="form-grid" @onsubmit="SaveAsync" novalidate>
             <div class="field span-2">
@@ -61,6 +65,11 @@
             <div class="field span-2">
                 <label for="c-address">@L["field.Address"]</label>
                 <textarea id="c-address" rows="3" @bind="editing.Address" maxlength="500"></textarea>
+            </div>
+            <div class="field span-2">
+                <label for="c-billing">@L["field.BillingAddress"]</label>
+                <textarea id="c-billing" rows="2" @bind="editing.BillingAddress" maxlength="500" aria-describedby="c-billing-help"></textarea>
+                <span class="help" id="c-billing-help">@L["customers.billingHelp"]</span>
             </div>
             <div class="field span-2">
                 <label for="c-notes">@L["field.Notes"]</label>
@@ -158,22 +167,29 @@ else
         }
     }
 
-    /// <summary>Fills the new customer with the details found in another app; nothing is saved until the person saves.</summary>
+    /// <summary>Fills the form with the details found in another app; nothing is saved until the person saves.</summary>
     private async Task FillFromAsync(DirectoryPick pick)
     {
-        var entry = pick.Entry;
-        editing!.Name = Limit(entry.Name, 200);
-        editing.BusinessId = Limit(entry.BusinessId, 50);
-        editing.ContactPerson = Limit(entry.ContactPerson, 100);
-        editing.Email = entry.Email.Length <= 254 ? entry.Email : string.Empty;
-        editing.Phone = Limit(entry.Phone, 50);
-        editing.Address = Limit(entry.Address, 500);
-        editing.SourceApp = pick.App;
-        editing.SourceTitle = Limit(entry.Name, 200);
-        editing.SourceUrl = entry.Url;
+        Fill(editing!, pick.Entry);
+        editing!.SourceApp = pick.App;
+        editing.SourceRef = pick.Entry.Id;
+        editing.SourceTitle = Limit(pick.Entry.Name, 200);
+        editing.SourceUrl = pick.Entry.Url;
         errors = [];
         notice = L["directory.filled", pick.AppName];
         await nameInput.FocusAsync();
+    }
+
+    /// <summary>The details as this form takes them.</summary>
+    internal static void Fill(Customer customer, DirectoryEntry entry)
+    {
+        customer.Name = Limit(entry.Name, 200);
+        customer.BusinessId = Limit(entry.BusinessId, 50);
+        customer.ContactPerson = Limit(entry.ContactPerson, 100);
+        customer.Email = entry.Email.Length <= 254 ? entry.Email : string.Empty;
+        customer.Phone = Limit(entry.Phone, 50);
+        customer.Address = Limit(entry.Address, 500);
+        customer.BillingAddress = entry.BillingAddress is { } billing ? Limit(billing, 500) : customer.BillingAddress;
     }
 
     private static string Limit(string text, int max) => text.Length <= max ? text : text[..max];

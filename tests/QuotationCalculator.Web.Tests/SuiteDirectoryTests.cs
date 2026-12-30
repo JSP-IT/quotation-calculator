@@ -27,7 +27,8 @@ public sealed class SuiteDirectoryUnitTests
     public void The_directory_url_is_read_trimmed_and_needs_single_sign_on()
     {
         var s = Load(" http://contracts:8080/ ");
-        Assert.Equal("http://contracts:8080", s.DirectoryUrl);
+        Assert.Equal(["http://contracts:8080"], s.DirectoryUrls);
+        Assert.Equal(["http://customers:8080", "http://contracts:8080"], Load("http://customers:8080/, http://contracts:8080,,http://CUSTOMERS:8080").DirectoryUrls);
         Assert.True(s.DirectoryEnabled);
         Assert.False(Load(null).DirectoryEnabled);
         var alone = SuiteSettings.Load(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["SUITE_DIRECTORY_URL"] = "http://contracts:8080" }).Build());
@@ -36,7 +37,8 @@ public sealed class SuiteDirectoryUnitTests
 
     [Theory]
     [InlineData("ftp://contracts", "SUITE_DIRECTORY_URL must start with")]
-    [InlineData("http://a.test,http://b.test", "SUITE_DIRECTORY_URL takes the address of one app")]
+    [InlineData("http://a.test,b.test", "SUITE_DIRECTORY_URL must start with")]
+    [InlineData("http://a,http://b,http://c,http://d,http://e,http://f,http://g,http://h,http://i,http://j,http://k", "SUITE_DIRECTORY_URL takes at most 10 addresses")]
     public void A_bad_directory_url_stops_the_start(string url, string message)
     {
         var e = Assert.Throws<InvalidOperationException>(() => Load(url));
@@ -62,6 +64,11 @@ public sealed class SuiteDirectoryUnitTests
         Assert.Equal(["Aalto Builders"], SuiteDirectory.Items(customers, "7654321", 20, "").Select(e => e.Name));
         Assert.Equal(["Öljy-Pekka Oy"], SuiteDirectory.Items(customers, "INFO@", 20, "").Select(e => e.Name));
         Assert.Single(SuiteDirectory.Items(customers, string.Empty, 1, ""));
+
+        // The billing address is given only when there is one.
+        Assert.DoesNotContain("billingAddress", JsonSerializer.Serialize(first, JsonSerializerOptions.Web), StringComparison.Ordinal);
+        customers[1].BillingAddress = "PL 1\nCity";
+        Assert.Equal("PL 1\nCity", SuiteDirectory.Items(customers, "aalto", 20, "")[0].BillingAddress);
     }
 
     private static DirectoryResult? Parse(string json)
@@ -129,6 +136,25 @@ public sealed class SuiteDirectoryUnitTests
         var overrides = JsonSerializer.Serialize(new { email = (string?)null, phone = 12, contactPerson = new string('c', 151) });
         var entry = Assert.Single(Parse($$"""{"contract":1,"app":"contract-reminder","items":[{{Entry(overrides)}}]}""")!.Items);
         Assert.Equal(("", "", ""), (entry.Email, entry.Phone, entry.ContactPerson));
+    }
+
+    [Fact]
+    public void The_optional_details_of_customer_management_are_read_and_checked()
+    {
+        DirectoryEntry Read(object overrides) => Assert.Single(Parse($$"""{"contract":1,"app":"customer-management","items":[{{Entry(JsonSerializer.Serialize(overrides))}}]}""")!.Items);
+        var full = Read(new { kind = "person", customerNumber = "C-12", billingAddress = "PL 1\n\n00200 Helsinki", archived = true, mergedFrom = new object[] { "customer:9", "bad id", 7 } });
+        Assert.Equal(("person", "C-12", "PL 1\n00200 Helsinki", true), (full.Kind, full.CustomerNumber, full.BillingAddress, full.Archived));
+        Assert.Equal(["customer:9"], full.MergedFrom);
+
+        // Without them, or with something else in them, the entry is as before.
+        foreach (var plain in new[] { Read(new { }), Read(new { kind = 1, customerNumber = new string('1', 41), archived = "yes", mergedFrom = "customer:9", billingAddress = new string('x', 501) }) })
+        {
+            Assert.Equal((null, null, null, null, null), (plain.Kind, plain.CustomerNumber, plain.BillingAddress, plain.Archived, plain.MergedFrom));
+        }
+
+        // The same as the address, or empty: known to be the same.
+        Assert.Equal(string.Empty, Read(new { billingAddress = "" }).BillingAddress);
+        Assert.Equal(string.Empty, Read(new { billingAddress = "Rantakatu 5\n00100 Helsinki" }).BillingAddress);
     }
 
     [Theory]
@@ -236,6 +262,16 @@ public sealed class SuiteDirectoryTests(DirectoryFixture fixture) : IClassFixtur
             first.GetProperty("email").GetString(), first.GetProperty("phone").GetString()));
         Assert.StartsWith(FakeOidcProvider.PublicUrl + "/customers?edit=", first.GetProperty("url").GetString(), StringComparison.Ordinal);
 
+        // By ids: only the asked ones, whatever q says; one that is not there is left out.
+        var second = items[1].GetProperty("id").GetString();
+        var byId = await (await DirectoryAsync(Token("dir-user", "user"), $"?ids={second},customer:999999&q=nothing")).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(second, Assert.Single(byId.GetProperty("items").EnumerateArray()).GetProperty("id").GetString());
+        Assert.Empty((await (await DirectoryAsync(Token("dir-user", "user"), "?ids=customer:999999")).Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("items").EnumerateArray());
+        foreach (var bad in new[] { "?ids=", "?ids=a%20b", "?ids=" + string.Join(',', Enumerable.Range(1, 51).Select(i => $"customer:{i}")) })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await DirectoryAsync(Token("dir-user", "user"), bad)).StatusCode);
+        }
+
         var fi = await (await DirectoryAsync(Token("dir-user", "user"), "?q=ZEPHYR%20INT", "fi")).Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal("Tarjouslaskuri", fi.GetProperty("name").GetString());
         Assert.Single(fi.GetProperty("items").EnumerateArray());
@@ -261,7 +297,7 @@ public sealed class DirectoryLookupTests : BunitContext
             Issuer = FakeOidcProvider.Issuer,
             ClientSecret = FakeOidcProvider.ClientSecret,
             PublicUrl = FakeOidcProvider.PublicUrl,
-            DirectoryUrl = FakeContractReminder.BaseUrl,
+            DirectoryUrls = [FakeContractReminder.BaseUrl],
         });
         Services.AddSingleton<TimeProvider>(s.Clock);
         Services.AddLogging();
@@ -330,7 +366,7 @@ public sealed class DirectoryLookupTests : BunitContext
         cut.Find("form.form-grid").Submit();
         WaitFor(cut, () => Assert.Single(cut.FindAll("tbody tr")));
         var saved = await s.Customers.GetAsync((await s.Customers.ListAsync(ct: TestContext.Current.CancellationToken)).Single().Id, TestContext.Current.CancellationToken);
-        Assert.Equal(("contract-reminder", "Northwind Facilities Oy", "https://contracts.example.test/partners/4"), (saved!.SourceApp, saved.SourceTitle, saved.SourceUrl));
+        Assert.Equal(("contract-reminder", "partner:4", "Northwind Facilities Oy", "https://contracts.example.test/partners/4"), (saved!.SourceApp, saved.SourceRef, saved.SourceTitle, saved.SourceUrl));
         Assert.Equal("Rantakatu 5\n00100 Helsinki", saved.Address);
     }
 
