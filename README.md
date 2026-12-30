@@ -3,6 +3,9 @@
 [![CI](https://github.com/JSP-IT/quotation-calculator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JSP-IT/quotation-calculator/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/JSP-IT/quotation-calculator)](https://github.com/JSP-IT/quotation-calculator/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![.NET 10](https://img.shields.io/badge/.NET-10-512bd4)
+![Blazor](https://img.shields.io/badge/Blazor-Server-512bd4)
+![SQLite](https://img.shields.io/badge/SQLite-embedded-003b57)
 
 > **Part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Quotation Calculator also works on its own, as described below.
 
