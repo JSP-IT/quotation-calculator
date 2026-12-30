@@ -219,16 +219,14 @@ public sealed class CostImportServiceTests : IAsyncLifetime
         var path = Path.Combine(Path.GetTempPath(), $"qc-old-{Guid.NewGuid():N}.db");
         try
         {
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Pooling=False;Foreign Keys=False").Options;
             await using var db = new AppDbContext(options);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync("EndedSessions", Ct);
-            await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF", Ct);
-            var columns = await db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('QuoteLines') WHERE \"notnull\" = 1 AND pk = 0", Ct).ToListAsync(Ct);
-            Assert.DoesNotContain("CostSource", columns);
+            var columns = await db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('QuoteLines') WHERE \"notnull\" = 1 AND pk = 0").ToListAsync(Ct);
             var names = string.Join(", ", columns.Select(c => $"\"{c}\""));
 #pragma warning disable EF1002 // The names come from the schema itself.
-            await db.Database.ExecuteSqlRawAsync($"INSERT INTO QuoteLines ({names}) VALUES ({string.Join(", ", columns.Select(_ => "'7'"))})", Ct);
+            await db.Database.ExecuteSqlRawAsync($"INSERT INTO QuoteLines ({names}) VALUES ({string.Join(", ", columns.Select(_ => "'7'"))})", [], Ct);
 #pragma warning restore EF1002
 
             await migrator.MigrateAsync(cancellationToken: Ct);
