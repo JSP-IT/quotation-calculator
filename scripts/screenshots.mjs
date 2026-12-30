@@ -138,7 +138,10 @@ async function views(s, language) {
   await s.page.getByRole('button', { name: language === 'fi' ? 'Tuo kustannuksia' : 'Import costs' }).click();
   await s.page.setInputFiles('#costs-file', { name: 'unit-costs.json', mimeType: 'application/json', buffer: await costFile(language) });
   await s.page.waitForSelector('.cost-item');
+  // Tall enough for the whole preview: the bar at the top would cover a part of a picture that scrolls.
+  await s.page.setViewportSize({ width: 1440, height: 2400 });
   await s.page.locator('.cost-import').screenshot({ path: file(`${dir}cost-import.png`) });
+  await s.page.setViewportSize({ width: 1440, height: 900 });
   console.log('saved', `${dir}cost-import.png`);
 
   // PDF of the same quotation, in the quotation's own language.

@@ -691,7 +691,7 @@ internal static class Strings
         ["costs.detail.exclVat"] = "alv 0 %",
         ["costs.detail.inclVat"] = "sis. alv, useita verokantoja",
         ["costs.detail.inclVatRate"] = "sis. alv {0}",
-        ["costs.detail.vatRemoved"] = "ilman alv:tä {0}",
+        ["costs.detail.vatRemoved"] = "{0} alv 0 %",
         ["priceCheck.changed"] = "Hinnaston hinta on muuttunut: nyt {0}, aiemmin {1}.",
         ["priceCheck.changedNow"] = "Hinnaston hinta on muuttunut: nyt {0}.",
         ["priceCheck.inclVat"] = "sis. alv",
