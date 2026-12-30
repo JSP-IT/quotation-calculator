@@ -359,6 +359,26 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 /* A row added from a price list whose price has changed there since, or which is no longer there. */
 .line-catalog { display: flex; align-items: center; gap: .4rem .75rem; flex-wrap: wrap; margin-top: .5rem; padding: .4rem .6rem; border-left: 3px solid var(--fair); border-radius: 4px; background: var(--fair-bg); color: var(--text); font-size: .88rem; }
 
+/* "Import costs": the preview of a unit cost file, and the source of an imported cost under its row. */
+.cost-import { margin-top: .9rem; padding: .9rem 1rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); }
+.cost-vat { margin: .75rem 0; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.cost-vat legend { padding: 0 .3rem; font-size: .88rem; font-weight: 600; }
+.cost-list { list-style: none; margin: .75rem 0; padding: 0; }
+.cost-item { padding: .75rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.cost-item h4 { margin: 0 0 .3rem; font-size: 1rem; }
+.cost-item .field { max-width: 34rem; margin: .5rem 0; }
+.cost-item p { margin: .35rem 0; }
+.cost-match { font-weight: 600; font-size: .9rem; }
+.cost-result { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; font-variant-numeric: tabular-nums; }
+.cost-result s { color: var(--muted); }
+.cost-warning { padding: .4rem .6rem; border-left: 3px solid var(--fair); border-radius: 4px; background: var(--fair-bg); color: var(--text); font-size: .88rem; }
+.cost-details { margin: .25rem 0; font-size: .85rem; }
+.cost-details > div { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+.cost-details dt { color: var(--muted); }
+.cost-details dd { margin: 0; overflow-wrap: anywhere; }
+.line-cost-source { margin-top: .5rem; font-size: .85rem; color: var(--muted); }
+.line-cost-source summary { cursor: pointer; }
+
 /* "Find in another app" on the new-customer form: details from another app's directory. */
 .directory-lookup { margin: 0 0 1rem; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .directory-lookup h3 { margin: 0 0 .5rem; }

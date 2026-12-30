@@ -43,6 +43,14 @@ public static class ErrorCodes
     public const string InvalidFormat = "invalid_format";
     public const string FileTooLarge = "file_too_large";
     public const string UnsupportedImage = "unsupported_image";
+    public const string NotAllowed = "not_allowed";
+    public const string NotDraft = "not_draft";
+    public const string OtherCurrency = "other_currency";
+    public const string NothingChosen = "nothing_chosen";
+    public const string RowChosenTwice = "row_chosen_twice";
+    public const string AlreadyImported = "already_imported";
+    public const string VatNotChosen = "vat_not_chosen";
+    public const string VatRateUnknown = "vat_rate_unknown";
 }
 
 internal static class Check

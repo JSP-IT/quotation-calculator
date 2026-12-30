@@ -1,0 +1,289 @@
+@*
+    "Import costs": reads a unit cost file (docs/unit-cost-file.md), shows what every cost would do to the draft and, when
+    the person presses the button, has CostImportService save the choices. Nothing is changed before that.
+*@
+@inject CostImportService Import
+@inject TimeProvider Clock
+
+<section class="cost-import" role="dialog" aria-modal="false" aria-labelledby="costs-title" @onkeydown="OnKeyDownAsync">
+    <div class="catalog-head">
+        <h3 id="costs-title">@L["costs.title"]</h3>
+        <button type="button" class="icon-button" @onclick="() => OnClose.InvokeAsync()" aria-label="@L["action.close"]"><span aria-hidden="true">✕</span></button>
+    </div>
+    <p class="muted">@L["costs.intro"]</p>
+    <div class="field">
+        <label for="costs-file">@L["costs.choose"]</label>
+        <InputFile id="costs-file" @ref="input" OnChange="ReadAsync" accept="application/json,.json" aria-describedby="costs-file-error" />
+        <span id="costs-file-error" class="field-error" role="alert">@fileError</span>
+    </div>
+
+    @if (file is not null)
+    {
+        <p role="status">@L["costs.summary", file.Costs.Count, file.Source.Scenario, Formatter.Date(DateOnly.FromDateTime(file.ExportedAt.LocalDateTime))]</p>
+        @if (OtherCurrency)
+        {
+            <div class="alert alert-error" role="alert">@L["costs.otherCurrency", file.Currency, Quote.CurrencyCode]</div>
+        }
+        else
+        {
+            @if (file.Costs.Any(c => c.Tax.VatIncluded))
+            {
+                <fieldset class="cost-vat">
+                    <legend>@L["costs.vat.question"]</legend>
+                    <label class="checkbox"><input type="radio" name="costs-vat" checked="@(removeVat == true)" @onchange="() => removeVat = true" /> <span>@L["costs.vat.remove"]</span></label>
+                    <label class="checkbox"><input type="radio" name="costs-vat" checked="@(removeVat == false)" @onchange="() => removeVat = false" /> <span>@L["costs.vat.keep"]</span></label>
+                </fieldset>
+            }
+            <ol class="cost-list">
+                @for (var i = 0; i < file.Costs.Count; i++)
+                {
+                    var cost = file.Costs[i];
+                    var id = $"cost-{i}";
+                    var choice = Choice(cost);
+                    var row = Preview(cost, choice);
+                    <li class="cost-item" @key="cost.Id">
+                        <h4 id="@id-name">@cost.Name <span class="muted">@Formatter.UnitCost(cost.UnitCost, file.Currency) / @cost.Unit</span></h4>
+                        <CostSourceDetails Source="file.ToSource(cost, removeVat ?? false, file.ExportedAt)" CurrencyCode="@file.Currency" Preview />
+                        @if (MatchText(cost) is { } match)
+                        {
+                            <p class="cost-match">@match</p>
+                        }
+                        <div class="field">
+                            <label for="@id">@L["costs.action"]</label>
+                            <select id="@id" value="@choice" @onchange="e => choices[cost.Id] = e.Value?.ToString() ?? Skip" aria-describedby="@id-name">
+                                <option value="@Skip">@L["costs.action.skip"]</option>
+                                <option value="@New">@L["costs.action.new"]</option>
+                                @for (var n = 0; n < Quote.Lines.Count; n++)
+                                {
+                                    <option value="@LineValue(Quote.Lines[n])">@L["costs.action.update", n + 1, Quote.Lines[n].Description]</option>
+                                }
+                            </select>
+                        </div>
+                        @if (NeedsSecondRow(cost, choice))
+                        {
+                            <label class="checkbox"><input type="checkbox" checked="@secondRows.Contains(cost.Id)" @onchange="() => ToggleSecondRow(cost.Id)" /> <span>@L["costs.secondRow"]</span></label>
+                        }
+                        @if (row is not null)
+                        {
+                            <p class="cost-result">
+                                <span><span class="figure-label">@L["costs.result.cost"]</span> @if (row.Before is not null) { <s aria-hidden="true">@UnitCost(row.Before.UnitCost)</s> <span class="visually-hidden">@L["costs.result.before", UnitCost(row.Before.UnitCost)]</span> } <strong>@UnitCost(row.After.UnitCost)</strong></span>
+                                <span><span class="figure-label">@L["costs.result.price"]</span> @if (row.Before is not null && Price(row.Before) != Price(row.After)) { <s aria-hidden="true">@Money(Price(row.Before))</s> <span class="visually-hidden">@L["costs.result.before", Money(Price(row.Before))]</span> } <strong>@Money(Price(row.After))</strong> (@PricingText(row.After))</span>
+                            </p>
+                            @if (Price(row.After) < row.After.UnitCost)
+                            {
+                                <p class="cost-warning">@L["costs.warning.belowCost"]</p>
+                            }
+                            @if (row.Before is not null && !string.Equals(row.Before.Unit.Trim(), cost.Unit, StringComparison.OrdinalIgnoreCase))
+                            {
+                                <p class="cost-warning">@L["costs.warning.unit", row.Before.Unit, cost.Unit]</p>
+                            }
+                        }
+                    </li>
+                }
+            </ol>
+            <p class="muted">@L["costs.pricesHelp"]</p>
+            @if (Blocker is { } blocker)
+            {
+                <p class="cost-warning" role="status">@blocker</p>
+            }
+            <ErrorList Errors="errors" />
+            <div class="button-row">
+                <button type="button" class="button primary" @onclick="ImportAsync" disabled="@(saving || Selected.Count == 0 || Blocker is not null)">@L["costs.confirm", Selected.Count]</button>
+                <button type="button" class="button" @onclick="() => OnClose.InvokeAsync()">@L["action.cancel"]</button>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private const string Skip = "skip";
+    private const string New = "new";
+    private const string LinePrefix = "line-";
+
+    /// <summary>The saved draft, as it is in the database: the editor shows this only without unsaved changes.</summary>
+    [Parameter, EditorRequired] public Quotation Quote { get; set; } = default!;
+
+    [Parameter, EditorRequired] public CompanySettings Company { get; set; } = default!;
+
+    [Parameter] public decimal DefaultVatRate { get; set; }
+
+    /// <summary>The costs were saved; the argument is the number of rows.</summary>
+    [Parameter] public EventCallback<int> OnImported { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private sealed record Row(QuoteLine? Before, QuoteLine After);
+
+    private readonly Dictionary<string, string> choices = new(StringComparer.Ordinal);
+    private readonly HashSet<string> secondRows = new(StringComparer.Ordinal);
+    private InputFile? input;
+    private UnitCostFile? file;
+    private string? fileError;
+    private bool? removeVat;
+    private bool saving;
+    private IReadOnlyList<FieldError> errors = [];
+
+    private bool OtherCurrency => !string.Equals(file!.Currency, Quote.CurrencyCode, StringComparison.OrdinalIgnoreCase);
+
+    private List<UnitCostItem> Selected => [.. file!.Costs.Where(c => Choice(c) != Skip)];
+
+    /// <summary>Why the choices cannot be imported yet, or null.</summary>
+    private string? Blocker
+    {
+        get
+        {
+            var selected = Selected;
+            if (removeVat is null && selected.Any(c => c.Tax.VatIncluded))
+            {
+                return L["costs.blocker.vat"];
+            }
+
+            if (selected.FirstOrDefault(c => c.RowCost(removeVat ?? false) is null) is { } unknown)
+            {
+                return L["costs.blocker.vatRate", unknown.Name];
+            }
+
+            if (selected.FirstOrDefault(c => NeedsSecondRow(c, Choice(c)) && !secondRows.Contains(c.Id)) is { } second)
+            {
+                return L["costs.blocker.secondRow", second.Name];
+            }
+
+            var rows = selected.Select(Choice).Where(c => c != New).ToList();
+            return rows.Distinct().Count() != rows.Count ? L["costs.blocker.sameRow"] : null;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && input?.Element is { } element)
+        {
+            await element.FocusAsync();
+        }
+    }
+
+    private async Task ReadAsync(InputFileChangeEventArgs e)
+    {
+        file = null;
+        fileError = null;
+        removeVat = null;
+        errors = [];
+        choices.Clear();
+        secondRows.Clear();
+        if (e.File.Size > UnitCostFile.MaxBytes)
+        {
+            fileError = L["costs.file.tooLarge"];
+            return;
+        }
+
+        using var memory = new MemoryStream();
+        await using (var stream = e.File.OpenReadStream(UnitCostFile.MaxBytes))
+        {
+            await stream.CopyToAsync(memory);
+        }
+
+        var (read, problem, place) = UnitCostFile.Read(memory.ToArray());
+        file = read;
+        fileError = problem is null ? null : L[problem, place];
+    }
+
+    private static string LineValue(QuoteLine line) => LinePrefix + line.Id.ToString(CultureInfo.InvariantCulture);
+
+    private (CostMatch Match, QuoteLine? Line) Match(UnitCostItem cost) => CostImportService.Match(Quote, file!, cost, removeVat ?? false);
+
+    /// <summary>What the person chose, or the suggestion: a cost that is on the quotation already is never added again by itself.</summary>
+    private string Choice(UnitCostItem cost) => choices.TryGetValue(cost.Id, out var chosen)
+        ? chosen
+        : Match(cost) switch
+        {
+            (CostMatch.New, _) => New,
+            (CostMatch.Changed, { } line) => LineValue(line),
+            _ => Skip,
+        };
+
+    private QuoteLine? Target(string choice) => Quote.Lines.FirstOrDefault(l => LineValue(l) == choice);
+
+    private bool NeedsSecondRow(UnitCostItem cost, string choice) =>
+        choice != Skip && Quote.Lines.Any(l => l.CostSource?.Id == cost.Id) && Target(choice)?.CostSource?.Id != cost.Id;
+
+    private void ToggleSecondRow(string costId)
+    {
+        if (!secondRows.Remove(costId))
+        {
+            secondRows.Add(costId);
+        }
+    }
+
+    private string? MatchText(UnitCostItem cost)
+    {
+        var (match, line) = Match(cost);
+        return line is null ? null : L["costs.match." + match, Quote.Lines.IndexOf(line) + 1];
+    }
+
+    /// <summary>The row as it is and as it would be, or null for a cost that is left out or cannot be used.</summary>
+    private Row? Preview(UnitCostItem cost, string choice)
+    {
+        if (choice == Skip || cost.RowCost(removeVat ?? false) is not { } rowCost)
+        {
+            return null;
+        }
+
+        if (Target(choice) is not { } line)
+        {
+            return new Row(null, CostImportService.NewLine(file!, cost, removeVat ?? false, Company, DefaultVatRate, Clock.GetUtcNow()));
+        }
+
+        return new Row(line, new QuoteLine
+        {
+            Kind = line.Kind,
+            Description = line.Description,
+            Quantity = line.Quantity,
+            Unit = line.Unit,
+            UnitCost = rowCost,
+            Pricing = line.Pricing,
+            PricingValue = line.PricingValue,
+            VatRatePercent = line.VatRatePercent,
+        });
+    }
+
+    private decimal Price(QuoteLine line) => PricingEngine.UnitPrice(QuoteMapper.ToLineInput(line, preview: true), new RoundingOptions(Quote.CurrencyDecimals));
+
+    private string Money(decimal value) => Formatter.Money(value, Quote.CurrencyCode, Quote.CurrencyDecimals);
+
+    private string UnitCost(decimal value) => Formatter.UnitCost(value, Quote.CurrencyCode);
+
+    private string PricingText(QuoteLine line) => line.Pricing switch
+    {
+        PricingMethod.Markup => L["costs.result.markup", Formatter.Rate(line.PricingValue)],
+        PricingMethod.Margin => L["costs.result.margin", Formatter.Rate(line.PricingValue)],
+        _ => L["costs.result.fixed"],
+    };
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (saving || Blocker is not null)
+        {
+            return;
+        }
+
+        saving = true;
+        var user = (await AuthState).User;
+        List<CostChoice> selected = [.. Selected.Select(c => new CostChoice(c.Id, Target(Choice(c))?.Id, secondRows.Contains(c.Id)))];
+        var result = await Import.ImportAsync(Quote.Id, Quote.ConcurrencyStamp, file!, selected, removeVat, user.UserId());
+        saving = false;
+        errors = result.Errors;
+        if (result.Succeeded)
+        {
+            await OnImported.InvokeAsync(result.Value);
+        }
+    }
+}

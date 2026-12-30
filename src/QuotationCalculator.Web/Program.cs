@@ -41,6 +41,7 @@ builder.Services.AddSingleton<SetupCode>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<QuoteService>();
+builder.Services.AddScoped<CostImportService>();
 builder.Services.AddSingleton<Localizer>();
 builder.Services.AddScoped<CookieSessionEvents>();
 builder.Services.AddSingleton<SuiteTokenStore>();

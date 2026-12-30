@@ -1,0 +1,32 @@
+@* Where a cost came from and how it was calculated: in the import preview and under a row that has an imported cost. *@
+<dl class="cost-details">
+    <div><dt>@L["costs.detail.cost"]</dt><dd>@Cost(Source.UnitCost) / @Source.Unit, @Vat</dd></div>
+    <div>
+        <dt>@L["costs.detail.calculation"]</dt>
+        <dd>@L["costs.detail.formula", Money(Source.MonthlyCost), Formatter.Quantity(Source.UnitsPerMonth), Source.Unit]@(Source.ExpectedMonthlyRevenue is { } revenue ? " " + L["costs.detail.revenue", Money(revenue)] : null)</dd>
+    </div>
+    <div><dt>@L["costs.detail.scenario"]</dt><dd>@Source.Scenario</dd></div>
+    <div><dt>@L["costs.detail.expenses"]</dt><dd>@string.Join(", ", Source.Expenses)</dd></div>
+    @if (!Preview)
+    {
+        <div><dt>@L["costs.detail.imported"]</dt><dd>@Formatter.Date(DateOnly.FromDateTime(Source.ImportedAt.LocalDateTime)), @L["costs.detail.exported", Formatter.Date(DateOnly.FromDateTime(Source.ExportedAt.LocalDateTime))]</dd></div>
+    }
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public CostSource Source { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string CurrencyCode { get; set; } = default!;
+
+    /// <summary>The cost is not imported yet, so it has no dates of its own.</summary>
+    [Parameter] public bool Preview { get; set; }
+
+    private string Vat => !Source.VatIncluded
+        ? L["costs.detail.exclVat"]
+        : (Source.VatRatePercent is { } rate ? L["costs.detail.inclVatRate", Formatter.Rate(rate)] : L["costs.detail.inclVat"])
+            + (Source.VatRemoved ? ", " + L["costs.detail.vatRemoved", Cost(Source.ImportedCost)] : null);
+
+    private string Money(decimal value) => Formatter.Money(value, CurrencyCode, 2);
+
+    private string Cost(decimal value) => Formatter.UnitCost(value, CurrencyCode);
+}

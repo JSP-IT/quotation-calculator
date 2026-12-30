@@ -214,6 +214,9 @@ public sealed class QuoteLine
     /// <summary>Whether that price includes VAT.</summary>
     public bool? CatalogVatIncluded { get; set; }
 
+    /// <summary>Where the unit cost was imported from and how it was calculated, or null for a cost typed here.</summary>
+    public CostSource? CostSource { get; set; }
+
     /// <summary>Example data of the Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
 }

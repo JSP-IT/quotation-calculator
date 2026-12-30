@@ -175,7 +175,12 @@ public sealed class SuiteExportTests
             .SetProperty(q => q.ContractRef, "contract:12")
             .SetProperty(q => q.ContractUrl, "https://contracts.old.example/contracts/12")
             .SetProperty(q => q.ContractLinkedAt, new DateTimeOffset(2026, 12, 10, 8, 30, 0, TimeSpan.Zero)), Ct);
-        await Save("Draft without a customer", null, QuoteStatus.Draft, anna.Id);
+        await Save("Draft without a customer", null, QuoteStatus.Draft, anna.Id, q =>
+        {
+            // A cost imported from Expense Calculator remembers its source.
+            var file = UnitCostFileTests.Read(UnitCostFileTests.Example());
+            q.Lines[1].CostSource = file.ToSource(file.Costs[0], removeVat: false, new DateTimeOffset(2026, 12, 30, 10, 0, 0, TimeSpan.Zero));
+        });
         await Save("Rejected lighting", first.Id, QuoteStatus.Rejected, null);
         var deleted = await Save("Deleted quotation", second.Id, QuoteStatus.Draft, admin.Id);
         Assert.True(await quotes.DeleteAsync(deleted, Ct));
@@ -426,6 +431,7 @@ public sealed class SuiteExportTests
         await RefusedAsync(d => d["data"]!["settings"]!["logo"]!["contentType"] = "image/jpeg", "invalid_document");
         await RefusedAsync(d => d["users"]![1]!["email"] = d["users"]![0]!["email"]!.DeepClone(), "invalid_document");
         await RefusedAsync(d => d["data"] = null, "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![2]!["lines"]![1]!["costSource"]!["unitCost"] = "-1.00", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["ref"] = "contract 12", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["url"] = "javascript:alert(1)", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["url"] = "/contracts/12", "invalid_document");

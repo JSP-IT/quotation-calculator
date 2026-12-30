@@ -394,6 +394,9 @@ namespace QuotationCalculator.Web.Data.Migrations
                     b.Property<bool?>("CatalogVatIncluded")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("CostSource")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)

@@ -188,6 +188,11 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
             {
                 errors.Add(new($"Lines[{i}].CatalogItemId", ErrorCodes.OutOfRange));
             }
+
+            if (q.Lines[i].CostSource is { } source && !source.IsValid())
+            {
+                errors.Add(new($"Lines[{i}].CostSource", ErrorCodes.OutOfRange));
+            }
         }
 
         if (q.Scenarios.Count > MaxScenarios)
@@ -282,6 +287,7 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
             CatalogItemId = l.CatalogItemId,
             CatalogPrice = l.CatalogItemId is null ? null : l.CatalogPrice,
             CatalogVatIncluded = l.CatalogItemId is null ? null : l.CatalogVatIncluded,
+            CostSource = l.CostSource,
             IsDemo = quote.IsDemo,
         })];
         quote.Scenarios = [.. input.Scenarios.Select((s, i) => new QuoteScenario

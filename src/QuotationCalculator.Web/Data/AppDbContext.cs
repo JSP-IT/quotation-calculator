@@ -63,6 +63,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.Property(l => l.Description).HasMaxLength(500);
             e.Property(l => l.CatalogItemId).HasMaxLength(80);
+            e.Property(l => l.CostSource).HasConversion(new ValueConverter<CostSource?, string>(s => CostSource.ToJson(s!), json => CostSource.FromJson(json)));
         });
         modelBuilder.Entity<QuoteScenario>(e => e.Property(s => s.Name).HasMaxLength(100));
 

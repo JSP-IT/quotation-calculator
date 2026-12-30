@@ -27,6 +27,10 @@ public static class Formatter
         return value < 0 ? "-" + symbol + number.TrimStart('-') : symbol + number;
     }
 
+    /// <summary>A cost per unit with two to four decimals: 33.3571 → "€33.3571", 12 → "€12.00".</summary>
+    public static string UnitCost(decimal value, string currencyCode, CultureInfo? culture = null) =>
+        Money(value, currencyCode, Math.Clamp(Core.Pricing.QuoteValidator.Decimals(value), 2, 4), culture);
+
     public static string Percent(decimal? value, CultureInfo? culture = null, int decimals = 1)
     {
         if (value is null)
