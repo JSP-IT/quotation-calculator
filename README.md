@@ -73,6 +73,9 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Products from price lists**: in Business Suite, add rows from the price lists of Price List Builder,
   with prices converted to the quotation's prices excluding VAT. A draft tells which rows' prices have changed in
   the price list since, and takes the new price with one click.
+- **Costs from Expense Calculator**: import unit costs and hourly costs from a [file](docs/unit-cost-file.md) into a draft
+  quotation. A preview shows each cost, how it was calculated and what it does to the selling price; add a new row or
+  update one that you choose. Importing the same cost again never adds it twice by itself. Works without the suite.
 - **Customers from other apps**: in Business Suite, fill in a new customer from Contract Reminder's partners
   (or another app's directory), and offer the customers to the other apps the same way.
 - **Contracts from accepted quotations**: in Business Suite, make a contract draft of an accepted quotation
@@ -96,6 +99,8 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 | **In Finnish**: the whole interface, numbers and dates. | **Settings**: company details, branding, VAT rates and pricing defaults. |
 | ![Customers](docs/screenshots/customers.png) | ![Editor on a phone](docs/screenshots/mobile-editor.png) |
 | **Customers** with their preferred quotation language. | **Responsive** layout on a phone. |
+| ![Preview of a cost import](docs/screenshots/cost-import.png) | |
+| **Import costs**: what every cost of a file does to the draft, before anything is saved. | |
 
 ## Quick start
 
@@ -171,7 +176,8 @@ to a running installation and remove again.
    Suite, **Find in another app** fills in a new customer from Contract Reminder's partners.
 3. **New quotation**: choose the customer, add rows and enter each row's cost and pricing. Totals, VAT and the
    margin update as you type; invalid values are highlighted with an explanation. In Business Suite,
-   **Add from price list** adds rows from the price lists of Price List Builder.
+   **Add from price list** adds rows from the price lists of Price List Builder. In a saved draft, **Import costs** reads
+   the unit and hourly costs that you exported from Expense Calculator, and shows what they change before you confirm.
 4. **Scenarios**: add scenarios to see how cost increases, price changes or a different discount would affect the
    total and the margin.
 5. **Save** and **download the PDF**, or **duplicate** the quotation as the basis for a new one. Update the status
@@ -190,7 +196,7 @@ internet. By default it runs as a server with its own user accounts.
 | Server | Supported | The only way it runs. Everyone who makes quotations shares the same customers and quotations. |
 | Local | Not supported | Quotations are never kept in the browser. On one's own computer it still runs as a server. |
 | Offline | Not supported | The editor needs a live connection to the server, which calculates the prices. |
-| Isolated | Supported | `ISOLATED_MODE=true`: no connection leaves the application. Single sign-on and the suite features are off; pricing, customers and the PDF work as usual. |
+| Isolated | Supported | `ISOLATED_MODE=true`: no connection leaves the application. Single sign-on and the suite features are off; pricing, customers, the cost import from a file and the PDF work as usual. |
 | Headless | Not supported | There is no command-line tool; a quotation is made in the browser. |
 | Suite-integrated | Supported | Single sign-on, the dashboard's views and bell, products from price lists, contract drafts, shared customers and expected income. |
 
@@ -266,6 +272,7 @@ Every integration is optional, and Quotation Calculator works fully without them
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Show when quotations expire | Out: the last days of validity of sent quotations | Single sign-on here; `SUITE_AGENDA_URLS` in the other app |
 | [Dashboard of the suite](https://github.com/JSP-IT/jsp-business-suite) | Summary, "Today", bell, example data, moving to another installation | Out: numbers, events and notifications of quotations, and an administrator's export. In: example data and an import | Single sign-on and `PUBLIC_URL` here |
 | Dashboard of the suite | [Bell and administrators' messages](#notifications-and-messages-in-the-suite) in the top bar | In: the number of unread notifications and the messages. Out: a dismissed message | Single sign-on and `SUITE_URL` here |
+| [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | Unit costs and hourly costs for the rows of a draft quotation | In: a [file](docs/unit-cost-file.md) that a person exports there and imports here: the name, unit, cost, VAT and calculation of each cost. Out: nothing | None: no connection, no suite and no setting. A version of Expense Calculator that has *Unit costs* |
 | Customers, without any application | PDF in Finnish or English | Out: the quotation | None |
 
 - **From price list to contract.** You quote the renovation of a club room: the flooring and paint come from the price
@@ -273,6 +280,10 @@ Every integration is optional, and Quotation Calculator works fully without them
   contract draft* takes the total and the customer to Contract Reminder, where you add the notice period.
 - **A customer only once.** The housing company is already a partner in Contract Reminder. Find it when you add the
   customer, and the address and contact person are filled in. It is a copy: a later change there does not change it here.
+- **What an hour costs.** In Expense Calculator you count that an installation hour costs €33.36: the salary, the van and
+  the insurance divided by the hours you can invoice. Export it, choose *Import costs* in the draft, and the row has the
+  cost. The price comes from your own markup, and the row shows how the cost was calculated. When the costs change, import a
+  new file: the row that has the cost is suggested for updating.
 - **What is coming in.** Cashflow Planner shows the quotations that wait for an answer and those accepted as expected
   income. A quotation that has become a contract is left out, so that it is not counted twice.
 
@@ -283,7 +294,7 @@ Every integration is optional, and Quotation Calculator works fully without them
 that the person has there. Callers need the role `user` or `admin` here.
 
 **Who owns the data.** Quotations and customers belong to Quotation Calculator, products and list prices to Price List
-Builder, and contracts and partners to Contract Reminder. A copy keeps a link or id of where it came from. There is no
+Builder, and contracts and partners to Contract Reminder. Unit costs belong to Expense Calculator. A copy keeps a link or id of where it came from. There is no
 shared database and no two-way synchronization.
 
 **When the other end is away or isolated.** Nothing is lost: see
@@ -291,7 +302,7 @@ shared database and no two-way synchronization.
 same draft, never a second one. When this application is isolated, the buttons for the other applications are hidden,
 saved links and prices stay, and the other applications say that they cannot reach Quotation Calculator.
 
-**Limitations.** A price that changes in the price list never changes a quotation by itself, and the signed contract is
+**Limitations.** A cost that changes in Expense Calculator is not noticed here before you import a new file. A price that changes in the price list never changes a quotation by itself, and the signed contract is
 not reported back here. Who uses whom in the whole suite: [App connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
 
 ## Calculation rules
@@ -618,7 +629,8 @@ package and feeds it to the apps of the new, empty installation.
   version 400 `unsupported_format`, and a document that is not valid 400 `invalid_document` with a detail; nothing
   is changed then. A quotation's link to its contract in Contract Reminder (`contractLink`: `ref`, `url`, `linkedAt`)
   is exported and imported with it, and so are a customer's link to the record its details were copied from
-  (`source`: `app`, `title`, `url`) and a row's price list product (`catalogItem`: `id`, `price`, `vatIncluded`).
+  (`source`: `app`, `title`, `url`) and a row's price list product (`catalogItem`: `id`, `price`, `vatIncluded`) and
+  the source of an imported cost (`costSource`).
   `urlRewrites` (`{"from": ..., "to": ...}`, the longest matching `from` first) move the contract and source
   addresses to the new installation; other addresses are not stored.
 

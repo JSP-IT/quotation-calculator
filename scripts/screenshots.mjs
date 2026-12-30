@@ -10,7 +10,7 @@
 // Uses the locally installed Microsoft Edge (set BROWSER_CHANNEL=chrome for Google Chrome). With pdfjs-dist installed,
 // the first page of the sample quotation PDF is also saved as pdf.png in both languages (110 dpi).
 import { chromium } from 'playwright-core';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
@@ -103,6 +103,18 @@ async function uploadLogo(s) {
 }
 await uploadLogo(en);
 
+// The example of docs/unit-cost-file.md; in Finnish with Finnish names.
+const costNames = {
+  'Workshop: current': 'Verstas: nykyinen', 'Installation hour': 'Asennustunti', 'Workshop hour': 'Verstastunti', 'Packing a 40\\" parcel – small': 'Pienen paketin pakkaus',
+  "Fitter's salary": 'Asentajan palkka', 'Employer contributions': 'Työnantajan sivukulut', 'Van leasing': 'Pakettiauton leasing', 'Business insurance': 'Yritysvakuutus',
+  'Workshop rent': 'Verstaan vuokra', 'Packaging supplies': 'Pakkaustarvikkeet', 'Card payment fees': 'Korttimaksujen kulut', '"pcs"': '"kpl"',
+};
+async function costFile(language) {
+  let text = await readFile(new URL('../docs/unit-costs-v1.json', import.meta.url), 'utf8');
+  if (language === 'fi') for (const [en, fi] of Object.entries(costNames)) text = text.replaceAll(en, fi);
+  return Buffer.from(text);
+}
+
 // The same views in both languages; Finnish ones go to fi/ with the same names.
 const mainQuote = { en: 'Meeting room renovation', fi: 'Neuvotteluhuoneen remontti' };
 async function views(s, language) {
@@ -116,6 +128,18 @@ async function views(s, language) {
   });
   await shot(s, '/customers', `${dir}customers.png`);
   await shot(s, '/settings', `${dir}settings.png`, { fullPage: true });
+
+  // The preview of a cost import in a draft. Nothing is imported.
+  await s.page.goto(`${s.base}/quotes?status=Draft`);
+  await ready(s.page);
+  const draft = await s.page.locator('tbody a[href^="quotes/"]').first().getAttribute('href');
+  await s.page.goto(`${s.base}/${draft}`);
+  await ready(s.page);
+  await s.page.getByRole('button', { name: language === 'fi' ? 'Tuo kustannuksia' : 'Import costs' }).click();
+  await s.page.setInputFiles('#costs-file', { name: 'unit-costs.json', mimeType: 'application/json', buffer: await costFile(language) });
+  await s.page.waitForSelector('.cost-item');
+  await s.page.locator('.cost-import').screenshot({ path: file(`${dir}cost-import.png`) });
+  console.log('saved', `${dir}cost-import.png`);
 
   // PDF of the same quotation, in the quotation's own language.
   const pdf = await s.page.request.get(`${s.base}/${quote}/pdf`);

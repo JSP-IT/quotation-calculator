@@ -129,6 +129,19 @@ with the price list's current ones: a different price, or a price that now inclu
 change. **Use the new price** sets the row as adding the product anew would (the fixed unit price from the formula
 above and the list's VAT rate) and keeps its quantity, unit, unit cost, discount and description.
 
+## Costs from Expense Calculator
+
+*Import costs* sets the **unit cost** of a row, never its price. The price follows from the row's own pricing as described
+above; a new row gets the company's default markup.
+
+```
+unit cost = cost                                      (the cost has no VAT, or the VAT stays in the cost)
+unit cost = cost × 100 / (100 + VAT rate), 4 decimals  (the VAT is taken out)
+```
+
+The rounding is half away from zero. **Example:** 125.50 with 25.5 % VAT gives 125.50 × 100 / 125.5 = **100.00**. When a cost
+includes VAT, the person chooses which one applies. The file and the rules of the import: [the unit cost file](unit-cost-file.md).
+
 ## Pricing scenarios
 
 A scenario answers "what if" without changing the quotation:

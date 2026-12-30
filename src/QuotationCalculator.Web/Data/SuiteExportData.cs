@@ -75,7 +75,8 @@ public sealed record ExportLine(
     decimal PricingValue,
     decimal DiscountPercent,
     decimal VatRatePercent,
-    ExportCatalogItem? CatalogItem = null);
+    ExportCatalogItem? CatalogItem = null,
+    CostSource? CostSource = null);
 
 public sealed record ExportScenario(
     int Id,
@@ -208,7 +209,8 @@ public static class SuiteExportData
                 l.Pricing, l.PricingValue, l.DiscountPercent, l.VatRatePercent,
                 l.CatalogItemId is { } itemId && l.CatalogPrice is { } price && l.CatalogVatIncluded is { } included
                     ? new ExportCatalogItem(itemId, price, included)
-                    : null))],
+                    : null,
+                l.CostSource))],
             [.. scenarios[q.Id].OrderBy(x => x.Id).Select(x => new ExportScenario(x.Id, x.SortOrder, x.Name, x.CostChangePercent, x.PriceChangePercent,
                 x.OverrideDiscount, x.DiscountType, x.DiscountValue))],
             q.ContractRef is { } contractRef && q.ContractUrl is { } contractUrl
@@ -440,6 +442,7 @@ public static class SuiteExportData
                     CatalogItemId = l.CatalogItem?.Id,
                     CatalogPrice = l.CatalogItem?.Price,
                     CatalogVatIncluded = l.CatalogItem?.VatIncluded,
+                    CostSource = l.CostSource,
                 })],
                 Scenarios = [.. q.Scenarios.Select(x => new QuoteScenario
                 {

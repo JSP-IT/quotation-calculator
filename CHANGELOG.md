@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Import costs from Expense Calculator.** A saved draft has the button *Import costs*. It reads a file of unit costs and
+  hourly costs and shows, before anything changes, each cost with its unit, VAT and calculation, and the selling price that
+  it leads to. Add a cost as a new row or update the cost of a row that you choose. The cost goes to the cost of the row; the
+  price still comes from the markup, margin or fixed price. A cost that the quotation already has is left out unless you ask
+  for a second row, and a row remembers where its cost came from. The file is described in
+  [docs/unit-cost-file.md](docs/unit-cost-file.md).
+- The suite export and import keep the source of an imported cost (`costSource`).
+
 ## [0.12.1] - 2026-12-26
 
 ### Fixed

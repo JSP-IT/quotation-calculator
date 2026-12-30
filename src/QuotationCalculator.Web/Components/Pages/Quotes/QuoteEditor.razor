@@ -268,6 +268,13 @@ else
                                     }
                                 </div>
                             }
+                            @if (line.CostSource is { } source)
+                            {
+                                <details class="line-cost-source">
+                                    <summary>@L["costs.row.source", SuiteApps.Name(source.App, Localizer.CurrentLanguage), source.Name]@(line.UnitCost != source.ImportedCost ? " " + L["costs.row.changedByHand"] : null)</summary>
+                                    <CostSourceDetails Source="source" CurrencyCode="@quote.CurrencyCode" />
+                                </details>
+                            }
                             @if (lineErrors.Count > 0)
                             {
                                 <ul class="line-errors">
@@ -296,10 +303,19 @@ else
                         <button type="button" class="button" @ref="catalogButton" @onclick="() => catalogOpen = !catalogOpen"
                                 aria-expanded="@(catalogOpen ? "true" : "false")">+ @L["quotes.addFromPriceList"]</button>
                     }
+                    @if (quote.Status == QuoteStatus.Draft)
+                    {
+                        <button type="button" class="button" @ref="costsButton" @onclick="() => costsOpen = !costsOpen" disabled="@(dirty || quote.Id == 0)"
+                                title="@(dirty || quote.Id == 0 ? L["quotes.saveFirst"] : null)" aria-expanded="@(CostsShown ? "true" : "false")">@L["costs.import"]</button>
+                    }
                 </div>
                 @if (catalogOpen && Suite.CatalogEnabled)
                 {
                     <PriceListSearch Quote="quote" OnPick="AddFromCatalog" OnClose="CloseCatalogAsync" />
+                }
+                @if (CostsShown)
+                {
+                    <CostImport @key="quote" Quote="quote" Company="company" DefaultVatRate="@(DefaultRate?.RatePercent ?? 0m)" OnImported="CostsImportedAsync" OnClose="CloseCostsAsync" />
                 }
 
                 <div class="discount-row">
@@ -511,10 +527,17 @@ else
     private bool catalogOpen;
     private ElementReference catalogButton;
     private CatalogCheck? priceCheck;
+    private bool costsOpen;
+    private ElementReference costsButton;
 
     private string PageTitleText => quote is null || quote.Id == 0 ? L["quotes.new"] : $"{quote.Number} {quote.Title}";
 
     private CustomerSummary? SelectedCustomer => customers.FirstOrDefault(c => c.Id == quote?.CustomerId);
+
+    private VatRate? DefaultRate => rates.FirstOrDefault(r => r.IsDefault) ?? rates.FirstOrDefault();
+
+    /// <summary>Costs are imported straight into the saved draft, so not while the page has changes that are not saved.</summary>
+    private bool CostsShown => costsOpen && !dirty && quote is { Id: not 0, Status: QuoteStatus.Draft };
 
     private decimal? BaseProfit => scenarioResults.FirstOrDefault(r => r.IsBase)?.Result?.Profit;
 
@@ -659,7 +682,7 @@ else
             return;
         }
 
-        var defaultRate = rates.FirstOrDefault(r => r.IsDefault) ?? rates.FirstOrDefault();
+        var defaultRate = DefaultRate;
         var fi = quote.Language == Localizer.Finnish;
         quote.Lines.Add(new QuoteLine
         {
@@ -677,7 +700,7 @@ else
     /// <summary>Adds a row for an item of Price List Builder and returns its number.</summary>
     private int AddFromCatalog(CatalogItem item)
     {
-        var defaultRate = rates.FirstOrDefault(r => r.IsDefault) ?? rates.FirstOrDefault();
+        var defaultRate = DefaultRate;
         var line = CatalogLines.ToLine(item, quote!, defaultRate?.RatePercent ?? 0m);
         line.SortOrder = quote!.Lines.Count;
         quote.Lines.Add(line);
@@ -720,6 +743,20 @@ else
         notice = L["priceCheck.taken", quote!.Lines.IndexOf(line) + 1];
     }
 
+    /// <summary>The costs were saved to the quotation: show it as it is now.</summary>
+    private async Task CostsImportedAsync(int count)
+    {
+        costsOpen = false;
+        await LoadAsync(quote!.Id);
+        notice = L["costs.imported", count];
+    }
+
+    private async Task CloseCostsAsync()
+    {
+        costsOpen = false;
+        await costsButton.FocusAsync();
+    }
+
     private async Task CloseCatalogAsync()
     {
         catalogOpen = false;
@@ -743,6 +780,7 @@ else
             CatalogItemId = l.CatalogItemId,
             CatalogPrice = l.CatalogPrice,
             CatalogVatIncluded = l.CatalogVatIncluded,
+            CostSource = l.CostSource,
         });
         Renumber();
     }

@@ -1,0 +1,77 @@
+{
+  "format": "expense-calculator-unit-costs",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-30T09:15:00Z",
+  "source": {
+    "app": "expense-calculator",
+    "appVersion": "0.2.0",
+    "scenario": "Workshop: current"
+  },
+  "currency": "EUR",
+  "costs": [
+    {
+      "id": "6b0f6f0e-3c1d-4a53-9a55-0d6f3c0a7b11",
+      "name": "Installation hour",
+      "kind": "hour",
+      "unit": "h",
+      "unitCost": "33.3571",
+      "tax": {
+        "vatIncluded": false,
+        "vatRatePercent": null
+      },
+      "calculation": {
+        "method": "monthlyCostPerUnit",
+        "monthlyCost": "4670.00",
+        "unitsPerMonth": "140",
+        "expectedMonthlyRevenue": null,
+        "expenses": [
+          "Fitter's salary",
+          "Employer contributions",
+          "Van leasing",
+          "Business insurance"
+        ]
+      }
+    },
+    {
+      "id": "c2a4a1de-7f0b-4b0e-8f43-5b7c1f6f2e22",
+      "name": "Workshop hour",
+      "kind": "hour",
+      "unit": "h",
+      "unitCost": "10.7072",
+      "tax": {
+        "vatIncluded": false,
+        "vatRatePercent": "25.5"
+      },
+      "calculation": {
+        "method": "monthlyCostPerUnit",
+        "monthlyCost": "1713.15",
+        "unitsPerMonth": "160",
+        "expectedMonthlyRevenue": null,
+        "expenses": [
+          "Workshop rent"
+        ]
+      }
+    },
+    {
+      "id": "0e9d3b7a-52c6-4d1f-b7a8-91c4e2d5a333",
+      "name": "Packing a 40\" parcel – small",
+      "kind": "unit",
+      "unit": "pcs",
+      "unitCost": "1.1357",
+      "tax": {
+        "vatIncluded": false,
+        "vatRatePercent": null
+      },
+      "calculation": {
+        "method": "monthlyCostPerUnit",
+        "monthlyCost": "477.00",
+        "unitsPerMonth": "420",
+        "expectedMonthlyRevenue": "24000.00",
+        "expenses": [
+          "Packaging supplies",
+          "Card payment fees"
+        ]
+      }
+    }
+  ]
+}
