@@ -245,6 +245,11 @@ public sealed class SuiteDemoTests(SuiteDemoFixture fixture) : IClassFixture<Sui
             Assert.Equal(QuoteStatus.Accepted, quote.Status);
             Assert.Equal($"{FakeOidcProvider.PublicUrl}/quotes/{quote.Id}", posted.GetProperty("quotation-clubroom").GetString());
             Assert.Equal(posted.GetRawText(), (await DemoAsync(HttpMethod.Get)).GetProperty("records").GetRawText());
+
+            // Customer Management finds it by the business ID that its example customer has too.
+            var records = await SendAsync(HttpMethod.Get, "/api/suite/customer-records?customer=customer:1&businessId=0000001-9", Token(Admin, "admin"));
+            var found = (await records.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("items");
+            Assert.Contains(found.EnumerateArray(), i => i.GetProperty("id").GetString() == $"quote:{quote.Id}");
         }
 
         // POST again: still one set.
