@@ -22,8 +22,10 @@ All notable changes to this project are documented in this file. The format is b
 - Customer Management can show the quotations of a customer (`GET /api/suite/customer-records`), without amounts. The
   quotations of a customer that was imported there from this app are found also without a business ID. The directory
   endpoint gives customers also by their ids.
-- A contract draft tells Contract Reminder the id of the quotation and, when it is known, of the customer's record. The payments of
+- A contract draft tells Contract Reminder the id of the quotation and of the customer's record. The payments of
   the contract can then be told apart from those of the quotation in the forecast.
+- Drafts of contracts, projects and invoices tell the customer's record also when the customer was typed in this app. Customer
+  Management then shows them for a customer that was imported there from here, also without a business ID.
 - The suite export and import keep the new details. Documents of earlier versions import as before.
 - **Import costs from Expense Calculator.** A saved draft has the button *Import costs*. It reads a file of unit costs and
   hourly costs and shows, before anything changes, each cost with its unit, VAT and calculation, and the selling price that

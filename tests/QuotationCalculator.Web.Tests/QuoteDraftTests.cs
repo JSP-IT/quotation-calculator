@@ -132,14 +132,16 @@ public sealed class QuoteDraftBodyTests
     }
 
     [Fact]
-    public void A_customer_typed_here_goes_without_a_reference_and_long_text_goes_to_the_description()
+    public void A_customer_typed_here_is_told_as_the_customer_here_and_long_text_goes_to_the_description()
     {
         var quote = Accepted();
-        (quote.Customer!.SourceApp, quote.Customer.SourceRef) = (null, null);
+        (quote.Customer!.Id, quote.Customer.SourceApp, quote.Customer.SourceRef) = (7, null, null);
         quote.Customer.BillingAddress = string.Empty;
         quote.Lines[0].Description = new string('a', 201);
         var body = JsonSerializer.SerializeToElement(QuoteDrafts.InvoiceBody(quote, QuoteDrafts.Plan(quote, ["r1"])!, repeat: true, "https://quotes.example.test"));
-        Assert.Equal(["name", "businessId", "contactPerson", "email", "phone", "address"], body.GetProperty("customer").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["app", "id", "name", "businessId", "contactPerson", "email", "phone", "address"], body.GetProperty("customer").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(("quotation-calculator", "customer:7"), (body.GetProperty("customer").GetProperty("app").GetString(), body.GetProperty("customer").GetProperty("id").GetString()));
+        Assert.Equal("customer:7", QuoteDrafts.ProjectBody(quote, new ProjectChoice("x", null, null, []), repeat: false, "https://quotes.example.test")["customer"]!["id"]!.GetValue<string>());
         Assert.Equal((200, 201), (body.GetProperty("rows")[0].GetProperty("name").GetString()!.Length, body.GetProperty("rows")[0].GetProperty("description").GetString()!.Length));
         Assert.True(body.GetProperty("repeat").GetBoolean());
 
