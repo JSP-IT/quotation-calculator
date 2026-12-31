@@ -59,25 +59,25 @@ public sealed class ContractDraftUnitTests
     {
         var customer = new Customer
         {
-            Name = "Asunto Oy Koivurinne", BusinessId = " 1234567-8 ", ContactPerson = "Anna Laine", Email = "anna.laine@example.com",
+            Id = 7, Name = "Asunto Oy Koivurinne", BusinessId = " 1234567-8 ", ContactPerson = "Anna Laine", Email = "anna.laine@example.com",
             Phone = "040 123 4567", Address = "Koivukuja 3\n00100 Helsinki",
         };
         var body = ContractReminderDrafts.Body(Accepted(1234.565m, customer: customer), new DateOnly(2027, 1, 4), new DateOnly(2027, 3, 31), "https://quotes.example.test");
         Assert.Equal(
-            """{"title":"Club room renovation","reference":"Q-2026-0042","startDate":"2027-01-04","endDate":"2027-03-31","partner":{"name":"Asunto Oy Koivurinne","businessId":"1234567-8","contactPerson":"Anna Laine","email":"anna.laine@example.com","phone":"040 123 4567","address":"Koivukuja 3\n00100 Helsinki"},"value":{"amount":"1234.57","currency":"EUR","period":"one_time"},"source":{"app":"quotation-calculator","id":"quote:42","title":"Q-2026-0042 Club room renovation","url":"https://quotes.example.test/quotes/42"}}""",
+            """{"title":"Club room renovation","reference":"Q-2026-0042","startDate":"2027-01-04","endDate":"2027-03-31","partner":{"app":"quotation-calculator","id":"customer:7","name":"Asunto Oy Koivurinne","businessId":"1234567-8","contactPerson":"Anna Laine","email":"anna.laine@example.com","phone":"040 123 4567","address":"Koivukuja 3\n00100 Helsinki"},"value":{"amount":"1234.57","currency":"EUR","period":"one_time"},"source":{"app":"quotation-calculator","id":"quote:42","title":"Q-2026-0042 Club room renovation","url":"https://quotes.example.test/quotes/42"}}""",
             body.ToJsonString());
     }
 
     [Fact]
     public void The_partner_has_the_reference_of_a_customer_copied_from_another_app()
     {
-        var customer = new Customer { Name = "Asunto Oy Koivurinne", SourceApp = "customer-management", SourceRef = "customer:12", SourceTitle = "x", SourceUrl = "https://customers.example.test/customers/12" };
+        var customer = new Customer { Id = 7, Name = "Asunto Oy Koivurinne", SourceApp = "customer-management", SourceRef = "customer:12", SourceTitle = "x", SourceUrl = "https://customers.example.test/customers/12" };
         JsonObject Partner() => ContractReminderDrafts.Body(Accepted(customer: customer), new DateOnly(2027, 1, 4), null, string.Empty)["partner"]!.AsObject();
         Assert.Equal("""{"app":"customer-management","id":"customer:12","name":"Asunto Oy Koivurinne"}""", Partner().ToJsonString());
 
-        // A customer copied by an earlier version has no id.
+        // A customer copied by an earlier version has no id of the other app, so it is told as the customer here.
         customer.SourceRef = null;
-        Assert.Equal("""{"name":"Asunto Oy Koivurinne"}""", Partner().ToJsonString());
+        Assert.Equal("""{"app":"quotation-calculator","id":"customer:7","name":"Asunto Oy Koivurinne"}""", Partner().ToJsonString());
     }
 
     [Fact]

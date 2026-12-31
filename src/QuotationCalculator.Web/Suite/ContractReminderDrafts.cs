@@ -187,11 +187,14 @@ public sealed partial class ContractReminderDrafts(SuiteSettings suite, SuiteDra
     }
 
     /// <summary>
-    /// The start of a customer's details: the app and the id of the record that the customer was copied from, when they are
-    /// known. The other app then finds the same customer again, whatever its name is.
+    /// The start of a customer's details: the app and the id of the record that the customer was copied from, or of the
+    /// customer here when it was typed in this app. The other app then finds the same customer again, whatever its name is,
+    /// and Customer Management finds the new record for a customer that it knows by this one.
     /// </summary>
     internal static JsonObject Reference(Customer customer) =>
-        customer is { SourceApp: { } app, SourceRef: { } id } ? new JsonObject { ["app"] = app, ["id"] = id } : [];
+        customer is { SourceApp: { } app, SourceRef: { } id }
+            ? new JsonObject { ["app"] = app, ["id"] = id }
+            : new JsonObject { ["app"] = SuiteSettings.DefaultClientId, ["id"] = SuiteDirectory.Ref(customer.Id) };
 
     internal static void AddText(JsonObject target, string name, string? value, int max)
     {

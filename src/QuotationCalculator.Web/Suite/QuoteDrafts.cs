@@ -304,7 +304,7 @@ public sealed class QuoteDrafts(SuiteSettings suite, SuiteDraftSender sender, Qu
     private static IEnumerable<QuoteLine> Chosen(Quotation quote, IReadOnlyCollection<string> rows) =>
         quote.Lines.OrderBy(l => l.SortOrder).Where(l => rows.Contains(l.RowRef));
 
-    /// <summary>The customer's details, with the reference to the record they were copied from.</summary>
+    /// <summary>The customer's details, with the reference to the record they were copied from, or to the customer here.</summary>
     private static JsonObject? CustomerDetails(Customer? c, bool billing)
     {
         if (c is null || string.IsNullOrWhiteSpace(c.Name))
