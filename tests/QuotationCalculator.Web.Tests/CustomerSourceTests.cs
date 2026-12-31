@@ -225,8 +225,8 @@ public sealed class CustomerRecordsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static CustomerQuote Quote(int id, string? sourceRef = null, string businessId = "", string? app = "customer-management", int day = 1) =>
-        new(id, $"Q-2026-{id:0000}", "Painting", QuoteStatus.Accepted, new DateOnly(2026, 12, day), sourceRef is null ? null : app, sourceRef, businessId);
+    private static CustomerQuote Quote(int id, string? sourceRef = null, string businessId = "", string? app = "customer-management", int day = 1, int customer = 100) =>
+        new(id, $"Q-2026-{id:0000}", "Painting", QuoteStatus.Accepted, new DateOnly(2026, 12, day), customer, sourceRef is null ? null : app, sourceRef, businessId);
 
     [Fact]
     public void A_quotation_belongs_to_the_customer_by_the_id_or_the_business_id_only()
@@ -240,11 +240,51 @@ public sealed class CustomerRecordsTests
             Quote(5, businessId: ""),
             Quote(6, "customer:12", "FI1234567-8", day: 3),
         ];
-        Assert.Equal([6, 2, 1], CustomerRecords.Find(quotes, "customer:12", "FI 1234567-8").Select(q => q.Id));
-        Assert.Equal([6, 1], CustomerRecords.Find(quotes, "customer:12", null).Select(q => q.Id));
-        Assert.Equal([6, 1], CustomerRecords.Find(quotes, "customer:12", "  ").Select(q => q.Id));
-        Assert.Empty(CustomerRecords.Find(quotes, "customer:99", "7654321-0"));
+        Assert.Equal([6, 2, 1], CustomerRecords.Find(quotes, "customer:12", "FI 1234567-8", []).Select(q => q.Id));
+        Assert.Equal([6, 1], CustomerRecords.Find(quotes, "customer:12", null, []).Select(q => q.Id));
+        Assert.Equal([6, 1], CustomerRecords.Find(quotes, "customer:12", "  ", []).Select(q => q.Id));
+        Assert.Empty(CustomerRecords.Find(quotes, "customer:99", "7654321-0", []));
     }
+
+    [Fact]
+    public void A_quotation_belongs_to_the_customer_also_by_the_other_records_of_the_customer()
+    {
+        CustomerQuote[] quotes =
+        [
+            Quote(1, customer: 3),
+            Quote(2, "partner:5", app: "contract-reminder"),
+            Quote(3, "customer:8"),
+            Quote(4, "customer:12", customer: 3, day: 2),
+            Quote(5, "customer:3", app: "invoicing"),
+            Quote(6, customer: 30),
+        ];
+        int[] Ids(params string[] refs) => [.. CustomerRecords.Find(quotes, "customer:12", null, refs).Select(q => q.Id)];
+
+        Assert.Equal([4], Ids());
+        // This app's own customer. A quotation that belongs for two reasons is there once.
+        Assert.Equal([4, 1], Ids("quotation-calculator/customer:3"));
+        // The record that the customer was copied from, also when it has been merged into the asked one.
+        Assert.Equal([4, 2], Ids("contract-reminder/partner:5"));
+        Assert.Equal([4, 3], Ids("customer-management/customer:8"));
+        Assert.Equal([4, 3, 2, 1], Ids("quotation-calculator/customer:3", "contract-reminder/partner:5", "customer-management/customer:8"));
+        // The same id in another app is another record.
+        Assert.Equal([4], Ids("contract-reminder/customer:3", "quotation-calculator/partner:5", "quotation-calculator/customer:03", "timesheet/customer:8"));
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("", 0)]
+    [InlineData("quotation-calculator/customer:3", 1)]
+    [InlineData("quotation-calculator/customer:3,contract-reminder/partner:5,quotation-calculator/customer:3", 2)]
+    [InlineData("customer:3", -1)]
+    [InlineData("quotation-calculator/customer:3,", -1)]
+    [InlineData("quotation-calculator/", -1)]
+    [InlineData("/customer:3", -1)]
+    [InlineData("Quotation/customer:3", -1)]
+    [InlineData("quotation-calculator/customer 3", -1)]
+    [InlineData("quotation-calculator/customer:3/4", -1)]
+    public void The_other_records_are_checked(string? value, int count) =>
+        Assert.Equal(count, CustomerRecords.TryGetRefs(value, out var refs) ? refs.Count : -1);
 
     [Fact]
     public async Task The_endpoint_has_the_access_rules_of_the_app_and_gives_no_amounts()
@@ -277,9 +317,19 @@ public sealed class CustomerRecordsTests
         var user = app.Token("reader", "user");
         Assert.Equal(HttpStatusCode.Unauthorized, (await Get("?customer=customer:12", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Get("?customer=customer:12", app.Token("nobody", "viewer"))).StatusCode);
-        foreach (var bad in new[] { "", "?customer=", "?customer=a%20b", "?customer=customer:12&limit=0", "?customer=customer:12&limit=51", "?customer=customer:12&businessId=" + new string('1', 51) })
+        foreach (var bad in new[] { "", "?customer=", "?customer=a%20b", "?customer=customer:12&limit=0", "?customer=customer:12&limit=51", "?customer=customer:12&businessId=" + new string('1', 51),
+            "?customer=customer:12&refs=customer:3", "?customer=customer:12&refs=" + string.Join(',', Enumerable.Range(1, 51).Select(i => $"timesheet/customer:{i}")) })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await Get(bad, user)).StatusCode);
+        }
+
+        // The customer of this app that was brought to Customer Management, which has no business ID.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Get($"?customer=customer:99&refs=quotation-calculator/customer:{sameName.Id}", null)).StatusCode);
+        foreach (var (refs, total) in new[] { ($"quotation-calculator/customer:{sameName.Id}", 1), ($"quotation-calculator%2Fcustomer%3A{sameName.Id}%2Ccustomer-management%2Fcustomer%3A12", 2), ("quotation-calculator/customer:999", 0),
+            (string.Join(',', Enumerable.Range(1001, 50).Select(i => $"timesheet/customer:{i}")), 0) })
+        {
+            var found = await (await Get("?customer=customer:99&refs=" + refs, user)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal((total, total), (found.GetProperty("total").GetInt32(), found.GetProperty("items").GetArrayLength()));
         }
 
         var response = await Get("?customer=customer:12&businessId=1234567-8&limit=1", user, "fi");
