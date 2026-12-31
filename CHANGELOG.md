@@ -19,7 +19,8 @@ All notable changes to this project are documented in this file. The format is b
   *Compare with the current details* shows what has changed, and you decide whether to take it. It also tells when the record
   has been archived or merged into another.
 - A customer has a **billing address**, when invoices go to another address.
-- Customer Management can show the quotations of a customer (`GET /api/suite/customer-records`), without amounts. The directory
+- Customer Management can show the quotations of a customer (`GET /api/suite/customer-records`), without amounts. The
+  quotations of a customer that was imported there from this app are found also without a business ID. The directory
   endpoint gives customers also by their ids.
 - A contract draft tells Contract Reminder the id of the quotation and, when it is known, of the customer's record. The payments of
   the contract can then be told apart from those of the quotation in the forecast.

@@ -74,7 +74,7 @@ public static class SuiteDirectory
             var all = await customers.AllAsync(ct);
             var items = asked is null
                 ? Items(all, query, count, suite.PublicUrl)
-                : Items(all.Where(c => asked.Contains(Ref(c))), string.Empty, count, suite.PublicUrl);
+                : Items(all.Where(c => asked.Contains(Ref(c.Id))), string.Empty, count, suite.PublicUrl);
             return Results.Json(new DirectoryResponse(1, SuiteSummary.App, Localizer.Get(language, "app.name"), items));
         }).AllowAnonymous();
 
@@ -85,7 +85,8 @@ public static class SuiteDirectory
         return value is null || (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out limit) && limit is >= 1 and <= MaxLimit);
     }
 
-    private static string Ref(Customer c) => $"customer:{c.Id.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>The id by which the other apps know a customer of this app.</summary>
+    public static string Ref(int customerId) => $"customer:{customerId.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>
     /// The customers whose name, business ID, contact person or e-mail contains the text (any case), sorted by name.
@@ -103,7 +104,7 @@ public static class SuiteDirectory
                 .ThenBy(c => c.Id)
                 .Take(limit)
                 .Select(c => new DirectoryEntry(
-                    Ref(c),
+                    Ref(c.Id),
                     SuiteFeed.Limit(c.Name, 200),
                     SuiteFeed.Limit(c.BusinessId ?? string.Empty, 50),
                     SuiteFeed.Limit(c.ContactPerson ?? string.Empty, 150),

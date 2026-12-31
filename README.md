@@ -466,12 +466,15 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
   `name` in the language of `Accept-Language`. `q` is at most 100 characters and `limit` 1 to 50 (20 by default);
   otherwise 400 with `error` and `message`. Read only; every user sees every customer, so both roles get the same
   answer, demo customers included. The tokens and errors are as for the summary.
-- **Quotations of a customer.** `GET /api/suite/customer-records?customer=customer:12&businessId=1234567-8&limit=20`
+- **Quotations of a customer.** `GET /api/suite/customer-records?customer=customer:12&businessId=1234567-8&refs=quotation-calculator/customer:3&limit=20`
   answers Customer Management with the quotations of one of its customers, newest first: `id` (`quote:<id>`), `kind`
   (`quotation`), `title`, `status`, `statusText` in the language of `Accept-Language`, `date` (the issue date) and `url`, and `total`, the
   number of them all. No amounts. `customer` is the id in Customer Management and required. A quotation belongs to the
   customer when its customer here was copied from there with that id, or has the same business ID (compared without spaces
-  and case); the same name is not enough. Every user sees every quotation, so both roles get the same answer. The tokens and errors are as for
+  and case); the same name is not enough. `refs` tells the other records that Customer Management knows to be the same
+  customer, as `<app>/<id>` separated by commas, at most 50: a quotation belongs to the customer also when its customer is this app's
+  customer of that id, or was copied from that record of another app. That is how the quotations of a customer that was
+  imported from here are found without a business ID. Every user sees every quotation, so both roles get the same answer. The tokens and errors are as for
   the summary.
 - **Suite demo data.** `GET /api/suite/demo` tells whether the suite's demo data is there (any role);
   `POST /api/suite/demo?tz=Europe/Helsinki` replaces it with a fresh set and `DELETE /api/suite/demo` removes it

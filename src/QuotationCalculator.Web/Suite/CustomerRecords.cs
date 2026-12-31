@@ -13,22 +13,24 @@ public sealed record CustomerRecord(string Id, string Kind, string Title, string
 public sealed record CustomerRecordsResponse(int Contract, string App, string Name, int Total, IReadOnlyList<CustomerRecord> Items);
 
 /// <summary>A quotation as the endpoint needs it, with its customer's identifiers.</summary>
-public sealed record CustomerQuote(int Id, string Number, string Title, QuoteStatus Status, DateOnly IssueDate, string? SourceApp, string? SourceRef, string BusinessId);
+public sealed record CustomerQuote(int Id, string Number, string Title, QuoteStatus Status, DateOnly IssueDate, int CustomerId, string? SourceApp, string? SourceRef, string BusinessId);
 
 /// <summary>
 /// The quotations of a customer of Customer Management, which shows them on the customer's page. A quotation belongs to the
-/// customer when its customer was copied from there with this id, or has the same business ID; a name alone is never
-/// enough. Read only; every signed-in user of the quotation tool sees every quotation.
+/// customer when its customer was copied from there with this id, has the same business ID, or is told in <c>refs</c>: the
+/// other records that Customer Management knows to be the same customer. A name alone is never enough. Read only; every
+/// signed-in user of the quotation tool sees every quotation.
 /// </summary>
 public static class CustomerRecords
 {
     public const string Path = "/api/suite/customer-records";
     public const string CustomerApp = "customer-management";
     public const int MaxBusinessId = 50;
+    public const int MaxRefs = 50;
 
     public static void MapCustomerRecords(this IEndpointRouteBuilder app) =>
         app.MapGet(Path, async (HttpContext http, SuiteSettings suite, UserService users, SettingsService settings, IDbContextFactory<AppDbContext> dbFactory,
-            string? customer, string? businessId, string? limit, CancellationToken ct) =>
+            string? customer, string? businessId, string? refs, string? limit, CancellationToken ct) =>
         {
             var (user, language, error) = await SuiteSummary.AuthorizeAsync(http, suite, users, settings, ct);
             if (user is null)
@@ -46,6 +48,11 @@ public static class CustomerRecords
                 return SuiteSummary.Error(StatusCodes.Status400BadRequest, "validation", $"businessId must be at most {MaxBusinessId} characters.");
             }
 
+            if (!TryGetRefs(refs, out var records))
+            {
+                return SuiteSummary.Error(StatusCodes.Status400BadRequest, "validation", $"refs must be at most {MaxRefs} records as app/id, separated by commas.");
+            }
+
             if (!SuiteDirectory.TryGetLimit(limit, SuiteDirectory.DefaultLimit, out var count))
             {
                 return SuiteSummary.Error(StatusCodes.Status400BadRequest, "validation", SuiteDirectory.LimitProblem);
@@ -53,22 +60,35 @@ public static class CustomerRecords
 
             await using var db = await dbFactory.CreateDbContextAsync(ct);
             var quotes = await db.Quotations.AsNoTracking().Where(q => q.Customer != null)
-                .Select(q => new CustomerQuote(q.Id, q.Number, q.Title, q.Status, q.IssueDate, q.Customer!.SourceApp, q.Customer.SourceRef, q.Customer.BusinessId))
+                .Select(q => new CustomerQuote(q.Id, q.Number, q.Title, q.Status, q.IssueDate, q.Customer!.Id, q.Customer.SourceApp, q.Customer.SourceRef, q.Customer.BusinessId))
                 .ToListAsync(ct);
-            var found = Find(quotes, customer!, businessId);
+            var found = Find(quotes, customer!, businessId, records);
             return Results.Json(new CustomerRecordsResponse(1, SuiteSummary.App, Localizer.Get(language, "app.name"), found.Count,
                 [.. found.Take(count).Select(q => Item(q, language, suite.PublicUrl))]));
         }).AllowAnonymous();
 
-    /// <summary>The quotations of the customer, newest first.</summary>
-    public static List<CustomerQuote> Find(IEnumerable<CustomerQuote> quotes, string customer, string? businessId)
+    /// <summary>Reads the optional <c>refs</c>: records of other apps as app/id, separated by commas.</summary>
+    public static bool TryGetRefs(string? value, out HashSet<string> refs)
+    {
+        refs = string.IsNullOrEmpty(value) ? [] : [.. value.Split(',')];
+        return refs.Count <= MaxRefs && refs.All(r => r.Split('/') is [var app, var id] && ContractLinks.ValidApp(app) && ContractLinks.ValidRef(id));
+    }
+
+    /// <summary>
+    /// The quotations of the customer, newest first. <paramref name="refs"/> are the other records of the same customer: a
+    /// customer of this app, or the record of another app that a customer here was copied from.
+    /// </summary>
+    public static List<CustomerQuote> Find(IEnumerable<CustomerQuote> quotes, string customer, string? businessId, IReadOnlyCollection<string> refs)
     {
         ArgumentNullException.ThrowIfNull(quotes);
+        ArgumentNullException.ThrowIfNull(refs);
         var key = Key(businessId);
+        HashSet<string> records = [.. refs, $"{CustomerApp}/{customer}"];
         return
         [
             .. quotes
-                .Where(q => (q.SourceApp == CustomerApp && q.SourceRef == customer) || (key.Length > 0 && Key(q.BusinessId) == key))
+                .Where(q => records.Contains($"{SuiteSummary.App}/{SuiteDirectory.Ref(q.CustomerId)}") || records.Contains($"{q.SourceApp}/{q.SourceRef}")
+                    || (key.Length > 0 && Key(q.BusinessId) == key))
                 .OrderByDescending(q => q.IssueDate)
                 .ThenByDescending(q => q.Id),
         ];
