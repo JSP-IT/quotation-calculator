@@ -49,13 +49,14 @@ public sealed record ExportCustomer(
     string Language,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    ExportSource? Source = null);
+    ExportSource? Source = null,
+    string BillingAddress = "");
 
 /// <summary>
 /// The record in another app of the suite that a customer's details were copied from: the app's id, the record's name
-/// and its address. Optional, so documents of earlier versions import as they are.
+/// and its address, and the record's id when it is known. Optional, so documents of earlier versions import as they are.
 /// </summary>
-public sealed record ExportSource(string App, string Title, string Url);
+public sealed record ExportSource(string App, string Title, string Url, string? Id = null);
 
 /// <summary>
 /// The price list item a row was added from in Price List Builder, with the price it took (as the list gives it) and
@@ -76,7 +77,8 @@ public sealed record ExportLine(
     decimal DiscountPercent,
     decimal VatRatePercent,
     ExportCatalogItem? CatalogItem = null,
-    CostSource? CostSource = null);
+    CostSource? CostSource = null,
+    string? RowRef = null);
 
 public sealed record ExportScenario(
     int Id,
@@ -114,7 +116,14 @@ public sealed record ExportQuotation(
     DateTimeOffset? StatusChangedAt,
     List<ExportLine> Lines,
     List<ExportScenario> Scenarios,
-    ExportContractLink? ContractLink = null);
+    ExportContractLink? ContractLink = null,
+    List<ExportRecordLink>? Links = null);
+
+/// <summary>
+/// A project or an invoice made from a quotation in another app: the app's id, the record's id there, its name and
+/// address, when it was made and which rows were sent. Optional, so documents of earlier versions import as they are.
+/// </summary>
+public sealed record ExportRecordLink(string App, string Ref, string Title, string Url, DateTimeOffset LinkedAt, List<string>? Rows = null);
 
 /// <summary>
 /// The contract draft made from a quotation in Contract Reminder: its id there, its address and when it was made.
@@ -187,7 +196,8 @@ public static class SuiteExportData
         var customers = (await db.Customers.AsNoTracking().Where(c => !c.IsDemo).ToListAsync(ct)).OrderBy(c => c.Id)
             .Select(c => new ExportCustomer(c.Id, c.Name, c.BusinessId, c.ContactPerson, c.Email, c.Phone, c.Address, c.Notes, c.Language, c.CreatedAt,
                 c.UpdatedAt,
-                c.SourceApp is { } app && c.SourceTitle is { } title && c.SourceUrl is { } url ? new ExportSource(app, title, url) : null))
+                c.SourceApp is { } app && c.SourceTitle is { } title && c.SourceUrl is { } url ? new ExportSource(app, title, url, c.SourceRef) : null,
+                c.BillingAddress))
             .ToList();
         var customerIds = customers.Select(c => c.Id).ToHashSet();
 
@@ -197,6 +207,9 @@ public static class SuiteExportData
             .ToLookup(l => l.QuotationId);
         var scenarios = (await db.QuoteScenarios.AsNoTracking().Where(x => !x.IsDemo && db.Quotations.Any(q => q.Id == x.QuotationId && !q.IsDemo))
             .ToListAsync(ct)).ToLookup(x => x.QuotationId);
+
+        var links = (await db.QuoteLinks.AsNoTracking().Where(x => db.Quotations.Any(q => q.Id == x.QuotationId && !q.IsDemo)).ToListAsync(ct))
+            .ToLookup(x => x.QuotationId);
 
         // A reference to a demo customer or a demo user is left out, as when the demo data is removed.
         var quotations = quotes.OrderBy(q => q.Id).Select(q => new ExportQuotation(q.Id, q.Number, q.Title,
@@ -210,12 +223,13 @@ public static class SuiteExportData
                 l.CatalogItemId is { } itemId && l.CatalogPrice is { } price && l.CatalogVatIncluded is { } included
                     ? new ExportCatalogItem(itemId, price, included)
                     : null,
-                l.CostSource))],
+                l.CostSource, l.RowRef))],
             [.. scenarios[q.Id].OrderBy(x => x.Id).Select(x => new ExportScenario(x.Id, x.SortOrder, x.Name, x.CostChangePercent, x.PriceChangePercent,
                 x.OverrideDiscount, x.DiscountType, x.DiscountValue))],
             q.ContractRef is { } contractRef && q.ContractUrl is { } contractUrl
                 ? new ExportContractLink(contractRef, contractUrl, q.ContractLinkedAt ?? q.UpdatedAt)
-                : null))
+                : null,
+            [.. links[q.Id].OrderBy(x => x.Id).Select(x => new ExportRecordLink(x.App, x.Ref, x.Title, x.Url, x.LinkedAt, x.Rows))]))
             .ToList();
 
         var data = new ExportData(settings, vatRates, customers, quotations);
@@ -357,6 +371,7 @@ public static class SuiteExportData
                 Email = c.Email,
                 Phone = c.Phone,
                 Address = c.Address,
+                BillingAddress = c.BillingAddress,
                 Notes = c.Notes,
                 Language = c.Language,
                 CreatedAt = c.CreatedAt,
@@ -364,12 +379,13 @@ public static class SuiteExportData
             };
             if (c.Source is { } source)
             {
-                if (!CustomerService.ValidSource(source.App, source.Title, source.Url))
+                if (!CustomerService.ValidSource(source.App, source.Title, source.Url, source.Id))
                 {
-                    Fail($"customers[{i}]: source needs an app id of 1 to 40 lowercase letters, digits and -, a title of 1 to 200 characters and an http or https url of at most 500 characters");
+                    Fail($"customers[{i}]: source needs an app id of 1 to 40 lowercase letters, digits and -, a title of 1 to 200 characters, an http or https url of at most 500 characters and, when it is given, an id of 1 to 80 letters, digits and _ . : -");
                 }
 
                 customer.SourceApp = source.App;
+                customer.SourceRef = source.Id;
                 customer.SourceTitle = source.Title;
                 customer.SourceUrl = RewriteUrl(source.Url, urlRewrites ?? []);
             }
@@ -429,6 +445,8 @@ public static class SuiteExportData
                 {
                     Id = l.Id,
                     QuotationId = q.Id,
+                    // As the migration does: a row of an earlier version keeps the id it had there.
+                    RowRef = l.RowRef ?? l.Id.ToString(CultureInfo.InvariantCulture),
                     SortOrder = l.SortOrder,
                     Kind = l.Kind,
                     Description = l.Description,
@@ -468,6 +486,29 @@ public static class SuiteExportData
                 quote.ContractRef = link.Ref;
                 quote.ContractUrl = RewriteUrl(link.Url, urlRewrites ?? []);
                 quote.ContractLinkedAt = link.LinkedAt;
+            }
+
+            if (!quote.Lines.All(l => Suite.QuoteLinks.ValidRow(l.RowRef)) || quote.Lines.DistinctBy(l => l.RowRef).Count() != quote.Lines.Count)
+            {
+                Fail($"{where}: rowRef of a line must be 1 to 40 letters, digits and _ - and used once in the quotation");
+            }
+
+            if (q.Links is { } links)
+            {
+                if (links.Count > Suite.QuoteLinks.Max || !links.All(Suite.QuoteLinks.Valid))
+                {
+                    Fail($"{where}: at most {Suite.QuoteLinks.Max} links, each with an app id, a ref of 1 to 80 letters, digits and _ . : -, a title of 1 to 200 characters, an http or https url of at most 500 characters and the rowRefs that were sent");
+                }
+
+                quote.Links = [.. links.Select(x => new QuoteLink
+                {
+                    App = x.App,
+                    Ref = x.Ref,
+                    Title = x.Title,
+                    Url = RewriteUrl(x.Url, urlRewrites ?? []),
+                    LinkedAt = x.LinkedAt,
+                    Rows = x.Rows ?? [],
+                })];
             }
 
             Report(where, QuoteService.Validate(quote));

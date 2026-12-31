@@ -79,6 +79,7 @@ public static class SuiteDemoData
         // The rows and scenarios of a demo quotation are demo rows, also those saved again in the editor.
         await db.QuoteLines.Where(l => l.IsDemo || db.Quotations.Any(q => q.Id == l.QuotationId && q.IsDemo)).ExecuteDeleteAsync(ct);
         await db.QuoteScenarios.Where(s => s.IsDemo || db.Quotations.Any(q => q.Id == s.QuotationId && q.IsDemo)).ExecuteDeleteAsync(ct);
+        await db.QuoteLinks.Where(l => db.Quotations.Any(q => q.Id == l.QuotationId && q.IsDemo)).ExecuteDeleteAsync(ct);
         await db.Quotations.Where(q => q.IsDemo).ExecuteDeleteAsync(ct);
         await db.Customers.Where(c => c.IsDemo).ExecuteDeleteAsync(ct);
         await db.Users.Where(u => u.IsDemo).ExecuteDeleteAsync(ct);

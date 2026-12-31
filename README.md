@@ -79,10 +79,12 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Costs from Expense Calculator**: import unit costs and hourly costs from a [file](docs/unit-cost-file.md) into a draft
   quotation. A preview shows each cost, how it was calculated and what it does to the selling price; add a new row or
   update one that you choose. Importing the same cost again never adds it twice by itself. Works without the suite.
-- **Customers from other apps**: in Business Suite, fill in a new customer from Contract Reminder's partners
-  (or another app's directory), and offer the customers to the other apps the same way.
+- **Customers from other apps**: in Business Suite, fill in a new customer from Customer Management's customers and
+  Contract Reminder's partners, compare a saved one with the current details there, and offer the customers to the other apps the same way.
 - **Contracts from accepted quotations**: in Business Suite, make a contract draft of an accepted quotation
   in Contract Reminder, with the customer, the value and the dates; the quotation and the contract link to each other.
+- **Projects and invoices from accepted quotations**: in Business Suite, make a project in Project Management and
+  invoice drafts of the rows you choose in Invoicing. You check first what is sent, and costs and margins never are.
 - **Suite notifications**: in Business Suite, the dashboard's bell tells about your quotations that are about
   to expire, and the top bar shows the bell and the administrators' messages.
 - **Expected income in the cash flow forecast**: in Business Suite, Cashflow Planner shows the sent and
@@ -176,7 +178,7 @@ to a running installation and remove again.
    rates you use, marking one as the default. Set the currency, the quotation number prefix, the validity period,
    the default markup and the minimum and target margins.
 2. **Customers**: add the customers, each with the language their quotations should be in. In Business
-   Suite, **Find in another app** fills in a new customer from Contract Reminder's partners.
+   Suite, **Find in another app** fills in a new customer from Customer Management or Contract Reminder.
 3. **New quotation**: choose the customer, add rows and enter each row's cost and pricing. Totals, VAT and the
    margin update as you type; invalid values are highlighted with an explanation. In Business Suite,
    **Add from price list** adds rows from the price lists of Price List Builder. In a saved draft, **Import costs** reads
@@ -201,7 +203,7 @@ internet. By default it runs as a server with its own user accounts.
 | Offline | Not supported | The editor needs a live connection to the server, which calculates the prices. |
 | Isolated | Supported | `ISOLATED_MODE=true`: no connection leaves the application. Single sign-on and the suite features are off; pricing, customers, the cost import from a file and the PDF work as usual. |
 | Headless | Not supported | There is no command-line tool; a quotation is made in the browser. |
-| Suite-integrated | Supported | Single sign-on, the dashboard's views and bell, products from price lists, contract drafts, shared customers and expected income. |
+| Suite-integrated | Supported | Single sign-on, the dashboard's views and bell, products from price lists, contract, project and invoice drafts, shared customers and expected income. |
 
 | | |
 | --- | --- |
@@ -223,6 +225,8 @@ internet. By default it runs as a server with its own user accounts.
 | The suite's dashboard | No bell and no administrators' messages, and the link to the dashboard does not open. Everything else works. |
 | Price List Builder | No products can be added from it, and price changes are not checked. Rows are typed by hand; earlier rows keep their prices. |
 | Contract Reminder | No contract draft is made and no customer is found there. The quotation stays accepted, and the button can be pressed again later. |
+| Customer Management | No customer is found there and details cannot be compared. The other apps of `SUITE_DIRECTORY_URL` are still searched, and saved customers stay as they are. |
+| Project Management, Invoicing | No project or invoice draft is made. Nothing is lost, and trying again never makes a second one. |
 | Cashflow Planner | Nothing changes here: it only reads. |
 
 ### Examples
@@ -269,7 +273,10 @@ Every integration is optional, and Quotation Calculator works fully without them
 | --- | --- | --- | --- |
 | [Price List Builder](https://github.com/JSP-IT/price-list-builder) | [Products for the rows of a quotation](#products-from-price-lists) | In: products, units and prices. Out: only the search words and the ids of the products to check | Single sign-on and `SUITE_CATALOG_URL` here |
 | [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Makes a contract draft from an accepted quotation](#contracts-from-accepted-quotations) | Out: the title, number, customer, dates, total without VAT and a link. In: the draft's link | Single sign-on and `SUITE_CONTRACT_URL` here |
-| Contract Reminder | [Finds a new customer's details](#customers-from-other-apps) | In: the partner's name, business id, contact person, email, phone and address | Single sign-on and `SUITE_DIRECTORY_URL` here |
+| Project Management \* | [Makes a project from an accepted quotation](#projects-and-invoices-from-accepted-quotations) | Out: the name, customer, dates, total without VAT, chosen rows as tasks and a link. In: the project's link | Single sign-on and `SUITE_PROJECT_DRAFT_URL` here |
+| Invoicing \* | [Makes an invoice draft of the chosen rows](#projects-and-invoices-from-accepted-quotations) | Out: the customer, the rows with their selling prices, discounts and VAT, and a link. In: the draft's link | Single sign-on and `SUITE_INVOICE_DRAFT_URL` here |
+| Customer Management \*, Contract Reminder | [Finds a new customer's details](#customers-from-other-apps) and compares a saved one with them | In: the name, business id, contact person, email, phone and addresses. Out: the search words, or the id of the customer | Single sign-on and `SUITE_DIRECTORY_URL` here |
+| Customer Management \* | Shows the quotations of a customer | Out: the number, title, status and date of the quotations. No amounts | Single sign-on here; `SUITE_CUSTOMER_RECORDS_URLS` in Customer Management |
 | Contract Reminder, [Timesheet](https://github.com/JSP-IT/timesheet) | Find a customer of this application | Out: the same details of the customers here | Single sign-on here; `SUITE_DIRECTORY_URL` in the other app |
 | [Cashflow Planner](https://github.com/JSP-IT/cashflow-planner) | [Expected income in the forecast](#expected-income-in-cashflow-planner) | Out: sent and accepted quotations with their amounts and dates | Single sign-on here; `SUITE_CASHFLOW_URLS` in Cashflow Planner |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Show when quotations expire | Out: the last days of validity of sent quotations | Single sign-on here; `SUITE_AGENDA_URLS` in the other app |
@@ -278,17 +285,24 @@ Every integration is optional, and Quotation Calculator works fully without them
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | Unit costs and hourly costs for the rows of a draft quotation | In: a [file](docs/unit-cost-file.md) that a person exports there and imports here: the name, unit, cost, VAT and calculation of each cost. Out: nothing | None: no connection, no suite and no setting. A version of Expense Calculator that has *Unit costs* |
 | Customers, without any application | PDF in Finnish or English | Out: the quotation | None |
 
+\* These applications have not been released yet. Their connections follow the
+[integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md#customers-projects-and-invoices) and are off without their addresses.
+
 - **From price list to contract.** You quote the renovation of a club room: the flooring and paint come from the price
   list in Price List Builder with their current prices, and the hours you type yourself. The customer accepts, and *Make a
   contract draft* takes the total and the customer to Contract Reminder, where you add the notice period.
 - **A customer only once.** The housing company is already a partner in Contract Reminder. Find it when you add the
   customer, and the address and contact person are filled in. It is a copy: a later change there does not change it here.
+- **From quotation to invoices.** The renovation is accepted. *Make a project* takes the working hours to Project Management
+  as tasks. When the walls are painted, *Make an invoice draft* of those rows; the floor goes on the next invoice, and the
+  form shows which rows have been sent already. A discount of the whole quotation is divided between the invoices.
 - **What an hour costs.** In Expense Calculator you count that an installation hour costs €33.36: the salary, the van and
   the insurance divided by the hours you can invoice. Export it, choose *Import costs* in the draft, and the row has the
   cost. The price comes from your own markup, and the row shows how the cost was calculated. When the costs change, import a
   new file: the row that has the cost is suggested for updating.
 - **What is coming in.** Cashflow Planner shows the quotations that wait for an answer and those accepted as expected
-  income. A quotation that has become a contract is left out, so that it is not counted twice.
+  income. A quotation that has become a contract is left out, so that it is not counted twice. A quotation with invoices
+  stays: Invoicing tells Cashflow Planner how much of it the invoices cover.
 
 **Setting up.** [Single sign-on](#single-sign-on-and-business-suite) first, then the addresses in
 [Configuration](#configuration). A feature without its address is hidden. In Business Suite all is set for you.
@@ -297,16 +311,18 @@ Every integration is optional, and Quotation Calculator works fully without them
 that the person has there. Callers need the role `user` or `admin` here.
 
 **Who owns the data.** Quotations and customers belong to Quotation Calculator, products and list prices to Price List
-Builder, and contracts and partners to Contract Reminder. Unit costs belong to Expense Calculator. A copy keeps a link or id of where it came from. There is no
+Builder, and contracts and partners to Contract Reminder. Customer Management owns the customers where it is used, and
+projects and invoices belong to their own applications. Unit costs belong to Expense Calculator. A copy keeps a link or id of where it came from. There is no
 shared database and no two-way synchronization.
 
 **When the other end is away or isolated.** Nothing is lost: see
 [When something is not available](#when-something-is-not-available). Pressing *Make a contract draft* again gives the
-same draft, never a second one. When this application is isolated, the buttons for the other applications are hidden,
+same draft, never a second one, and the same holds for projects and invoices. When this application is isolated, the buttons for the other applications are hidden,
 saved links and prices stay, and the other applications say that they cannot reach Quotation Calculator.
 
-**Limitations.** A cost that changes in Expense Calculator is not noticed here before you import a new file. A price that changes in the price list never changes a quotation by itself, and the signed contract is
-not reported back here. Who uses whom in the whole suite: [App connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
+**Limitations.** A cost that changes in Expense Calculator is not noticed here before you import a new file. A price that changes in the price list never changes a quotation by itself, and the signed contract, the progress
+of a project and the payment of an invoice are not reported back here. Which rows have been invoiced is only what was sent
+from here; Invoicing checks it when a draft is made. Who uses whom in the whole suite: [App connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
 
 ## Calculation rules
 
@@ -360,7 +376,9 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `SUITE_INTERNAL_URL` | (`SUITE_URL`) | The dashboard's internal address for the suite bar's calls from the server, for example `http://portal:8080`. |
 | `SUITE_CATALOG_URL` | – | Internal base URL of Price List Builder, for example `http://pricelists:8080`. With single sign-on on, the quotation editor offers **Add from price list**. Empty: no button. See [Products from price lists](#products-from-price-lists). |
 | `SUITE_CONTRACT_URL` | – | Internal base URL of Contract Reminder, for example `http://contracts:8080`. With single sign-on on, an accepted quotation offers **Make a contract draft**. Empty: no button. See [Contracts from accepted quotations](#contracts-from-accepted-quotations). |
-| `SUITE_DIRECTORY_URL` | – | Internal base URL of the app whose directory the customer form searches, normally Contract Reminder, for example `http://contracts:8080`. With single sign-on on, a new customer offers **Find in another app**. Empty: no search. See [Customers from other apps](#customers-from-other-apps). |
+| `SUITE_PROJECT_DRAFT_URL` | – | Internal base URL of Project Management, for example `http://projects:8080`. With single sign-on on, an accepted quotation offers **Make a project**. Empty: no button. See [Projects and invoices](#projects-and-invoices-from-accepted-quotations). |
+| `SUITE_INVOICE_DRAFT_URL` | – | Internal base URL of Invoicing, for example `http://invoices:8080`. With single sign-on on, an accepted quotation offers **Make an invoice draft**. Empty: no button. See [Projects and invoices](#projects-and-invoices-from-accepted-quotations). |
+| `SUITE_DIRECTORY_URL` | – | Internal base URLs of the apps whose directories the customer form searches, separated by commas (at most 10), for example `http://customers:8080,http://contracts:8080`. The results are shown in this order. With single sign-on on, a new customer offers **Find in another app**. Empty: no search. See [Customers from other apps](#customers-from-other-apps). |
 
 Company details, branding, VAT rates, currency and pricing defaults are set in the application under **Settings**.
 
@@ -372,8 +390,9 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 | Create, edit, duplicate and delete quotations; download PDFs | ✓ | ✓ |
 | Add rows from Price List Builder's price lists (with `SUITE_CATALOG_URL`) | ✓ | ✓ |
 | Make a contract draft of an accepted quotation in Contract Reminder (with `SUITE_CONTRACT_URL`) | ✓ | ✓ |
+| Make a project or an invoice draft of an accepted quotation (with `SUITE_PROJECT_DRAFT_URL`, `SUITE_INVOICE_DRAFT_URL`) | ✓ | ✓ |
 | Create, edit and delete customers | ✓ | ✓ |
-| Fill in a new customer from another app's directory (with `SUITE_DIRECTORY_URL`) | ✓ | ✓ |
+| Fill in a new customer from another app's directory, and compare a saved one with it (with `SUITE_DIRECTORY_URL`) | ✓ | ✓ |
 | Company details, branding, VAT rates and pricing defaults | | ✓ |
 | Manage users and roles | | ✓ |
 
@@ -442,10 +461,18 @@ local test suite, for example) works only when `OIDC_ISSUER` itself starts with 
 - **Suite directory.** `GET /api/suite/directory?q=<text>&limit=20` answers another app of the suite, such as
   Contract Reminder, with the customers whose name, business ID, contact person or email contains the text (in any
   case), sorted by name: `id` (`customer:<id>`), `name`, `businessId`, `contactPerson`, `email`, `phone`, `address`
-  and `url` (`PUBLIC_URL/customers?edit=<id>`, which opens the customer). The answer also has the application's
+  and `url` (`PUBLIC_URL/customers?edit=<id>`, which opens the customer), and `billingAddress` when the customer has one.
+  `ids=customer:1,customer:2` (at most 50) gives those customers instead of a search. The answer also has the application's
   `name` in the language of `Accept-Language`. `q` is at most 100 characters and `limit` 1 to 50 (20 by default);
   otherwise 400 with `error` and `message`. Read only; every user sees every customer, so both roles get the same
   answer, demo customers included. The tokens and errors are as for the summary.
+- **Quotations of a customer.** `GET /api/suite/customer-records?customer=customer:12&businessId=1234567-8&limit=20`
+  answers Customer Management with the quotations of one of its customers, newest first: `id` (`quote:<id>`), `kind`
+  (`quotation`), `title`, `status`, `statusText` in the language of `Accept-Language`, `date` (the issue date) and `url`, and `total`, the
+  number of them all. No amounts. `customer` is the id in Customer Management and required. A quotation belongs to the
+  customer when its customer here was copied from there with that id, or has the same business ID (compared without spaces
+  and case); the same name is not enough. Every user sees every quotation, so both roles get the same answer. The tokens and errors are as for
+  the summary.
 - **Suite demo data.** `GET /api/suite/demo` tells whether the suite's demo data is there (any role);
   `POST /api/suite/demo?tz=Europe/Helsinki` replaces it with a fresh set and `DELETE /api/suite/demo` removes it
   (`admin` only, otherwise 403). The demo is a fictitious renovation company's eight customers and twenty
@@ -501,9 +528,12 @@ quotation. Nothing needs to be set here, and nothing changes in the calculator's
   (*Create a contract draft*; the quotation shows the link to the contract) is left out, whatever its status: from
   then on Contract Reminder's own cash flow answer carries the payments, first the draft's and then the active
   contract's, so the income is not counted twice in Cashflow Planner. The other quotations keep their items and ids.
+- **Quotations with projects and invoices.** They stay in the answer with their whole amount. Invoicing's own answer tells which part
+  of `quote:<id>` is on its invoices, and Cashflow Planner takes that part off. A quotation is not made from
+  a record of another app, so the answer has neither `origin` nor `covers`.
 - **Each item.** `id` and `source` are `quote:<id>`, the same as long as the quotation exists (also after the suite's
   move to another installation). `amount` is the total including VAT and `vat` the VAT in it, both calculated from
-  the quotation's rows and rounded to the cent (`"6615.26"`); `currency` (the company's) is at the top. `title` is
+  the quotation's rows and rounded to the cent (`"6615.26"`), also when a part of it has been invoiced; `currency` (the company's) is at the top. `title` is
   "Quotation Q-2026-0001 Meeting room renovation" in the language of `Accept-Language`, `counterparty` the customer
   (empty without one) and `url` `PUBLIC_URL/quotes/<id>`. `probability` is 100 for an accepted quotation and `null`
   for a sent one: the person sets its win probability in Cashflow Planner. At most 2000 items, sorted by date.
@@ -568,9 +598,9 @@ accepted quotation gets the panel **Contract** / **Sopimus** next to its totals.
   of the saved quotation.
 - **What goes with it.** The application's server calls Contract Reminder's `POST /api/suite/contract-drafts` with
   the signed-in person's own access token. The draft gets the quotation's title, its number as the reference, the
-  dates, the total excluding VAT as a one-time value in the quotation's currency and a link back to the quotation
-  (`PUBLIC_URL/quotes/<id>`). The customer becomes the partner (name, business ID, contact person, email, phone and
-  address); Contract Reminder uses an existing partner with the same business ID or name. A quotation without a
+  dates, the total excluding VAT as a one-time value in the quotation's currency, and a link back to the quotation
+  (`PUBLIC_URL/quotes/<id>`) with its id (`quote:<id>`). The customer becomes the partner (name, business ID, contact person, email, phone and
+  address, and the app and id of the record that the customer was copied from, when they are known); Contract Reminder uses an existing partner with the same business ID or name. A quotation without a
   customer makes a draft without a partner. The person who made it owns the draft, which has no deadlines or
   reminders until someone checks its terms and activates it in Contract Reminder.
 - **The link.** The quotation stores the contract's id and address in Contract Reminder and shows **Open the
@@ -585,19 +615,54 @@ accepted quotation gets the panel **Contract** / **Sopimus** next to its totals.
   quotation can be edited as before. Answers are checked before use: only an id and an http or https address are
   stored.
 
+### Projects and invoices from accepted quotations
+
+With `SUITE_PROJECT_DRAFT_URL` or `SUITE_INVOICE_DRAFT_URL` set (and single sign-on on), a saved, accepted quotation gets the
+panels **Project** / **Projekti** and **Invoices** / **Laskut** next to its totals. Everyone who can edit quotations (both
+roles) can use them; in the other application the person needs a role that may add projects or invoices.
+
+- **Checking first.** **Make a project…** and **Make an invoice draft…** open a form that shows what is going to be sent. Nothing leaves
+  before you confirm it there. Unsaved changes must be saved first, and if somebody else saves the quotation meanwhile, the
+  form asks to reload it.
+- **Never sent.** Unit costs, margins, markups, profit, scenarios and internal notes, and the notes of the customer.
+- **The project** (`POST /api/suite/project-drafts`) gets a name (the quotation's title), the start and end that you choose,
+  the customer, the total excluding VAT as its budget and the rows that you choose as its tasks; service and labour rows are
+  chosen to begin with. A row whose unit is `h`, `hour`, `tunti` or the like gives the estimated hours. At most 100 tasks.
+- **The invoice draft** (`POST /api/suite/invoice-drafts`) gets the customer with the billing address, the rows that you choose
+  with their quantity, unit, selling price, discount and VAT rate, and the project if there is one. The rows' share of a
+  discount of the whole quotation is a row of its own for each VAT rate, so invoices of a part each add up to
+  the total of the quotation to the cent. Invoicing makes a draft only: check the quantities there, and issue it there. An invoice needs a
+  customer. At most 200 rows.
+- **Links.** The quotation stores the id and address of each record, and which rows were sent, and shows the links from then on, also
+  if the setting is later removed. A quotation can have several projects and invoices. A duplicate has none.
+- **Rows that have been sent** are marked and not chosen for the next invoice. A row keeps its own id
+  when the quotation is edited, and a copied row is a new one. When Invoicing answers that a row is on an invoice already (409), the form tells which row
+  and which invoice; choose other rows, or select **Make the draft anyway**, for example for the next instalment. A project
+  that exists already (409) can be linked, or another made.
+- **Only once.** A try that failed can be repeated: the same request has the same `Idempotency-Key`
+  (`quotation-calculator:quote:<id>:invoice:<number>:<hash of the request>`) and gives the same draft.
+- **When it cannot.** As with [contracts](#contracts-from-accepted-quotations): a clear note for a session without tokens, a person
+  without access, a version without the endpoint and an application that does not answer within 5 seconds. A refusal shows the other
+  application's own explanation; Invoicing takes euros only.
+
 ### Customers from other apps
 
-With `SUITE_DIRECTORY_URL` set to the internal address of Contract Reminder (and single sign-on on), the form of a
-new customer gets **Find in another app** / **Hae toisesta sovelluksesta**. Everyone who can add customers (both
-roles) can use it; in Contract Reminder the person needs a role that sees its partners.
+With `SUITE_DIRECTORY_URL` set to the internal addresses of Customer Management, Contract Reminder or both (and single sign-on
+on), the form of a new customer gets **Find in another app** / **Hae toisesta sovelluksesta**. Everyone who can add customers (both
+roles) can use it; in the other app the person needs a role that sees its customers or partners.
 
 - **Searching.** Type a name, business ID, contact person or email and select **Search**. The application's server
-  calls the other app's `GET /api/suite/directory?q=<text>&limit=20` with the signed-in person's own access token,
-  so the other app shows only what the person may see there.
-- **Filling in.** **Use these details** fills in the name, business ID, contact person, email, phone and address of
-  the new customer. Check them and save: nothing is saved before. The customer remembers where the details came
+  calls the other apps' `GET /api/suite/directory?q=<text>&limit=20` at the same time with the signed-in person's own access token,
+  so each app shows only what the person may see there. The results are by app in the order of the setting. An app that
+  does not answer has a note of its own and does not hide the results of the others.
+- **Filling in.** **Use these details** fills in the name, business ID, contact person, email, phone, address and billing
+  address of the new customer. Check them and save: nothing is saved before. The customer remembers where the details came
   from and shows **Details copied from Contract Reminder:** with a link to the partner there (in a new tab). The
-  copy is the customer's own: later changes in either app are not copied over.
+  copy is the customer's own: later changes in either app are not copied over by themselves.
+- **Comparing later.** The customer also keeps the id of the record. **Compare with the current details** asks that app
+  (`?ids=<id>`) and shows what is different; **Use these details** takes them to the form, and you save it. It also tells
+  when the record has been archived, is not there any more, or has been merged into another, whose
+  link the customer then gets. Customers copied by version 0.12.1 or earlier have no id, and so nothing to compare with.
 - **The other way round.** Contract Reminder finds the customers here through the [suite directory](#single-sign-on-and-business-suite)
   endpoint, and its partner links back to the customer (`PUBLIC_URL/customers?edit=<id>`).
 - **When it cannot.** A session without tokens asks the person to sign in again. A person without access to the
@@ -633,9 +698,10 @@ package and feeds it to the apps of the new, empty installation.
   is changed then. A quotation's link to its contract in Contract Reminder (`contractLink`: `ref`, `url`, `linkedAt`)
   is exported and imported with it, and so are a customer's link to the record its details were copied from
   (`source`: `app`, `title`, `url`) and a row's price list product (`catalogItem`: `id`, `price`, `vatIncluded`) and
-  the source of an imported cost (`costSource`).
-  `urlRewrites` (`{"from": ..., "to": ...}`, the longest matching `from` first) move the contract and source
-  addresses to the new installation; other addresses are not stored.
+  the source of an imported cost (`costSource`). So are the id of a customer's source (`source.id`), the billing address
+  (`billingAddress`), the rows' own ids (`rowRef`) and the links to projects and invoices (`links`: `app`, `ref`, `title`, `url`,
+  `linkedAt`, `rows`). A document of an earlier version, without them, imports as before.
+  `urlRewrites` (`{"from": ..., "to": ...}`, the longest matching `from` first) move the addresses of contracts, projects, invoices and sources to the new installation; other addresses are not stored.
 
 ## Architecture
 
@@ -650,7 +716,7 @@ src/
     Localization/               Finnish and English texts and number formatting
     Auth/                       Cookie sessions and session revalidation
     Suite/                      Single sign-on (OpenID Connect), the Business Suite endpoints, the session
-                                tokens, the Price List Builder catalog client, the Contract Reminder draft client,
+                                tokens, the Price List Builder catalog client, the contract, project and invoice draft clients,
                                 the directory client and the suite bar client
 tests/
   QuotationCalculator.Core.Tests/   Calculation, rounding, validation and scenario tests
@@ -670,9 +736,10 @@ tests/
   signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
   application's client. With single sign-on on, the session cookie is `SameSite=Lax`, because the session starts
   on the provider's cross-site redirect back to the application.
-- With `SUITE_URL`, `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL` or `SUITE_DIRECTORY_URL`, the person's access and refresh tokens stay in the server's
+- With `SUITE_URL`, `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL`, `SUITE_PROJECT_DRAFT_URL`, `SUITE_INVOICE_DRAFT_URL` or
+  `SUITE_DIRECTORY_URL`, the person's access and refresh tokens stay in the server's
   memory, refreshed and discarded as described in [Products from price lists](#products-from-price-lists); the
-  session cookie holds only a random id for them. Calls to Price List Builder, Contract Reminder and the suite
+  session cookie holds only a random id for them. Calls to the other apps and the suite
   dashboard follow no redirects and their answers are validated; the suite bar's text is shown as text.
 - Passwords are hashed with the ASP.NET Core Identity password hasher (PBKDF2). Accounts are locked for 15 minutes
   after five failed sign-ins, and sign-in and setup are rate-limited per IP address.

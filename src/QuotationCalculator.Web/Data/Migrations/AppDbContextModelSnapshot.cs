@@ -178,6 +178,10 @@ namespace QuotationCalculator.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("BillingAddress")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("BusinessId")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -215,6 +219,10 @@ namespace QuotationCalculator.Web.Data.Migrations
 
                     b.Property<string>("SourceApp")
                         .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceRef")
+                        .HasMaxLength(80)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SourceTitle")
@@ -423,6 +431,11 @@ namespace QuotationCalculator.Web.Data.Migrations
                     b.Property<int>("QuotationId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("RowRef")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
@@ -441,6 +454,49 @@ namespace QuotationCalculator.Web.Data.Migrations
                     b.HasIndex("QuotationId");
 
                     b.ToTable("QuoteLines");
+                });
+
+            modelBuilder.Entity("QuotationCalculator.Web.Data.QuoteLink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("App")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LinkedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("QuotationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Ref")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("Rows")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuotationId");
+
+                    b.ToTable("QuoteLinks");
                 });
 
             modelBuilder.Entity("QuotationCalculator.Web.Data.QuoteScenario", b =>
@@ -538,6 +594,15 @@ namespace QuotationCalculator.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("QuotationCalculator.Web.Data.QuoteLink", b =>
+                {
+                    b.HasOne("QuotationCalculator.Web.Data.Quotation", null)
+                        .WithMany("Links")
+                        .HasForeignKey("QuotationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QuotationCalculator.Web.Data.QuoteScenario", b =>
                 {
                     b.HasOne("QuotationCalculator.Web.Data.Quotation", null)
@@ -555,6 +620,8 @@ namespace QuotationCalculator.Web.Data.Migrations
             modelBuilder.Entity("QuotationCalculator.Web.Data.Quotation", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("Links");
 
                     b.Navigation("Scenarios");
                 });

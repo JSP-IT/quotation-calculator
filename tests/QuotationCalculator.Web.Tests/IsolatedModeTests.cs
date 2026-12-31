@@ -27,7 +27,9 @@ public sealed class IsolatedModeTests
         settings["SUITE_INTERNAL_URL"] = "http://portal.example.test";
         settings["SUITE_CATALOG_URL"] = "http://prices.example.test";
         settings["SUITE_CONTRACT_URL"] = "http://contracts.example.test";
-        settings["SUITE_DIRECTORY_URL"] = "http://directory.example.test";
+        settings["SUITE_PROJECT_DRAFT_URL"] = "http://projects.example.test";
+        settings["SUITE_INVOICE_DRAFT_URL"] = "http://invoices.example.test";
+        settings["SUITE_DIRECTORY_URL"] = "http://customers.example.test,http://directory.example.test";
         settings["ISOLATED_MODE"] = value;
         settings["Logging:LogLevel:Default"] = "Information";
         return settings;
@@ -52,10 +54,11 @@ public sealed class IsolatedModeTests
         var on = Load(Everything());
         Assert.Equal((true, false, true, false, false), (on.Isolated, on.Enabled, on.LocalLogin, on.SuiteBarEnabled, on.KeepsTokens));
         Assert.Equal((false, false, false, ""), (on.CatalogEnabled, on.ContractsEnabled, on.DirectoryEnabled, on.SuiteUrl));
+        Assert.Equal((false, false, 0), (on.ProjectsEnabled, on.InvoicesEnabled, on.DirectoryUrls.Count));
         Assert.Equal(
         [
             "AUTH_LOCAL_LOGIN", "OIDC_CLIENT_SECRET", "OIDC_ISSUER", "OIDC_PROVIDER_NAME", "SUITE_CATALOG_URL",
-            "SUITE_CONTRACT_URL", "SUITE_DIRECTORY_URL", "SUITE_INTERNAL_URL", "SUITE_URL",
+            "SUITE_CONTRACT_URL", "SUITE_DIRECTORY_URL", "SUITE_INTERNAL_URL", "SUITE_INVOICE_DRAFT_URL", "SUITE_PROJECT_DRAFT_URL", "SUITE_URL",
         ], on.Ignored.Order(StringComparer.Ordinal));
 
         var off = Load(Everything("false"));
@@ -74,7 +77,7 @@ public sealed class IsolatedModeTests
         var login = await anonymous.GetStringAsync(Page("/login"), Ct);
         Assert.Contains("type=\"password\"", login, StringComparison.Ordinal);
         Assert.DoesNotContain("auth/oidc/login", login, StringComparison.Ordinal);
-        foreach (var path in new[] { "/auth/oidc/login", "/api/suite/summary", "/api/suite/feed", "/api/suite/agenda", "/api/suite/notifications", "/api/suite/cashflow", "/api/suite/demo", "/api/suite/export" })
+        foreach (var path in new[] { "/auth/oidc/login", "/api/suite/summary", "/api/suite/feed", "/api/suite/agenda", "/api/suite/notifications", "/api/suite/cashflow", "/api/suite/directory", "/api/suite/customer-records?customer=customer:1", "/api/suite/demo", "/api/suite/export" })
         {
             Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(Page(path), Ct)).StatusCode);
         }

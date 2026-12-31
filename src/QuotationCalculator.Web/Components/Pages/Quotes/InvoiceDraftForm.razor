@@ -1,0 +1,183 @@
+@*
+    "Make an invoice draft": the person chooses the rows and sees exactly what goes to Invoicing. Nothing is sent before
+    the person presses the button, and Invoicing makes a draft only.
+*@
+@inject QuoteDrafts Drafts
+
+<section class="card draft-form" aria-labelledby="invoice-form-title" data-draft-form="invoice">
+    <div class="catalog-head">
+        <h2 id="invoice-form-title" tabindex="-1" @ref="heading">@L["invoice.form.title"]</h2>
+        <button type="button" class="icon-button" @onclick="() => OnClose.InvokeAsync()" aria-label="@L["action.close"]"><span aria-hidden="true">✕</span></button>
+    </div>
+    <p>@L["invoice.form.intro"]</p>
+    @if (plan is null)
+    {
+        <div class="alert alert-warning">@L["summary.fixErrors"]</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="visually-hidden">@L["invoice.rows"]</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@L["invoice.row"]</th>
+                        <th scope="col" class="num">@L["field.Quantity"]</th>
+                        <th scope="col" class="num">@L["invoice.unitPrice"]</th>
+                        <th scope="col" class="num">@L["field.DiscountPercent"]</th>
+                        <th scope="col" class="num">@L["pdf.vat"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in Quote.Lines)
+                    {
+                        var row = all[line.RowRef];
+                        <tr @key="line.RowRef">
+                            <th scope="row">
+                                <label class="checkbox">
+                                    <input type="checkbox" checked="@chosen.Contains(line.RowRef)" @onchange="() => Toggle(line.RowRef)" disabled="@working" />
+                                    <span>@row.Name</span>
+                                </label>
+                                @if (Quote.Links.LastOrDefault(l => l.App == QuoteDrafts.Invoices && l.Rows.Contains(line.RowRef)) is { } on)
+                                {
+                                    <span class="muted small draft-row-note">@L["invoice.rowSent", Formatter.Date(DateOnly.FromDateTime(on.LinkedAt.ToLocalTime().DateTime))]</span>
+                                }
+                            </th>
+                            <td class="num">@Formatter.Quantity(row.Quantity) @row.Unit</td>
+                            <td class="num">@Money(row.UnitPrice)</td>
+                            <td class="num">@(row.DiscountPercent == 0m ? "–" : Formatter.Rate(row.DiscountPercent))</td>
+                            <td class="num">@Formatter.Rate(row.VatRate)</td>
+                        </tr>
+                    }
+                    @foreach (var discount in plan.Rows.Where(r => r.Id.StartsWith("discount:", StringComparison.Ordinal)))
+                    {
+                        <tr>
+                            <th scope="row">@L["invoice.discount"]</th>
+                            <td class="num">1</td>
+                            <td class="num">@Money(discount.UnitPrice)</td>
+                            <td class="num">–</td>
+                            <td class="num">@Formatter.Rate(discount.VatRate)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <dl class="draft-sent">
+            <div><dt>@L["field.CustomerId"]</dt><dd>@(HasCustomer ? Quote.Customer!.Name : L["draft.noCustomer"])</dd></div>
+            <div><dt>@L["field.BillingAddress"]</dt><dd class="draft-address">@(Address is { Length: > 0 } address ? address : "–")</dd></div>
+            @if (Quote.Links.LastOrDefault(l => l.App == QuoteDrafts.Projects) is { } project)
+            {
+                <div><dt>@L["project.title"]</dt><dd>@project.Title</dd></div>
+            }
+            <div><dt>@L["summary.netTotal"]</dt><dd>@Money(plan.Net)</dd></div>
+            <div><dt>@L["pdf.vat"]</dt><dd>@Money(plan.Vat)</dd></div>
+            <div><dt>@L["summary.totalInclVat"]</dt><dd><strong>@Money(plan.Total)</strong></dd></div>
+        </dl>
+        <p class="help">@L["draft.never"]</p>
+        @if (Blocker is { } blocker)
+        {
+            <p class="cost-warning" role="status">@blocker</p>
+        }
+
+        <div role="status" aria-live="polite">
+            @if (outcome is { State: not DraftState.Made } problem)
+            {
+                <DraftProblem Kind="invoice" Result="problem" AlreadyRows="Names(problem.Rows)" Working="working" OnRetry="() => SendAsync(repeated)" OnRepeat="() => SendAsync(true)" OnReload="OnReload" />
+            }
+        </div>
+        <div class="button-row">
+            <button type="button" class="button primary" @onclick="() => SendAsync(false)" disabled="@(working || Blocker is not null)">@(working ? L["invoice.making"] : L["invoice.make", chosen.Count])</button>
+            <button type="button" class="button" @onclick="() => OnClose.InvokeAsync()">@L["action.cancel"]</button>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>The saved, accepted quotation, as it is in the database.</summary>
+    [Parameter, EditorRequired] public Quotation Quote { get; set; } = default!;
+
+    /// <summary>The draft is there and linked to the quotation.</summary>
+    [Parameter] public EventCallback OnMade { get; set; }
+
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private readonly HashSet<string> chosen = new(StringComparer.Ordinal);
+    private Dictionary<string, InvoiceDraftRow> all = [];
+    private InvoicePlan? plan;
+    private ElementReference heading;
+    private bool working;
+    private bool repeated;
+    private DraftResult? outcome;
+
+    private bool HasCustomer => !string.IsNullOrWhiteSpace(Quote.Customer?.Name);
+
+    private string? Address => Quote.Customer is { } c ? c.BillingAddress.Length > 0 ? c.BillingAddress : c.Address : null;
+
+    /// <summary>Why the draft cannot be made yet, or null.</summary>
+    private string? Blocker =>
+        !HasCustomer ? L["invoice.blocker.customer"]
+        : chosen.Count == 0 ? L["invoice.blocker.rows"]
+        : plan!.Rows.Count > QuoteLinks.MaxRows ? L["invoice.blocker.tooMany", QuoteLinks.MaxRows]
+        : null;
+
+    protected override void OnInitialized()
+    {
+        all = QuoteDrafts.Plan(Quote, [.. Quote.Lines.Select(l => l.RowRef)])?.Rows.Where(r => r.Id.StartsWith("row:", StringComparison.Ordinal)).ToDictionary(r => r.Id["row:".Length..]) ?? [];
+
+        // The rows that are not on an invoice yet, as far as this app knows. Invoicing knows it for certain.
+        var sent = Quote.Links.Where(l => l.App == QuoteDrafts.Invoices).SelectMany(l => l.Rows).ToHashSet(StringComparer.Ordinal);
+        chosen.UnionWith(Quote.Lines.Select(l => l.RowRef).Where(r => !sent.Contains(r)));
+        plan = QuoteDrafts.Plan(Quote, chosen);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await heading.FocusAsync();
+        }
+    }
+
+    private void Toggle(string row)
+    {
+        if (!chosen.Remove(row))
+        {
+            chosen.Add(row);
+        }
+
+        plan = QuoteDrafts.Plan(Quote, chosen);
+        outcome = null;
+    }
+
+    private async Task SendAsync(bool repeat)
+    {
+        if (working)
+        {
+            return;
+        }
+
+        (working, repeated) = (true, repeat);
+        try
+        {
+            outcome = await Drafts.MakeInvoiceAsync((await AuthState).User, Quote.Id, Quote.ConcurrencyStamp, chosen, repeat, CancellationToken.None);
+        }
+        finally
+        {
+            working = false;
+        }
+
+        if (outcome.State == DraftState.Made)
+        {
+            await OnMade.InvokeAsync();
+        }
+    }
+
+    private List<string> Names(IReadOnlyList<string>? ids) =>
+        [.. (ids ?? []).Where(id => id.StartsWith("row:", StringComparison.Ordinal)).Select(id => all.GetValueOrDefault(id["row:".Length..])?.Name).OfType<string>()];
+
+    private string Money(decimal value) => Formatter.Money(value, Quote.CurrencyCode, Quote.CurrencyDecimals);
+}

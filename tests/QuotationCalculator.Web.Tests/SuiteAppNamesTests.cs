@@ -16,15 +16,18 @@ public sealed partial class SuiteAppNamesTests
     [InlineData("cashflow-planner", "Cashflow Planner", "Kassavirtasuunnittelu")]
     [InlineData("contract-reminder", "Contract Reminder", "Sopimusmuistuttaja")]
     [InlineData("csv-excel-toolbox", "CSV and Excel Toolbox", "CSV- ja Excel-työkalut")]
+    [InlineData("customer-management", "Customer Management", "Asiakkuudenhallinta")]
     [InlineData("document-expiry-tracker", "Document Expiry Tracker", "Asiakirjaseuranta")]
     [InlineData("employee-onboarding", "Employee Onboarding", "Perehdytys")]
     [InlineData("equipment-checkout", "Equipment Checkout", "Lainausrekisteri")]
     [InlineData("expense-calculator", "Expense Calculator", "Kululaskuri")]
     [InlineData("handover-log", "Handover Log", "Vuoronvaihto")]
+    [InlineData("invoicing", "Invoicing", "Laskutus")]
     [InlineData("meeting-minutes", "Meeting Minutes", "Kokousmuistio")]
     [InlineData("mileage-tracker", "Mileage Tracker", "Ajopäiväkirja")]
     [InlineData("office-booking", "Office Booking", "Tilavaraus")]
     [InlineData("price-list-builder", "Price List Builder", "Hinnastotyökalu")]
+    [InlineData("project-management", "Project Management", "Projektinhallinta")]
     [InlineData("quotation-calculator", "Quotation Calculator", "Tarjouslaskuri")]
     [InlineData("staff-manager", "Staff Manager", "Henkilöstö")]
     [InlineData("stock-counter", "Stock Counter", "Inventaariolaskuri")]
@@ -38,10 +41,18 @@ public sealed partial class SuiteAppNamesTests
     [Fact]
     public void Every_app_of_the_suite_is_known_and_an_unknown_one_is_shown_by_its_id()
     {
-        Assert.Equal(18, SuiteApps.Ids.Count);
+        Assert.Equal(21, SuiteApps.Ids.Count);
         Assert.Null(SuiteApps.Known("some-new-app", "fi"));
         Assert.Equal("some-new-app", SuiteApps.Name("some-new-app", "fi"));
     }
+
+    [Theory]
+    [InlineData("http://customers:8080", "customer-management")]
+    [InlineData("https://contracts.example.com", "contract-reminder")]
+    [InlineData("http://customer-management:8080", "customer-management")]
+    [InlineData("http://10.0.0.5:8080", null)]
+    [InlineData("not an address", null)]
+    public void An_address_tells_the_app_by_its_host_name(string address, string? app) => Assert.Equal(app, SuiteApps.FromAddress(address));
 
     [Theory]
     [InlineData("fi", "en")]

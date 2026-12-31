@@ -1,0 +1,137 @@
+@*
+    "Make a project": shows what goes to Project Management and lets the person choose the name, the days and the rows
+    that become tasks. Nothing is sent before the person presses the button.
+*@
+@inject QuoteDrafts Drafts
+
+<section class="card draft-form" aria-labelledby="project-form-title" data-draft-form="project">
+    <div class="catalog-head">
+        <h2 id="project-form-title">@L["project.form.title"]</h2>
+        <button type="button" class="icon-button" @onclick="() => OnClose.InvokeAsync()" aria-label="@L["action.close"]"><span aria-hidden="true">✕</span></button>
+    </div>
+    <p>@L["project.form.intro"]</p>
+    <div class="form-grid">
+        <div class="field span-2">
+            <label for="project-name">@L["project.name"]</label>
+            <input id="project-name" @ref="first" @bind="name" @bind:after="Touched" maxlength="200" required disabled="@working" />
+        </div>
+        <div class="field">
+            <label for="project-start">@L["project.start"]</label>
+            <input id="project-start" type="date" @bind="start" @bind:after="Touched" disabled="@working" />
+        </div>
+        <div class="field">
+            <label for="project-end">@L["project.end"]</label>
+            <input id="project-end" type="date" @bind="end" @bind:after="Touched" disabled="@working" />
+        </div>
+    </div>
+
+    <fieldset class="draft-rows">
+        <legend>@L["project.tasks"]</legend>
+        @foreach (var line in Quote.Lines)
+        {
+            <label class="checkbox" @key="line.RowRef">
+                <input type="checkbox" checked="@chosen.Contains(line.RowRef)" @onchange="() => Toggle(line.RowRef)" disabled="@working" />
+                <span>@line.Description @if (QuoteDrafts.Hours(line) is { } hours) { <text>&#32;</text><span class="muted">@L["project.hours", Formatter.Quantity(hours)]</span> }</span>
+            </label>
+        }
+    </fieldset>
+
+    <dl class="draft-sent">
+        <div><dt>@L["field.CustomerId"]</dt><dd>@(string.IsNullOrWhiteSpace(Quote.Customer?.Name) ? L["draft.noCustomer"] : Quote.Customer.Name)</dd></div>
+        <div><dt>@L["project.budget"]</dt><dd>@Formatter.Money(Quote.NetTotal, Quote.CurrencyCode, Quote.CurrencyDecimals)</dd></div>
+        <div><dt>@L["project.taskCount"]</dt><dd>@chosen.Count</dd></div>
+    </dl>
+    <p class="help">@L["draft.never"]</p>
+
+    <div role="status" aria-live="polite">
+        @if (outcome is { State: not DraftState.Made } problem)
+        {
+            <DraftProblem Kind="project" Result="problem" Working="working" OnRetry="() => SendAsync(repeated)" OnRepeat="() => SendAsync(true)" OnLink="LinkAsync" OnReload="OnReload" />
+        }
+    </div>
+    <div class="button-row">
+        <button type="button" class="button primary" @onclick="() => SendAsync(false)" disabled="@working">@(working ? L["project.making"] : L["project.make"])</button>
+        <button type="button" class="button" @onclick="() => OnClose.InvokeAsync()">@L["action.cancel"]</button>
+    </div>
+</section>
+
+@code {
+    /// <summary>The saved, accepted quotation, as it is in the database.</summary>
+    [Parameter, EditorRequired] public Quotation Quote { get; set; } = default!;
+
+    /// <summary>The project is there and linked to the quotation.</summary>
+    [Parameter] public EventCallback OnMade { get; set; }
+
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private readonly HashSet<string> chosen = new(StringComparer.Ordinal);
+    private ElementReference first;
+    private string? name;
+    private DateOnly? start;
+    private DateOnly? end;
+    private bool working;
+    private bool repeated;
+    private DraftResult? outcome;
+
+    protected override void OnInitialized()
+    {
+        name = Quote.Title;
+
+        // Work is a task; goods usually are not.
+        chosen.UnionWith(Quote.Lines.Where(l => l.Kind is LineKind.Labor or LineKind.Service).Take(QuoteDrafts.MaxTasks).Select(l => l.RowRef));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await first.FocusAsync();
+        }
+    }
+
+    private void Toggle(string row)
+    {
+        if (!chosen.Remove(row))
+        {
+            chosen.Add(row);
+        }
+
+        Touched();
+    }
+
+    /// <summary>An answer was about the earlier choice.</summary>
+    private void Touched() => outcome = null;
+
+    private async Task SendAsync(bool repeat)
+    {
+        if (working)
+        {
+            return;
+        }
+
+        (working, repeated) = (true, repeat);
+        try
+        {
+            outcome = await Drafts.MakeProjectAsync((await AuthState).User, Quote.Id, Quote.ConcurrencyStamp, new ProjectChoice(name ?? string.Empty, start, end, chosen), repeat, CancellationToken.None);
+        }
+        finally
+        {
+            working = false;
+        }
+
+        if (outcome.State == DraftState.Made)
+        {
+            await OnMade.InvokeAsync();
+        }
+    }
+
+    private async Task LinkAsync(DraftRecord record)
+    {
+        await Drafts.LinkAsync(Quote.Id, QuoteDrafts.Projects, record, [], CancellationToken.None);
+        await OnMade.InvokeAsync();
+    }
+}

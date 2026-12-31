@@ -177,12 +177,24 @@ expected day = acceptance day + payment term
   currency than the company's (they are not converted) and quotations with a total of zero. Nor is a quotation from
   which a contract draft was made in Contract Reminder (it stores the link to the draft), whatever its status: the
   contract there carries the payments from then on, in Contract Reminder's own answer to Cashflow Planner, so the
-  same income is not counted twice.
+  same income is not counted twice. A quotation with invoice drafts is included with its whole total: Invoicing tells
+  Cashflow Planner which part its issued invoices cover.
 - A quotation has no delivery date or instalments, so its whole total is one payment. Delivery promises in the
   terms (such as "within 3–4 weeks") are not read.
 
 **Example:** the sample "Meeting room renovation" (sent, valid for 30 days, "Payment term 14 days net") is expected
 44 days after its issue date: 6 615.26 including VAT 1 344.14.
+
+## Invoice drafts of some rows
+
+An invoice draft in Invoicing has the chosen rows with their unit price, quantity and row discount as above, and one row
+for each VAT rate with the chosen rows' share of the quotation discount as a negative price. The shares are those of the
+whole quotation, already allocated to the cent, so they do not depend on which rows are chosen together: drafts that
+have every row once add up to the total of the quotation excluding VAT. VAT is rounded on each invoice, so its sum may differ by
+a cent from the VAT of the quotation.
+
+**Example:** 1 000.00 and 550.00 at 24 % and 50.00 at 13.5 %, with 10 % off the whole. A draft of the last two rows has the
+discount rows −55.00 at 24 % and −5.00 at 13.5 %: 540.00 excluding VAT, VAT 118.80 + 6.08, 664.88 including VAT.
 
 ## Validation
 

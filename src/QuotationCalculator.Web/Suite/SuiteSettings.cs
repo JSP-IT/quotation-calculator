@@ -4,7 +4,8 @@ namespace QuotationCalculator.Web.Suite;
 /// Single sign-on and Business Suite settings (integration contract 1). They are plain configuration keys, so
 /// the environment variables have the same names as in every other app of the suite: OIDC_ISSUER, OIDC_CLIENT_ID,
 /// OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE), OIDC_PROVIDER_NAME, AUTH_LOCAL_LOGIN, SUITE_URL, SUITE_INTERNAL_URL,
-/// PUBLIC_URL, SUITE_CATALOG_URL, SUITE_CONTRACT_URL, SUITE_DIRECTORY_URL and ISOLATED_MODE.
+/// PUBLIC_URL, SUITE_CATALOG_URL, SUITE_CONTRACT_URL, SUITE_PROJECT_DRAFT_URL, SUITE_INVOICE_DRAFT_URL,
+/// SUITE_DIRECTORY_URL and ISOLATED_MODE.
 /// </summary>
 public sealed class SuiteSettings
 {
@@ -15,8 +16,12 @@ public sealed class SuiteSettings
     private static readonly string[] Outbound =
     [
         "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_PROVIDER_NAME",
-        "SUITE_URL", "SUITE_INTERNAL_URL", "SUITE_CATALOG_URL", "SUITE_CONTRACT_URL", "SUITE_DIRECTORY_URL",
+        "SUITE_URL", "SUITE_INTERNAL_URL", "SUITE_CATALOG_URL", "SUITE_CONTRACT_URL", "SUITE_PROJECT_DRAFT_URL",
+        "SUITE_INVOICE_DRAFT_URL", "SUITE_DIRECTORY_URL",
     ];
+
+    /// <summary>The most addresses in SUITE_DIRECTORY_URL: every search asks all of them at the same time.</summary>
+    public const int MaxDirectories = 10;
 
     /// <summary>
     /// ISOLATED_MODE: the app opens no outbound connections at all and works with its own accounts. It wins over every
@@ -64,10 +69,23 @@ public sealed class SuiteSettings
     public string ContractUrl { get; init; } = string.Empty;
 
     /// <summary>
-    /// The internal base URL of the suite app whose directory of organizations (such as Contract Reminder's partners)
-    /// the customer form searches, without a trailing slash, or empty.
+    /// The internal base URL of Project Management without a trailing slash, or empty. An accepted quotation then offers
+    /// to make a project there, with the signed-in person's own access token.
     /// </summary>
-    public string DirectoryUrl { get; init; } = string.Empty;
+    public string ProjectDraftUrl { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The internal base URL of Invoicing without a trailing slash, or empty. An accepted quotation then offers to make
+    /// an invoice draft of its rows there, with the signed-in person's own access token.
+    /// </summary>
+    public string InvoiceDraftUrl { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The internal base URLs of the suite apps whose directories of organizations (Customer Management's customers,
+    /// Contract Reminder's partners) the customer form searches, without trailing slashes, in the order in which the
+    /// results are shown.
+    /// </summary>
+    public IReadOnlyList<string> DirectoryUrls { get; init; } = [];
 
     /// <summary>Single sign-on is on.</summary>
     public bool Enabled => Issuer.Length > 0;
@@ -78,8 +96,14 @@ public sealed class SuiteSettings
     /// <summary>Contract drafts in Contract Reminder are offered: SUITE_CONTRACT_URL is set and single sign-on is on.</summary>
     public bool ContractsEnabled => Enabled && ContractUrl.Length > 0;
 
-    /// <summary>The customer form finds details in another app: SUITE_DIRECTORY_URL is set and single sign-on is on.</summary>
-    public bool DirectoryEnabled => Enabled && DirectoryUrl.Length > 0;
+    /// <summary>Projects in Project Management are offered: SUITE_PROJECT_DRAFT_URL is set and single sign-on is on.</summary>
+    public bool ProjectsEnabled => Enabled && ProjectDraftUrl.Length > 0;
+
+    /// <summary>Invoice drafts in Invoicing are offered: SUITE_INVOICE_DRAFT_URL is set and single sign-on is on.</summary>
+    public bool InvoicesEnabled => Enabled && InvoiceDraftUrl.Length > 0;
+
+    /// <summary>The customer form finds details in other apps: SUITE_DIRECTORY_URL is set and single sign-on is on.</summary>
+    public bool DirectoryEnabled => Enabled && DirectoryUrls.Count > 0;
 
     /// <summary>The suite bar (the bell and the administrators' messages) is shown: SUITE_URL is set and single sign-on is on.</summary>
     public bool SuiteBarEnabled => Enabled && SuiteUrl.Length > 0;
@@ -88,7 +112,7 @@ public sealed class SuiteSettings
     /// Single sign-on sessions keep the person's access and refresh tokens on the server: some feature calls another app
     /// of the suite or the dashboard as the person.
     /// </summary>
-    public bool KeepsTokens => CatalogEnabled || ContractsEnabled || DirectoryEnabled || SuiteBarEnabled;
+    public bool KeepsTokens => CatalogEnabled || ContractsEnabled || ProjectsEnabled || InvoicesEnabled || DirectoryEnabled || SuiteBarEnabled;
 
     /// <summary>The dashboard's address for calls from this server: SUITE_INTERNAL_URL, or SUITE_URL without it.</summary>
     public string SuiteApiUrl => SuiteInternalUrl.Length > 0 ? SuiteInternalUrl : SuiteUrl;
@@ -152,22 +176,21 @@ public sealed class SuiteSettings
         }
 
         var clientId = Get("OIDC_CLIENT_ID");
-        var catalogUrls = SplitUrls(Get("SUITE_CATALOG_URL"));
-        if (catalogUrls.Count > 1)
+        string One(string key, string app)
         {
-            errors.Add("SUITE_CATALOG_URL takes the address of one Price List Builder");
+            var urls = SplitUrls(Get(key));
+            if (urls.Count > 1)
+            {
+                errors.Add($"{key} takes the address of one {app}");
+            }
+
+            return urls.Count > 0 ? urls[0] : string.Empty;
         }
 
-        var contractUrls = SplitUrls(Get("SUITE_CONTRACT_URL"));
-        if (contractUrls.Count > 1)
+        var directoryUrls = SplitUrls(Get("SUITE_DIRECTORY_URL")).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (directoryUrls.Count > MaxDirectories)
         {
-            errors.Add("SUITE_CONTRACT_URL takes the address of one Contract Reminder");
-        }
-
-        var directoryUrls = SplitUrls(Get("SUITE_DIRECTORY_URL"));
-        if (directoryUrls.Count > 1)
-        {
-            errors.Add("SUITE_DIRECTORY_URL takes the address of one app");
+            errors.Add($"SUITE_DIRECTORY_URL takes at most {MaxDirectories} addresses");
         }
 
         var settings = new SuiteSettings
@@ -180,9 +203,11 @@ public sealed class SuiteSettings
             SuiteUrl = Get("SUITE_URL").TrimEnd('/'),
             SuiteInternalUrl = Get("SUITE_INTERNAL_URL").TrimEnd('/'),
             PublicUrl = Get("PUBLIC_URL").TrimEnd('/'),
-            CatalogUrl = catalogUrls.Count > 0 ? catalogUrls[0] : string.Empty,
-            ContractUrl = contractUrls.Count > 0 ? contractUrls[0] : string.Empty,
-            DirectoryUrl = directoryUrls.Count > 0 ? directoryUrls[0] : string.Empty,
+            CatalogUrl = One("SUITE_CATALOG_URL", "Price List Builder"),
+            ContractUrl = One("SUITE_CONTRACT_URL", "Contract Reminder"),
+            ProjectDraftUrl = One("SUITE_PROJECT_DRAFT_URL", "Project Management"),
+            InvoiceDraftUrl = One("SUITE_INVOICE_DRAFT_URL", "Invoicing"),
+            DirectoryUrls = directoryUrls,
         };
 
         if (settings.Enabled)
@@ -232,7 +257,17 @@ public sealed class SuiteSettings
             errors.Add("SUITE_CONTRACT_URL must start with https:// or http://");
         }
 
-        if (settings.DirectoryUrl.Length > 0 && !IsHttpUrl(settings.DirectoryUrl))
+        if (settings.ProjectDraftUrl.Length > 0 && !IsHttpUrl(settings.ProjectDraftUrl))
+        {
+            errors.Add("SUITE_PROJECT_DRAFT_URL must start with https:// or http://");
+        }
+
+        if (settings.InvoiceDraftUrl.Length > 0 && !IsHttpUrl(settings.InvoiceDraftUrl))
+        {
+            errors.Add("SUITE_INVOICE_DRAFT_URL must start with https:// or http://");
+        }
+
+        if (!settings.DirectoryUrls.All(IsHttpUrl))
         {
             errors.Add("SUITE_DIRECTORY_URL must start with https:// or http://");
         }

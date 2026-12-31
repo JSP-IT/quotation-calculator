@@ -19,6 +19,9 @@ public sealed class FakeContractReminder : HttpMessageHandler
     /// <summary>The <c>message</c> of that error body.</summary>
     public string Message { get; set; } = "The contract draft has missing or invalid details.";
 
+    /// <summary>When it is true of the body, the key was used for another request (422).</summary>
+    public Func<JsonElement, bool>? Refuses { get; set; }
+
     /// <summary>When set, the fake answers 201 with this body instead of a draft.</summary>
     public string? Body { get; set; }
 
@@ -60,6 +63,14 @@ public sealed class FakeContractReminder : HttpMessageHandler
         {
             var error = JsonSerializer.Serialize(new { error = "validation", message = Message });
             return new HttpResponseMessage(status) { Content = new StringContent(error, Encoding.UTF8, "application/json") };
+        }
+
+        if (Refuses?.Invoke(Requests.Last().Body) == true)
+        {
+            return new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
+            {
+                Content = new StringContent("""{"error":"idempotency_key_reused","message":"The key was used for another request."}""", Encoding.UTF8, "application/json"),
+            };
         }
 
         if (Body is { } body)

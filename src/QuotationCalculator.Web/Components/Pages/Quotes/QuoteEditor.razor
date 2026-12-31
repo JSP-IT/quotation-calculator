@@ -57,6 +57,14 @@ else
     </div>
 
     <div class="visually-hidden" role="status" aria-live="polite">@notice</div>
+    @if (DraftShown(QuoteDrafts.Projects))
+    {
+        <ProjectDraftForm @key="quote" Quote="quote" OnMade="ProjectMadeAsync" OnReload="ReloadAsync" OnClose="() => draftApp = null" />
+    }
+    else if (DraftShown(QuoteDrafts.Invoices))
+    {
+        <InvoiceDraftForm @key="quote" Quote="quote" OnMade="InvoiceMadeAsync" OnReload="ReloadAsync" OnClose="() => draftApp = null" />
+    }
     @if (notice is not null)
     {
         <div class="alert alert-success" aria-hidden="true">@notice</div>
@@ -498,6 +506,10 @@ else
             {
                 <ContractDraftPanel Quote="quote" Dirty="dirty" OnLinked="ContractLinkedAsync" />
             }
+            @if (quote.Id != 0 && (quote.Links.Count > 0 || Suite.ProjectsEnabled || Suite.InvoicesEnabled))
+            {
+                <QuoteLinksPanel Quote="quote" Dirty="dirty" OpenApp="@(DraftShown(draftApp) ? draftApp : null)" OnOpen="OpenDraft" />
+            }
         </aside>
     </div>
 }
@@ -528,6 +540,9 @@ else
     private ElementReference catalogButton;
     private CatalogCheck? priceCheck;
     private bool costsOpen;
+
+    /// <summary>The app that the open draft form sends to, or null.</summary>
+    private string? draftApp;
     private ElementReference costsButton;
 
     private string PageTitleText => quote is null || quote.Id == 0 ? L["quotes.new"] : $"{quote.Number} {quote.Title}";
@@ -574,6 +589,11 @@ else
         confirmDelete = false;
         saveErrors = [];
         submitted = false;
+        if (quote?.Id != id)
+        {
+            draftApp = null;
+        }
+
         if (id is null)
         {
             quote = await Quotes.NewAsync();
@@ -884,6 +904,26 @@ else
     {
         await LoadAsync(quote!.Id);
         notice = L["contract.done"];
+    }
+
+    /// <summary>A draft is made of a saved, accepted quotation only.</summary>
+    private bool DraftShown(string? app) => app is not null && draftApp == app && !dirty && quote is { Id: not 0, Status: QuoteStatus.Accepted };
+
+    private void OpenDraft(string app)
+    {
+        notice = null;
+        draftApp = app;
+    }
+
+    private Task ProjectMadeAsync() => DraftMadeAsync("project.done");
+
+    private Task InvoiceMadeAsync() => DraftMadeAsync("invoice.done");
+
+    private async Task DraftMadeAsync(string message)
+    {
+        draftApp = null;
+        await LoadAsync(quote!.Id);
+        notice = L[message];
     }
 
     private async Task DuplicateAsync()

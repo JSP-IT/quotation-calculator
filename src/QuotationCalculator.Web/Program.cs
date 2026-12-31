@@ -46,7 +46,9 @@ builder.Services.AddSingleton<Localizer>();
 builder.Services.AddScoped<CookieSessionEvents>();
 builder.Services.AddSingleton<SuiteTokenStore>();
 builder.Services.AddScoped<PriceListCatalog>();
+builder.Services.AddScoped<SuiteDraftSender>();
 builder.Services.AddScoped<ContractReminderDrafts>();
+builder.Services.AddScoped<QuoteDrafts>();
 builder.Services.AddScoped<SuiteDirectoryLookup>();
 builder.Services.AddSingleton<SuiteBarClient>();
 // Every HTTP client goes through the gate, which refuses in isolated mode.

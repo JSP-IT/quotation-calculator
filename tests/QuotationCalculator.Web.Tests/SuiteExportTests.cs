@@ -140,6 +140,16 @@ public sealed class SuiteExportTests
             SourceTitle = "Café Kulma",
             SourceUrl = "https://contracts.old.example/partners/3",
         }, Ct)).Value!;
+        await using (var setup = source.Db())
+        {
+            // The first one from Customer Management, with the id of its record there.
+            await setup.Customers.Where(c => c.Id == first.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.BillingAddress, "PL 1\n00100 Helsinki")
+                .SetProperty(c => c.SourceApp, "customer-management")
+                .SetProperty(c => c.SourceRef, "customer:12")
+                .SetProperty(c => c.SourceTitle, "Asunto Oy Esimerkki")
+                .SetProperty(c => c.SourceUrl, "https://customers.old.example/customers/12"), Ct);
+        }
 
         var quotes = source.Service<QuoteService>();
         await using var db = source.Db();
@@ -175,6 +185,19 @@ public sealed class SuiteExportTests
             .SetProperty(q => q.ContractRef, "contract:12")
             .SetProperty(q => q.ContractUrl, "https://contracts.old.example/contracts/12")
             .SetProperty(q => q.ContractLinkedAt, new DateTimeOffset(2026, 12, 10, 8, 30, 0, TimeSpan.Zero)), Ct);
+        // A project and an invoice draft of its first row were made too.
+        var row = await db.QuoteLines.Where(l => l.QuotationId == accepted).OrderBy(l => l.SortOrder).Select(l => l.RowRef).FirstAsync(Ct);
+        db.QuoteLinks.Add(new QuoteLink
+        {
+            QuotationId = accepted, App = "project-management", Ref = "project:5", Title = "Floor renewal", Url = "https://projects.old.example/projects/5",
+            LinkedAt = new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero),
+        });
+        db.QuoteLinks.Add(new QuoteLink
+        {
+            QuotationId = accepted, App = "invoicing", Ref = "invoice:31", Title = "Floor renewal", Url = "https://invoices.old.example/invoices/31",
+            LinkedAt = new DateTimeOffset(2026, 12, 12, 8, 0, 0, TimeSpan.Zero), Rows = [row],
+        });
+        await db.SaveChangesAsync(Ct);
         await Save("Draft without a customer", null, QuoteStatus.Draft, anna.Id, q =>
         {
             // A cost imported from Expense Calculator remembers its source.
@@ -248,8 +271,9 @@ public sealed class SuiteExportTests
         var customers = data["customers"]!.AsArray();
         Assert.Equal(["Asunto Oy Esimerkki", "Café Kulma"], customers.Select(c => (string)c!["name"]!));
         Assert.Equal(2, (int)customers[1]!["id"]! - (int)customers[0]!["id"]!);
-        Assert.Null(customers[0]!["source"]);
-        Assert.Equal("""{"app":"contract-reminder","title":"Café Kulma","url":"https://contracts.old.example/partners/3"}""",
+        Assert.Equal("""{"app":"customer-management","title":"Asunto Oy Esimerkki","url":"https://customers.old.example/customers/12","id":"customer:12"}""", customers[0]!["source"]!.ToJsonString());
+        Assert.Equal(["PL 1\n00100 Helsinki", ""], customers.Select(c => (string)c!["billingAddress"]!));
+        Assert.Equal("""{"app":"contract-reminder","title":"Café Kulma","url":"https://contracts.old.example/partners/3","id":null}""",
             customers[1]!["source"]!.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
 
         var quotations = data["quotations"]!.AsArray();
@@ -270,6 +294,10 @@ public sealed class SuiteExportTests
         Assert.Equal(("contract:12", "https://contracts.old.example/contracts/12", "2026-12-10T08:30:00+00:00"),
             ((string)contractLink["ref"]!, (string)contractLink["url"]!, (string)contractLink["linkedAt"]!));
         Assert.Null(quotations[0]!["contractLink"]);
+        Assert.Empty(quotations[0]!["links"]!.AsArray());
+        var links = quotations[1]!["links"]!.AsArray();
+        Assert.Equal("""{"app":"project-management","ref":"project:5","title":"Floor renewal","url":"https://projects.old.example/projects/5","linkedAt":"2026-12-11T08:00:00\u002B00:00","rows":[]}""", links[0]!.ToJsonString());
+        Assert.Equal((string)quotations[1]!["lines"]![0]!["rowRef"]!, (string)links[1]!["rows"]![0]!);
         Assert.Null(quotations[1]!["lines"]![0]!["catalogItem"]);
         var catalogItem = quotations[1]!["lines"]![2]!["catalogItem"]!;
         Assert.Equal(["id", "price", "vatIncluded"], catalogItem.AsObject().Select(p => p.Key));
@@ -439,6 +467,15 @@ public sealed class SuiteExportTests
         await RefusedAsync(d => d["data"]!["customers"]![1]!["source"]!["url"] = "javascript:alert(1)", "invalid_document");
         await RefusedAsync(d => d["data"]!["customers"]![1]!["source"]!["app"] = "Contract Reminder", "invalid_document");
         await RefusedAsync(d => d["data"]!["customers"]![1]!["source"]!["title"] = "", "invalid_document");
+        await RefusedAsync(d => d["data"]!["customers"]![0]!["source"]!["id"] = "customer 12", "invalid_document");
+        await RefusedAsync(d => d["data"]!["customers"]![0]!["billingAddress"] = new string('x', 501), "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![0]!["url"] = "javascript:alert(1)", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![0]!["app"] = "Project Management", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![0]!["title"] = "", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![1]!["rows"] = new JsonArray("row 1"), "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"] = new JsonArray([.. Enumerable.Range(0, 201).Select(_ => d["data"]!["quotations"]![1]!["links"]![0]!.DeepClone())]), "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![0]!["rowRef"] = "a b", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![0]!["rowRef"] = (string)d["data"]!["quotations"]![1]!["lines"]![1]!["rowRef"]!, "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![2]!["catalogItem"]!["id"] = "list 8", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![2]!["catalogItem"]!["price"] = 4.9, "invalid_document");
 
@@ -461,11 +498,48 @@ public sealed class SuiteExportTests
             new JsonObject { ["from"] = "https://quotes.old.example", ["to"] = "https://quotes.new.example" },
             new JsonObject { ["from"] = "https://contracts.old.example", ["to"] = "https://contracts.new.example/cr" },
             new JsonObject { ["from"] = "https://contracts.old.example/contracts", ["to"] = "https://contracts.new.example/c" },
+            new JsonObject { ["from"] = "https://customers.old.example", ["to"] = "https://customers.new.example" },
+            new JsonObject { ["from"] = "https://invoices.old.example", ["to"] = "https://invoices.new.example" },
         ]);
         Assert.Equal(HttpStatusCode.OK, rewritten.StatusCode);
         var expected = WithoutExportedAt(exported);
         expected["data"]!["quotations"]![1]!["contractLink"]!["url"] = "https://contracts.new.example/c/12";
+        expected["data"]!["quotations"]![1]!["links"]![1]!["url"] = "https://invoices.new.example/invoices/31";
+        expected["data"]!["customers"]![0]!["source"]!["url"] = "https://customers.new.example/customers/12";
         expected["data"]!["customers"]![1]!["source"]!["url"] = "https://contracts.new.example/cr/partners/3";
         Assert.Equal(expected.ToJsonString(), WithoutExportedAt(await target.ExportAsync()).ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_document_of_an_earlier_version_imports_without_the_new_fields()
+    {
+        using var provider = new FakeOidcProvider();
+        await using var source = new SuiteApp(provider);
+        await FillAsync(source);
+        var old = JsonNode.Parse(await source.ExportAsync())!;
+        foreach (var customer in old["data"]!["customers"]!.AsArray())
+        {
+            customer!.AsObject().Remove("billingAddress");
+            customer["source"]!.AsObject().Remove("id");
+        }
+
+        foreach (var quote in old["data"]!["quotations"]!.AsArray())
+        {
+            quote!.AsObject().Remove("links");
+            foreach (var line in quote["lines"]!.AsArray())
+            {
+                line!.AsObject().Remove("rowRef");
+            }
+        }
+
+        await using var target = new SuiteApp(provider);
+        var answer = await target.ImportAsync(old);
+        Assert.True(answer.StatusCode == HttpStatusCode.OK, await answer.Content.ReadAsStringAsync(Ct));
+        await using var db = target.Db();
+        Assert.All(await db.Customers.ToListAsync(Ct), c => Assert.Equal((string.Empty, (string?)null), (c.BillingAddress, c.SourceRef)));
+        Assert.Equal(0, await db.QuoteLinks.CountAsync(Ct));
+
+        // A row gets its old database id as its own id, as the migration does.
+        Assert.All(await db.QuoteLines.ToListAsync(Ct), l => Assert.Equal(l.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), l.RowRef));
     }
 }

@@ -48,16 +48,17 @@ public sealed class CustomerService(IDbContextFactory<AppDbContext> dbFactory, T
         Check.Email(errors, nameof(c.Email), c.Email, required: false);
         Check.Length(errors, nameof(c.Phone), c.Phone, 50);
         Check.Length(errors, nameof(c.Address), c.Address, 500);
+        Check.Length(errors, nameof(c.BillingAddress), c.BillingAddress, 500);
         Check.Length(errors, nameof(c.Notes), c.Notes, 2000);
         if (!Localizer.IsSupported(c.Language))
         {
             errors.Add(new(nameof(c.Language), ErrorCodes.OutOfRange));
         }
 
-        // The link to the record the details were copied from: all three parts, or none.
-        if (c.SourceApp is not null || c.SourceTitle is not null || c.SourceUrl is not null)
+        // The link to the record the details were copied from: all three parts, or none. The record's id is optional.
+        if (c.SourceApp is not null || c.SourceTitle is not null || c.SourceUrl is not null || c.SourceRef is not null)
         {
-            if (!ValidSource(c.SourceApp, c.SourceTitle, c.SourceUrl))
+            if (!ValidSource(c.SourceApp, c.SourceTitle, c.SourceUrl, c.SourceRef))
             {
                 errors.Add(new(nameof(c.SourceUrl), ErrorCodes.OutOfRange));
             }
@@ -66,9 +67,13 @@ public sealed class CustomerService(IDbContextFactory<AppDbContext> dbFactory, T
         return errors;
     }
 
-    /// <summary>A source link: an app id such as "contract-reminder", a title of at most 200 characters and an http or https address.</summary>
-    public static bool ValidSource(string? app, string? title, string? url) =>
-        app is { Length: > 0 and <= 40 } && app.All(ch => ch is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-')
+    /// <summary>
+    /// A source link: an app id such as "contract-reminder", a title of at most 200 characters, an http or https address
+    /// and, when it is known, the id of the record.
+    /// </summary>
+    public static bool ValidSource(string? app, string? title, string? url, string? id = null) =>
+        Suite.ContractLinks.ValidApp(app)
+        && (id is null || Suite.ContractLinks.ValidRef(id))
         && title is { Length: > 0 and <= 200 } && title.Trim().Length > 0
         && Suite.ContractLinks.ValidUrl(url);
 
@@ -100,9 +105,11 @@ public sealed class CustomerService(IDbContextFactory<AppDbContext> dbFactory, T
         customer.Email = input.Email?.Trim() ?? string.Empty;
         customer.Phone = input.Phone?.Trim() ?? string.Empty;
         customer.Address = input.Address?.Trim() ?? string.Empty;
+        customer.BillingAddress = input.BillingAddress?.Trim() ?? string.Empty;
         customer.Notes = input.Notes?.Trim() ?? string.Empty;
         customer.Language = input.Language;
         customer.SourceApp = input.SourceApp;
+        customer.SourceRef = input.SourceRef;
         customer.SourceTitle = input.SourceTitle;
         customer.SourceUrl = input.SourceUrl;
         customer.UpdatedAt = now;

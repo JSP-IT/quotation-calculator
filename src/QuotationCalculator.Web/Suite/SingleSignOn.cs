@@ -160,6 +160,7 @@ public static partial class SingleSignOn
         app.MapSuiteFeed();
         app.MapSuiteAgenda();
         app.MapSuiteDirectory();
+        app.MapCustomerRecords();
         app.MapSuiteDemo();
         app.MapSuiteExport();
         app.MapSuiteNotifications();

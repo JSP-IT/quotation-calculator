@@ -303,6 +303,16 @@ public sealed class SuiteCashflowItemsTests
         var before = await ItemsAsync();
         Assert.Equal([$"quote:{accepted}", $"quote:{drafted}", $"quote:{sent}"], before.Select(i => i.Id));
 
+        // An invoice or a project of it changes nothing here: Invoicing tells how much of the quotation its invoices cover.
+        await using (var db = await s.DbFactory.CreateDbContextAsync(Ct))
+        {
+            db.QuoteLinks.Add(new QuoteLink { QuotationId = accepted, App = "invoicing", Ref = "invoice:31", Title = "x", Url = "https://invoices.example.test/31" });
+            db.QuoteLinks.Add(new QuoteLink { QuotationId = accepted, App = "project-management", Ref = "project:5", Title = "x", Url = "https://projects.example.test/5" });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(before, await ItemsAsync());
+
         // "Create a contract draft" stores the draft's link in the quotation, as ContractReminderDrafts does.
         await using (var db = await s.DbFactory.CreateDbContextAsync(Ct))
         {
