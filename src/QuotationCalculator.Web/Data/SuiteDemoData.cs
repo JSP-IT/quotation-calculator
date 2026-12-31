@@ -122,9 +122,11 @@ public static class SuiteDemoData
             colleagues.Add(user);
         }
 
-        Customer Customer(string fi, string english, string contact, string address, string notesFi = "", string notesEn = "") => new()
+        // The invented business IDs are those that Customer Management's example customers have: by them it finds the quotations.
+        Customer Customer(string fi, string english, string contact, string address, string notesFi = "", string notesEn = "", string businessId = "") => new()
         {
             Name = T(fi, english),
+            BusinessId = businessId,
             ContactPerson = contact,
             Email = Email(contact),
             Address = address,
@@ -138,14 +140,14 @@ public static class SuiteDemoData
         Customer[] customers =
         [
             Customer("Asunto Oy Koivurinne", "Koivurinne Housing Company", "Anna Laine", "Koivurinteentie 4\n02100 Espoo",
-                "Isännöitsijä hyväksyy tarjoukset hallituksen kokouksessa.", "The property manager approves quotations at the board meeting."),
-            Customer("Tilitoimisto Numeropaja Oy", "Numeropaja Accounting Ltd", "Mikko Heikkinen", "Kauppakatu 12\n40100 Jyväskylä"),
+                "Isännöitsijä hyväksyy tarjoukset hallituksen kokouksessa.", "The property manager approves quotations at the board meeting.", "0000001-9"),
+            Customer("Tilitoimisto Numeropaja Oy", "Numeropaja Accounting Ltd", "Mikko Heikkinen", "Kauppakatu 12\n40100 Jyväskylä", businessId: "0000002-7"),
             Customer("Kahvila Pikkukuppi", "Pikkukuppi Café", "Sari Koskinen", "Hämeenkatu 20\n33200 Tampere",
-                "Työt vain maanantaisin, kun kahvila on kiinni.", "Work on Mondays only, when the café is closed."),
+                "Työt vain maanantaisin, kun kahvila on kiinni.", "Work on Mondays only, when the café is closed.", "0000003-5"),
             Customer("Hotelli Järvenhelmi", "Hotel Järvenhelmi", "Timo Järvinen", "Rantatie 1\n15140 Lahti"),
             Customer("Lakitoimisto Pykälä Oy", "Pykälä Law Office Ltd", "Elina Lehtonen", "Aleksanterinkatu 30\n00100 Helsinki"),
             Customer("Hammasklinikka Hymykuoppa Oy", "Hymykuoppa Dental Clinic Ltd", "Petri Salminen", "Yliopistonkatu 8\n20100 Turku"),
-            Customer("Kuntosali Voimala Oy", "Voimala Gym Ltd", "Kaisa Mäkelä", "Teollisuuskatu 5\n90130 Oulu"),
+            Customer("Kuntosali Voimala Oy", "Voimala Gym Ltd", "Kaisa Mäkelä", "Teollisuuskatu 5\n90130 Oulu", businessId: "0000004-3"),
             Customer("Päiväkoti Satumetsä", "Satumetsä Day Care Centre", "Jari Hämäläinen", "Metsäpolku 3\n70100 Kuopio"),
         ];
         db.Customers.AddRange(customers);

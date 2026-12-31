@@ -32,6 +32,11 @@ All notable changes to this project are documented in this file. The format is b
   [docs/unit-cost-file.md](docs/unit-cost-file.md).
 - The suite export and import keep the source of an imported cost (`costSource`).
 
+### Changed
+
+- The example customers of Business Suite have the same invented business IDs as in Customer Management, which then finds their
+  quotations.
+
 ## [0.12.1] - 2026-12-26
 
 ### Fixed
