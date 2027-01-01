@@ -29,6 +29,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rest. CI runs the same steps.
 - **The unit cost file.** `docs/unit-cost-file.md` is the only definition of the file from Expense Calculator, and
   `docs/unit-costs-v1.json` is the same file in both repositories. A change that an older reader would misunderstand
   needs a new `formatVersion`. An imported value is a cost, never a selling price.
+- **The quotation draft file.** `docs/quotation-draft-file.md` defines the file from AI Workflow Toolkit, which is not a part of
+  Business Suite. It has no prices, and the import never invents them; it makes only a draft, after a person has checked it.
 - **Outbound connections.** Every HTTP client comes from `IHttpClientFactory`, so that
   `src/QuotationCalculator.Web/Suite/OutboundGate.cs` refuses it when `ISOLATED_MODE=true`; never write `new
   HttpClient()`. Add a new outbound setting to the list in `Suite/SuiteSettings.cs`. The app sends no email.

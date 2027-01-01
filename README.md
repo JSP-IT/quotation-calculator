@@ -79,6 +79,9 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Costs from Expense Calculator**: import unit costs and hourly costs from a [file](docs/unit-cost-file.md) into a draft
   quotation. A preview shows each cost, how it was calculated and what it does to the selling price; add a new row or
   update one that you choose. Importing the same cost again never adds it twice by itself. Works without the suite.
+- **Drafts from AI Workflow Toolkit**: open a [file](docs/quotation-draft-file.md) with the work and the quantities, check and
+  correct it, choose the customer and make a draft quotation. The file has no prices: you fill them in, and the quotation
+  tells which are missing. AI Workflow Toolkit is not a part of Business Suite, and neither needs the other.
 - **Customers from other apps**: in Business Suite, fill in a new customer from Customer Management's customers and
   Contract Reminder's partners, compare a saved one with the current details there, and offer the customers to the other apps the same way.
 - **Contracts from accepted quotations**: in Business Suite, make a contract draft of an accepted quotation
@@ -186,6 +189,7 @@ to a running installation and remove again.
    margin update as you type; invalid values are highlighted with an explanation. In Business Suite,
    **Add from price list** adds rows from the price lists of Price List Builder. In a saved draft, **Import costs** reads
    the unit and hourly costs that you exported from Expense Calculator, and shows what they change before you confirm.
+   **Open a draft file** on the page of quotations starts a quotation from a draft that you saved in AI Workflow Toolkit.
 4. **Scenarios**: add scenarios to see how cost increases, price changes or a different discount would affect the
    total and the margin.
 5. **Save** and **download the PDF**, or **duplicate** the quotation as the basis for a new one. Update the status
@@ -206,7 +210,7 @@ internet. By default it runs as a server with its own user accounts.
 | Server | Supported | The only way it runs. Everyone who makes quotations shares the same customers and quotations. |
 | Local | Not supported | Quotations are never kept in the browser. On one's own computer it still runs as a server. |
 | Offline | Not supported | The editor needs a live connection to the server, which calculates the prices. |
-| Isolated | Supported | `ISOLATED_MODE=true`: no connection leaves the application. Single sign-on and the suite features are off; pricing, customers, the cost import from a file and the PDF work as usual. |
+| Isolated | Supported | `ISOLATED_MODE=true`: no connection leaves the application. Single sign-on and the suite features are off; pricing, customers, the imports of costs and drafts from a file and the PDF work as usual. |
 | Headless | Not supported | There is no command-line tool; a quotation is made in the browser. |
 | Suite-integrated | Supported | Single sign-on, the dashboard's views and bell, products from price lists, contract, project and invoice drafts, shared customers and expected income. |
 
@@ -290,6 +294,7 @@ Every integration is optional, and Quotation Calculator works fully without them
 | [Dashboard of the suite](https://github.com/JSP-IT/jsp-business-suite) | Summary, "Today", bell, example data, moving to another installation | Out: numbers, events and notifications of quotations, and an administrator's export. In: example data and an import | Single sign-on and `PUBLIC_URL` here |
 | Dashboard of the suite | [Bell and administrators' messages](#notifications-and-messages-in-the-suite) in the top bar | In: the number of unread notifications and the messages. Out: a dismissed message | Single sign-on and `SUITE_URL` here |
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | Unit costs and hourly costs for the rows of a draft quotation | In: a [file](docs/unit-cost-file.md) that a person exports there and imports here: the name, unit, cost, VAT and calculation of each cost. Out: nothing | None: no connection, no suite and no setting. A version of Expense Calculator that has *Unit costs* |
+| [AI Workflow Toolkit](https://github.com/JSP-IT/ai-workflow-toolkit), outside Business Suite | The start of a quotation: the work and the quantities | In: a [file](docs/quotation-draft-file.md) that a person saves there and opens here: the title, the customer's name, a description, a deadline and the rows, never prices. Out: nothing | None: no connection, no suite and no setting. A version of AI Workflow Toolkit that saves the file |
 | Customers, without any application | PDF in Finnish or English | Out: the quotation | None |
 
 The connections to Customer Management, Project Management and Invoicing follow the
@@ -307,6 +312,9 @@ The connections to Customer Management, Project Management and Invoicing follow 
   the insurance divided by the hours you can invoice. Export it, choose *Import costs* in the draft, and the row has the
   cost. The price comes from your own markup, and the row shows how the cost was calculated. When the costs change, import a
   new file: the row that has the cost is suggested for updating.
+- **From a customer's message to a quotation.** A bakery asks by email for a website. AI Workflow Toolkit makes a draft of the
+  work, and a person checks it there and saves the file. Open it here, correct the hours, leave out what was misunderstood
+  and choose the bakery. The quotation is a draft with the price 0 on every row, and it says so until you have priced them.
 - **What is coming in.** Cashflow Planner shows the quotations that wait for an answer and those accepted as expected
   income. A quotation that has become a contract is left out, so that it is not counted twice. A quotation with invoices
   stays: Invoicing tells Cashflow Planner how much of it the invoices cover.
@@ -396,6 +404,7 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 | --- | :---: | :---: |
 | View the dashboard, quotations and customers | ✓ | ✓ |
 | Create, edit, duplicate and delete quotations; download PDFs | ✓ | ✓ |
+| Import costs and make a quotation from a draft file | ✓ | ✓ |
 | Add rows from Price List Builder's price lists (with `SUITE_CATALOG_URL`) | ✓ | ✓ |
 | Make a contract draft of an accepted quotation in Contract Reminder (with `SUITE_CONTRACT_URL`) | ✓ | ✓ |
 | Make a project or an invoice draft of an accepted quotation (with `SUITE_PROJECT_DRAFT_URL`, `SUITE_INVOICE_DRAFT_URL`) | ✓ | ✓ |
@@ -727,7 +736,7 @@ package and feeds it to the apps of the new, empty installation.
   is changed then. A quotation's link to its contract in Contract Reminder (`contractLink`: `ref`, `url`, `linkedAt`)
   is exported and imported with it, and so are a customer's link to the record its details were copied from
   (`source`: `app`, `title`, `url`) and a row's price list product (`catalogItem`: `id`, `price`, `vatIncluded`) and
-  the source of an imported cost (`costSource`). So are the id of a customer's source (`source.id`), the billing address
+  the source of an imported cost (`costSource`) and the draft file that a quotation was made from (`draftSource`: `app`, `id`). So are the id of a customer's source (`source.id`), the billing address
   (`billingAddress`), the rows' own ids (`rowRef`) and the links to projects and invoices (`links`: `app`, `ref`, `title`, `url`,
   `linkedAt`, `rows`). `quoteNumbers` has the highest number given for each `prefix` and `year`, so that the numbering goes on
   after the imported quotations and never gives a deleted one's number again. A document of an earlier version, without

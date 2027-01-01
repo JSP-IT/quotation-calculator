@@ -94,14 +94,14 @@ public sealed class QuoteNumberTests : IAsyncLifetime
         await using (var db = await s.DbFactory.CreateDbContextAsync(Ct))
         {
             // As the earlier version left it: no table, a demo quotation, numbers of other forms and one of five digits.
-            var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync("TimesheetProjects", Ct);
             foreach (var (number, demo) in new[] { ("DEMO-Q-2026-0020", true), ("T2-2026-10001", false), ("By hand", false), ("2026-7", false), ("Q-2026-", false), ("Q-2026-9999999999", false) })
             {
                 db.Quotations.Add(new Quotation { Number = number, Title = number, IsDemo = demo, Language = "en", CurrencyCode = "EUR" });
             }
 
             await db.SaveChangesAsync(Ct);
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync("TimesheetProjects", Ct);
             await migrator.MigrateAsync(cancellationToken: Ct);
         }
 

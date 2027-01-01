@@ -97,10 +97,19 @@ else
         </div>
     }
 
+    @if (RowsWithoutPrice is > 0 and var unpriced)
+    {
+        <div class="alert alert-warning" data-unpriced>@L.Count("draftFile.unpriced", unpriced)</div>
+    }
+
     <div class="editor-grid">
         <div class="editor-main">
             <section class="card" aria-labelledby="details-heading">
                 <h2 id="details-heading">@L["quotes.details"]</h2>
+                @if (quote.SourceRef is not null)
+                {
+                    <p class="muted">@L["draftFile.madeFrom"]</p>
+                }
                 <div class="form-grid">
                     <div class="field span-2">
                         <label for="title">@L["field.Title"]</label>
@@ -561,6 +570,14 @@ else
     /// <summary>Costs are imported straight into the saved draft, so not while the page has changes that are not saved.</summary>
     private bool CostsShown => costsOpen && !dirty && quote is { Id: not 0, Status: QuoteStatus.Draft };
 
+    /// <summary>
+    /// The rows that still have no price in a quotation made from a draft file, which never has prices. Shown until the
+    /// quotation is saved as sent.
+    /// </summary>
+    private int RowsWithoutPrice => quote is { SourceRef: not null } && (quote.Status == QuoteStatus.Draft || dirty)
+        ? result?.Lines.Count(l => l.UnitPrice == 0m) ?? 0
+        : 0;
+
     private decimal? BaseProfit => scenarioResults.FirstOrDefault(r => r.IsBase)?.Result?.Profit;
 
     private IEnumerable<string> UnitSuggestions => quote?.Language == Localizer.Finnish
@@ -712,18 +729,9 @@ else
             return;
         }
 
-        var defaultRate = DefaultRate;
-        var fi = quote.Language == Localizer.Finnish;
-        quote.Lines.Add(new QuoteLine
-        {
-            SortOrder = quote.Lines.Count,
-            Kind = kind,
-            Quantity = 1m,
-            Unit = kind == LineKind.Labor ? "h" : fi ? "kpl" : "pcs",
-            Pricing = kind == LineKind.Labor ? PricingMethod.FixedPrice : PricingMethod.Markup,
-            PricingValue = kind == LineKind.Labor ? 0m : company?.DefaultMarkupPercent ?? 0m,
-            VatRatePercent = defaultRate?.RatePercent ?? 0m,
-        });
+        var line = QuoteService.NewLine(kind, quote.Language, company!, DefaultRate?.RatePercent ?? 0m);
+        line.SortOrder = quote.Lines.Count;
+        quote.Lines.Add(line);
         Changed();
     }
 

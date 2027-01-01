@@ -136,8 +136,7 @@ public sealed class CostImportService(IDbContextFactory<AppDbContext> dbFactory,
 
         var now = clock.GetUtcNow();
         var company = await settings.GetAsync(ct);
-        var rates = await settings.GetVatRatesAsync(activeOnly: true, ct);
-        var defaultRate = (rates.FirstOrDefault(r => r.IsDefault) ?? rates.FirstOrDefault())?.RatePercent ?? 0m;
+        var defaultRate = await settings.GetDefaultVatRateAsync(ct);
         var linked = quote.Lines.Select(l => l.CostSource?.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var choice in choices)
         {

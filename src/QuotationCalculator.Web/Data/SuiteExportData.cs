@@ -117,7 +117,14 @@ public sealed record ExportQuotation(
     List<ExportLine> Lines,
     List<ExportScenario> Scenarios,
     ExportContractLink? ContractLink = null,
-    List<ExportRecordLink>? Links = null);
+    List<ExportRecordLink>? Links = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExportDraftSource? DraftSource = null);
+
+/// <summary>
+/// The draft file that a quotation was made from: the app that made the file and the id of the draft. Only when there is
+/// one, so documents of earlier versions import as they are.
+/// </summary>
+public sealed record ExportDraftSource(string App, string Id);
 
 /// <summary>
 /// A project, an invoice or a Timesheet project made from a quotation in another app: the app's id, the record's id there,
@@ -239,7 +246,8 @@ public static class SuiteExportData
             q.ContractRef is { } contractRef && q.ContractUrl is { } contractUrl
                 ? new ExportContractLink(contractRef, contractUrl, q.ContractLinkedAt ?? q.UpdatedAt)
                 : null,
-            [.. links[q.Id].OrderBy(x => x.Id).Select(x => new ExportRecordLink(x.App, x.Ref, x.Title, x.Url, x.LinkedAt, x.Rows, x.Code, x.ProjectRef))]))
+            [.. links[q.Id].OrderBy(x => x.Id).Select(x => new ExportRecordLink(x.App, x.Ref, x.Title, x.Url, x.LinkedAt, x.Rows, x.Code, x.ProjectRef))],
+            q.SourceApp is { } sourceApp && q.SourceRef is { } sourceRef ? new ExportDraftSource(sourceApp, sourceRef) : null))
             .ToList();
 
         var numbers = (await db.QuoteNumbers.AsNoTracking().ToListAsync(ct)).OrderBy(n => n.Prefix, StringComparer.Ordinal).ThenBy(n => n.Year)
@@ -454,6 +462,8 @@ public static class SuiteExportData
                 CreatedAt = q.CreatedAt,
                 UpdatedAt = q.UpdatedAt,
                 StatusChangedAt = q.StatusChangedAt,
+                SourceApp = q.DraftSource?.App,
+                SourceRef = q.DraftSource?.Id,
                 Lines = [.. q.Lines.Select(l => new QuoteLine
                 {
                     Id = l.Id,

@@ -186,6 +186,13 @@ public sealed partial class SettingsService(IDbContextFactory<AppDbContext> dbFa
         return [.. rates.OrderBy(v => v.SortOrder).ThenByDescending(v => v.RatePercent)];
     }
 
+    /// <summary>The VAT rate of a new row: the default rate, otherwise the first active one, or 0 when there is none.</summary>
+    public async Task<decimal> GetDefaultVatRateAsync(CancellationToken ct = default)
+    {
+        var rates = await GetVatRatesAsync(activeOnly: true, ct);
+        return (rates.FirstOrDefault(r => r.IsDefault) ?? rates.FirstOrDefault())?.RatePercent ?? 0m;
+    }
+
     public async Task<ServiceResult<VatRate>> SaveVatRateAsync(VatRate input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);

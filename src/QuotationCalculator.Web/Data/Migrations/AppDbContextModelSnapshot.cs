@@ -348,6 +348,14 @@ namespace QuotationCalculator.Web.Data.Migrations
                     b.Property<decimal>("Profit")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SourceApp")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceRef")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
@@ -380,6 +388,8 @@ namespace QuotationCalculator.Web.Data.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("SourceRef");
 
                     b.HasIndex("Status");
 

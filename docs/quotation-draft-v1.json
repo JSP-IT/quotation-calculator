@@ -1,0 +1,16 @@
+{
+  "format": "business-suite/quotation-draft",
+  "version": 1,
+  "source": "ai-workflow-toolkit",
+  "exportedAt": "2027-01-15T09:30:00Z",
+  "id": "01a2d2ae-24a3-7e3a-a608-aedf9b08b2d3",
+  "title": "Website with online orders",
+  "customer": "Green Valley Bakery",
+  "description": "A new website with online orders for the bakery.\nThe orders go to the bakery's own email.",
+  "deadline": "2027-02-26",
+  "rows": [
+    { "description": "Design and building of the website", "kind": "hour", "quantity": "40", "unit": "h" },
+    { "description": "Logo on the front page", "kind": "unit", "quantity": "1", "unit": "pcs" },
+    { "description": "Training for the staff", "kind": "hour", "quantity": "2.5", "unit": "h" }
+  ]
+}

@@ -1,0 +1,261 @@
+@*
+    "Open a draft file": reads a draft of a quotation (docs/quotation-draft-file.md), shows it for checking and correcting
+    and, when the person presses the button, has QuotationDraftService make a draft quotation. Nothing is saved before that.
+*@
+@page "/quotes/from-file"
+@attribute [Authorize]
+@inject QuotationDraftService Drafts
+@inject CustomerService Customers
+@inject NavigationManager Navigation
+
+<PageTitle>@L["draftFile.title"] · @L["app.name"]</PageTitle>
+
+<div class="page-header">
+    <div>
+        <a class="breadcrumb" href="quotes">← @L["nav.quotes"]</a>
+        <h1>@L["draftFile.title"]</h1>
+    </div>
+</div>
+
+<section class="card" aria-label="@L["draftFile.choose"]">
+    <p class="muted">@L["draftFile.intro"]</p>
+    <div class="field">
+        <label for="draft-file">@L["draftFile.choose"]</label>
+        <InputFile id="draft-file" OnChange="ReadAsync" accept="application/json,.json" aria-describedby="draft-file-error" />
+        <span id="draft-file-error" class="field-error" role="alert">@fileError</span>
+    </div>
+</section>
+
+@if (file is not null)
+{
+    <div class="draft-preview" @key="file">
+        <p role="status">@L.Count("draftFile.summary", rows.Count, Formatter.Date(DateOnly.FromDateTime(file.ExportedAt.LocalDateTime)))</p>
+        @if (earlier.Count > 0)
+        {
+            <div class="alert alert-warning" role="alert">
+                <p>@L["draftFile.earlier"]</p>
+                <ul>
+                    @foreach (var q in earlier)
+                    {
+                        <li><a href="quotes/@q.Id">@q.Number</a> @q.Title</li>
+                    }
+                </ul>
+                <label class="checkbox"><input id="draft-another" type="checkbox" @bind="another" /> <span>@L["draftFile.another"]</span></label>
+            </div>
+        }
+        <div class="alert alert-warning">@L["draftFile.noPrices"]</div>
+
+        <section class="card" aria-labelledby="draft-details">
+            <h2 id="draft-details">@L["quotes.details"]</h2>
+            <div class="form-grid">
+                <div class="field span-2">
+                    <label for="draft-title">@L["field.Title"]</label>
+                    <input id="draft-title" @bind="title" maxlength="@QuotationDraftFile.MaxTitle" aria-invalid="@Invalid("Title")" aria-describedby="draft-title-error draft-title-help" />
+                    <FieldMessage Errors="errors" Field="Title" Id="draft-title-error" />
+                    <span class="help" id="draft-title-help">@L["draftFile.titleHelp"]</span>
+                </div>
+                <div class="field span-2">
+                    <label for="draft-customer">@L["field.Customer"]</label>
+                    <select id="draft-customer" @ref="customerSelect" @bind="customerId" aria-describedby="draft-customer-help">
+                        <option value="">@L["quotes.noCustomer"]</option>
+                        @foreach (var c in customers)
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    </select>
+                    <span class="help" id="draft-customer-help">
+                        @if (!string.IsNullOrWhiteSpace(file.Customer))
+                        {
+                            <strong>@L["draftFile.customerInFile", file.Customer]</strong>@(" ")
+                        }
+                        @L["draftFile.customerHelp"]
+                    </span>
+                    @if (customerId is null && SameName is { } same)
+                    {
+                        <div><button type="button" class="button small" @onclick="() => ChooseAsync(same.Id)">@L["draftFile.useCustomer", same.Name]</button></div>
+                    }
+                </div>
+                <div class="field span-2">
+                    <label for="draft-intro">@L["field.Introduction"]</label>
+                    <textarea id="draft-intro" rows="5" @bind="introduction" maxlength="4000" aria-invalid="@Invalid("Introduction")" aria-describedby="draft-intro-help"></textarea>
+                    <span class="help" id="draft-intro-help">@L["draftFile.titleHelp"]</span>
+                </div>
+                <div class="field span-2">
+                    <label for="draft-notes">@L["field.InternalNotes"]</label>
+                    <textarea id="draft-notes" rows="5" @bind="notes" maxlength="4000" aria-invalid="@Invalid("InternalNotes")" aria-describedby="draft-notes-help"></textarea>
+                    <span class="help" id="draft-notes-help">@L["quotes.internalNotesHelp"]</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="draft-rows">
+            <h2 id="draft-rows">@L["quotes.rows"]</h2>
+            <ol class="line-list">
+                @for (var i = 0; i < rows.Count; i++)
+                {
+                    var number = i + 1;
+                    var row = rows[i];
+                    var p = $"d{i}";
+                    <li class="line-item @(row.Included ? null : "left-out")" @key="row" aria-label="@L["quotes.rowLabel", number]">
+                        <label class="checkbox"><input id="@p-include" type="checkbox" @bind="row.Included" @bind:after="ForgetErrors" /> <span>@L["draftFile.include", number]</span></label>
+                        <div class="draft-fields">
+                            <div class="field kind">
+                                <label for="@p-kind">@L["field.Kind"]</label>
+                                <select id="@p-kind" @bind="row.Kind" disabled="@(!row.Included)">
+                                    @foreach (var k in Enum.GetValues<LineKind>())
+                                    {
+                                        <option value="@k">@L["kind." + k]</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="field description">
+                                <label for="@p-desc">@L["field.Description"]</label>
+                                <input id="@p-desc" @bind="row.Description" maxlength="500" disabled="@(!row.Included)" aria-invalid="@Invalid(row, "Description")" />
+                            </div>
+                            <div class="field">
+                                <label for="@p-qty">@L["field.Quantity"]</label>
+                                @if (row.Included)
+                                {
+                                    <NumberInput Id="@($"{p}-qty")" @bind-Value="row.Quantity" Invalid="@(Invalid(row, "Quantity") is not null)" />
+                                }
+                                else
+                                {
+                                    <input id="@p-qty" value="@NumberInput.Display(row.Quantity)" class="num-input" disabled />
+                                }
+                            </div>
+                            <div class="field">
+                                <label for="@p-unit">@L["field.Unit"]</label>
+                                <input id="@p-unit" @bind="row.Unit" maxlength="20" disabled="@(!row.Included)" />
+                            </div>
+                        </div>
+                        @foreach (var e in RowErrors(row))
+                        {
+                            <p class="field-error">@Messages.Describe(L, new FieldError(e.Field[(e.Field.IndexOf('.') + 1)..], e.Code))</p>
+                        }
+                    </li>
+                }
+            </ol>
+            <ErrorList Errors="OtherErrors" />
+            <div class="button-row">
+                <button type="button" class="button primary" @onclick="MakeAsync" disabled="@(saving || Included.Count == 0 || (earlier.Count > 0 && !another))">@L.Count("draftFile.confirm", Included.Count)</button>
+                <a class="button" href="quotes">@L["action.cancel"]</a>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private sealed class Row(QuotationDraftRow row)
+    {
+        public bool Included { get; set; } = true;
+        public LineKind Kind { get; set; } = row.LineKind;
+        public string Description { get; set; } = row.Description;
+        public decimal Quantity { get; set; } = row.Amount;
+        public string Unit { get; set; } = row.Unit;
+    }
+
+    private QuotationDraftFile? file;
+    private string? fileError;
+    private List<CustomerSummary> customers = [];
+    private List<MadeQuotation> earlier = [];
+    private List<Row> rows = [];
+    private string title = string.Empty;
+    private int? customerId;
+    private string introduction = string.Empty;
+    private string notes = string.Empty;
+    private ElementReference customerSelect;
+    private bool another;
+    private bool saving;
+    private IReadOnlyList<FieldError> errors = [];
+
+    private List<Row> Included => [.. rows.Where(r => r.Included)];
+
+    /// <summary>The one customer with exactly the name of the file. It is offered, never chosen by itself.</summary>
+    private CustomerSummary? SameName =>
+        customers.Where(c => string.Equals(c.Name.Trim(), file!.Customer.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList() is [var only] ? only : null;
+
+    private async Task ReadAsync(InputFileChangeEventArgs e)
+    {
+        file = null;
+        ForgetErrors();
+        another = false;
+        var (read, problem, place) = QuotationDraftFile.Read(await JsonFile.BytesAsync(e.File));
+        fileError = problem is null ? null : L[problem, place];
+        if (read is null)
+        {
+            return;
+        }
+
+        customers = await Customers.ListAsync();
+        earlier = await Drafts.EarlierAsync(read);
+        rows = [.. read.Rows.Select(r => new Row(r))];
+        title = read.Title;
+        customerId = null;
+        introduction = read.Description.ReplaceLineEndings("\n");
+        notes = Notes(read);
+        file = read;
+    }
+
+    /// <summary>The button goes away when the customer has been chosen, so the focus moves to the list.</summary>
+    private async Task ChooseAsync(int id)
+    {
+        customerId = id;
+        await customerSelect.FocusAsync();
+    }
+
+    /// <summary>What the quotation has no field for goes to the internal notes, which are never printed.</summary>
+    private string Notes(QuotationDraftFile draft)
+    {
+        List<string> lines = [L["draftFile.notes.source"]];
+        if (!string.IsNullOrWhiteSpace(draft.Customer))
+        {
+            lines.Add(L["draftFile.notes.customer", draft.Customer]);
+        }
+
+        if (draft.Deadline is { } deadline)
+        {
+            lines.Add(L["draftFile.notes.deadline", Formatter.Date(deadline)]);
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    // The errors number the rows that were sent, so they no longer fit after a row is left out or taken back.
+    private void ForgetErrors() => errors = [];
+
+    private IEnumerable<FieldError> RowErrors(Row row) =>
+        row.Included ? errors.Where(e => e.Field.StartsWith($"Lines[{Included.IndexOf(row)}].", StringComparison.Ordinal)) : [];
+
+    private List<FieldError> OtherErrors => [.. errors.Where(e => !e.Field.StartsWith("Lines[", StringComparison.Ordinal) && e.Field != "Title")];
+
+    private string? Invalid(string field) => errors.Any(e => e.Field == field) ? "true" : null;
+
+    private string? Invalid(Row row, string field) => RowErrors(row).Any(e => e.Field.EndsWith("." + field, StringComparison.Ordinal)) ? "true" : null;
+
+    private async Task MakeAsync()
+    {
+        if (saving || file is null)
+        {
+            return;
+        }
+
+        saving = true;
+        var user = (await AuthState).User;
+        var choices = new DraftChoices(title, customerId, introduction, notes,
+            [.. Included.Select(r => new DraftRowChoice(r.Kind, r.Description, r.Quantity, r.Unit))], another);
+        var made = await Drafts.CreateAsync(file, choices, user.UserId());
+        saving = false;
+        errors = made.Errors;
+        if (made.Succeeded)
+        {
+            Navigation.NavigateTo($"quotes/{made.Value}");
+        }
+        else if (errors.Any(e => e.Code == ErrorCodes.DraftAlreadyUsed))
+        {
+            // Somebody else was faster: show what was made.
+            earlier = await Drafts.EarlierAsync(file);
+        }
+    }
+}

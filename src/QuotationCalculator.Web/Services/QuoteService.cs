@@ -158,6 +158,21 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         };
     }
 
+    /// <summary>A new row with the company's defaults: no cost, the default markup (labour: a fixed price) and quantity 1.</summary>
+    public static QuoteLine NewLine(LineKind kind, string language, CompanySettings company, decimal defaultVatRate)
+    {
+        ArgumentNullException.ThrowIfNull(company);
+        return new QuoteLine
+        {
+            Kind = kind,
+            Quantity = 1m,
+            Unit = kind == LineKind.Labor ? "h" : language == Localizer.Finnish ? "kpl" : "pcs",
+            Pricing = kind == LineKind.Labor ? PricingMethod.FixedPrice : PricingMethod.Markup,
+            PricingValue = kind == LineKind.Labor ? 0m : company.DefaultMarkupPercent,
+            VatRatePercent = defaultVatRate,
+        };
+    }
+
     public static IReadOnlyList<FieldError> Validate(Quotation q)
     {
         ArgumentNullException.ThrowIfNull(q);
@@ -179,6 +194,12 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         if (!Localizer.IsSupported(q.Language))
         {
             errors.Add(new(nameof(q.Language), ErrorCodes.OutOfRange));
+        }
+
+        // The draft that the quotation was made from: both parts, or none.
+        if ((q.SourceApp is not null || q.SourceRef is not null) && !QuotationDraftFile.ValidSource(q.SourceApp, q.SourceRef))
+        {
+            errors.Add(new(nameof(q.SourceRef), ErrorCodes.OutOfRange));
         }
 
         for (var i = 0; i < q.Lines.Count; i++)
@@ -213,7 +234,11 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
     }
 
     /// <summary>Saves a new or existing quotation. Returns the id; reload the quotation to continue editing.</summary>
-    public async Task<ServiceResult<int>> SaveAsync(Quotation input, int? userId, CancellationToken ct = default)
+    public Task<ServiceResult<int>> SaveAsync(Quotation input, int? userId, CancellationToken ct = default) =>
+        SaveAsync(input, userId, oncePerSource: false, ct);
+
+    /// <param name="oncePerSource">Refuse a new quotation when another one has been made from the same draft file.</param>
+    public async Task<ServiceResult<int>> SaveAsync(Quotation input, int? userId, bool oncePerSource, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         var errors = Validate(input).ToList();
@@ -233,7 +258,7 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         Quotation quote;
         if (input.Id == 0)
         {
-            quote = new Quotation { CreatedAt = now, CreatedById = userId };
+            quote = new Quotation { CreatedAt = now, CreatedById = userId, SourceApp = input.SourceApp, SourceRef = input.SourceRef };
             db.Quotations.Add(quote);
         }
         else
@@ -310,8 +335,9 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         quote.UpdatedAt = now;
         quote.ConcurrencyStamp = Guid.NewGuid().ToString("N");
 
-        await SaveWithNumberAsync(db, quote, ct);
-        return ServiceResult<int>.Success(quote.Id);
+        return await SaveWithNumberAsync(db, quote, oncePerSource, ct)
+            ? ServiceResult<int>.Success(quote.Id)
+            : ServiceResult<int>.Fail(string.Empty, ErrorCodes.DraftAlreadyUsed);
     }
 
     /// <summary>Copies a quotation as a new draft dated today, with a new number.</summary>
@@ -349,20 +375,29 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         return true;
     }
 
-    /// <summary>Saves, and gives a new quotation the next number of the year (PREFIX-YYYY-NNNN) in the same transaction.</summary>
-    private async Task SaveWithNumberAsync(AppDbContext db, Quotation quote, CancellationToken ct)
+    /// <summary>
+    /// Saves, and gives a new quotation the next number of the year (PREFIX-YYYY-NNNN) in the same transaction. Returns
+    /// false, with nothing saved, when <paramref name="oncePerSource"/> is set and another quotation has the same source.
+    /// </summary>
+    private async Task<bool> SaveWithNumberAsync(AppDbContext db, Quotation quote, bool oncePerSource, CancellationToken ct)
     {
         if (quote.Id != 0 || quote.Number.Length > 0)
         {
             await db.SaveChangesAsync(ct);
-            return;
+            return true;
         }
 
         var prefix = (await settings.GetAsync(ct)).QuoteNumberPrefix;
         // SQLite's write lock is taken here, before the numbers are read: a save at the same moment waits for its turn.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (oncePerSource && await db.Quotations.AnyAsync(q => q.SourceApp == quote.SourceApp && q.SourceRef == quote.SourceRef, ct))
+        {
+            return false;
+        }
+
         quote.Number = await QuoteNumbers.NextAsync(db, prefix, quote.IssueDate.Year, ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        return true;
     }
 }

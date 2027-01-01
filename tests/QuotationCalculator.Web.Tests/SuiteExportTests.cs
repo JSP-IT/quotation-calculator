@@ -206,6 +206,8 @@ public sealed class SuiteExportTests
         await db.SaveChangesAsync(Ct);
         await Save("Draft without a customer", null, QuoteStatus.Draft, anna.Id, q =>
         {
+            // Made from a draft file of AI Workflow Toolkit.
+            (q.SourceApp, q.SourceRef) = ("ai-workflow-toolkit", "01a2d2ae-24a3-7e3a-a608-aedf9b08b2d3");
             // A cost imported from Expense Calculator remembers its source.
             var file = UnitCostFileTests.Read(UnitCostFileTests.Example());
             q.Lines[1].CostSource = file.ToSource(file.Costs[0], removeVat: false, new DateTimeOffset(2026, 12, 30, 10, 0, 0, TimeSpan.Zero));
@@ -301,6 +303,8 @@ public sealed class SuiteExportTests
             ((string)contractLink["ref"]!, (string)contractLink["url"]!, (string)contractLink["linkedAt"]!));
         Assert.Null(quotations[0]!["contractLink"]);
         Assert.Empty(quotations[0]!["links"]!.AsArray());
+        Assert.Equal("""{"app":"ai-workflow-toolkit","id":"01a2d2ae-24a3-7e3a-a608-aedf9b08b2d3"}""", quotations[2]!["draftSource"]!.ToJsonString());
+        Assert.False(quotations[0]!.AsObject().ContainsKey("draftSource"));
         var links = quotations[1]!["links"]!.AsArray();
         Assert.Equal("""{"app":"project-management","ref":"project:5","title":"Floor renewal","url":"https://projects.old.example/projects/5","linkedAt":"2026-12-11T08:00:00\u002B00:00","rows":[],"code":"P-2026-005"}""", links[0]!.ToJsonString());
         Assert.Equal(["app", "ref", "title", "url", "linkedAt", "rows"], links[1]!.AsObject().Select(p => p.Key));
@@ -489,6 +493,8 @@ public sealed class SuiteExportTests
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![0]!["code"] = new string('x', 31), "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![2]!["projectRef"] = "project 5", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"] = new JsonArray([.. Enumerable.Range(0, 201).Select(_ => d["data"]!["quotations"]![1]!["links"]![0]!.DeepClone())]), "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![2]!["draftSource"]!["id"] = "a b", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![2]!["draftSource"]!["app"] = "someone-else", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![0]!["rowRef"] = "a b", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![0]!["rowRef"] = (string)d["data"]!["quotations"]![1]!["lines"]![1]!["rowRef"]!, "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![2]!["catalogItem"]!["id"] = "list 8", "invalid_document");
@@ -620,6 +626,7 @@ public sealed class SuiteExportTests
         foreach (var quote in old["data"]!["quotations"]!.AsArray())
         {
             quote!.AsObject().Remove("links");
+            quote.AsObject().Remove("draftSource");
             foreach (var line in quote["lines"]!.AsArray())
             {
                 line!.AsObject().Remove("rowRef");

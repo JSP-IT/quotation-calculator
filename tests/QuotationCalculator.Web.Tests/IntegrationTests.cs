@@ -234,6 +234,7 @@ public sealed class IntegrationTests(AppFactoryFixture fixture) : IClassFixture<
     [Theory]
     [InlineData("/")]
     [InlineData("/quotes")]
+    [InlineData("/quotes/from-file")]
     [InlineData("/quotes/1/pdf")]
     [InlineData("/branding/logo")]
     [InlineData("/settings")]
@@ -291,7 +292,7 @@ public sealed class IntegrationTests(AppFactoryFixture fixture) : IClassFixture<
     public async Task Signed_in_users_can_open_the_pages_and_download_pdfs()
     {
         var client = await SignedInAsync();
-        foreach (var path in new[] { "/", "/quotes", "/quotes/new", "/quotes/1", "/customers", "/settings", "/users", "/account" })
+        foreach (var path in new[] { "/", "/quotes", "/quotes/new", "/quotes/from-file", "/quotes/1", "/customers", "/settings", "/users", "/account" })
         {
             var page = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
             Assert.True(page.StatusCode == HttpStatusCode.OK, $"{path}: {page.StatusCode}");

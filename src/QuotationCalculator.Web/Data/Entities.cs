@@ -191,6 +191,15 @@ public sealed class Quotation
     /// <summary>When the contract draft was made.</summary>
     public DateTimeOffset? ContractLinkedAt { get; set; }
 
+    /// <summary>
+    /// The application whose draft file (docs/quotation-draft-file.md) the quotation was made from, such as
+    /// "ai-workflow-toolkit", or null for a quotation made here.
+    /// </summary>
+    public string? SourceApp { get; set; }
+
+    /// <summary>The id of that draft, by which the same file is recognised when it is opened again, or null.</summary>
+    public string? SourceRef { get; set; }
+
     /// <summary>Example data of the Business Suite demo, removed with it.</summary>
     public bool IsDemo { get; set; }
     public string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString("N");

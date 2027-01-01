@@ -51,6 +51,8 @@ public static class ErrorCodes
     public const string AlreadyImported = "already_imported";
     public const string VatNotChosen = "vat_not_chosen";
     public const string VatRateUnknown = "vat_rate_unknown";
+    public const string NoRows = "no_rows";
+    public const string DraftAlreadyUsed = "draft_already_used";
 }
 
 internal static class Check

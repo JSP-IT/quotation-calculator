@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 using QuotationCalculator.Core.Pricing;
 using QuotationCalculator.Web.Data;
 
@@ -36,56 +34,14 @@ public sealed record UnitCostFile(string Format, int FormatVersion, DateTimeOffs
 {
     public const string FormatName = "expense-calculator-unit-costs";
     public const int Version = 1;
-    public const int MaxBytes = 1024 * 1024;
+    public const int MaxBytes = JsonFile.MaxBytes;
     public const int MaxCosts = 100;
     private const string Method = "monthlyCostPerUnit";
 
-    private static readonly JsonSerializerOptions Json = new(SuiteExportData.Json) { AllowDuplicateProperties = false, MaxDepth = 8 };
-
     /// <summary>Reads and checks a file. A problem is a message key with the place in the file as its argument.</summary>
-    public static (UnitCostFile? File, string? Problem, string? Place) Read(ReadOnlyMemory<byte> bytes)
-    {
-        if (bytes.Length > MaxBytes)
-        {
-            return (null, "costs.file.tooLarge", null);
-        }
-
-        if (bytes.Span.StartsWith(Encoding.UTF8.Preamble))
-        {
-            bytes = bytes[Encoding.UTF8.Preamble.Length..];
-        }
-
-        try
-        {
-            // The format and version first, so that another file gets a reason that a person can act on.
-            using (var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = Json.MaxDepth }))
-            {
-                if (document.RootElement.ValueKind != JsonValueKind.Object
-                    || !document.RootElement.TryGetProperty("format", out var format) || format.ValueKind != JsonValueKind.String || format.GetString() != FormatName)
-                {
-                    return (null, "costs.file.otherFormat", null);
-                }
-
-                if (!document.RootElement.TryGetProperty("formatVersion", out var version) || version.ValueKind != JsonValueKind.Number
-                    || !version.TryGetInt32(out var number) || number != Version)
-                {
-                    return (null, "costs.file.otherVersion", null);
-                }
-            }
-
-            var file = JsonSerializer.Deserialize<UnitCostFile>(bytes.Span, Json)!;
-            return file.InvalidPlace() is { } place ? (null, "costs.file.invalid", place) : (file, null, null);
-        }
-        catch (JsonException e)
-        {
-            return string.IsNullOrEmpty(e.Path) || e.Path == "$" ? (null, "costs.file.notJson", null) : (null, "costs.file.invalid", Shorten(e.Path));
-        }
-        catch (InvalidOperationException)
-        {
-            // Text that is not valid UTF-16, such as half of a surrogate pair.
-            return (null, "costs.file.notJson", null);
-        }
-    }
+    /// <param name="bytes">The file, or null for one that is too large.</param>
+    public static (UnitCostFile? File, string? Problem, string? Place) Read(ReadOnlyMemory<byte>? bytes) =>
+        JsonFile.Read<UnitCostFile>(bytes, FormatName, "formatVersion", Version, "costs.file", file => file.InvalidPlace());
 
     /// <summary>The first place that breaks the limits of the format, such as "costs[2].unitCost", or null.</summary>
     private string? InvalidPlace()
@@ -168,6 +124,4 @@ public sealed record UnitCostFile(string Format, int FormatVersion, DateTimeOffs
             cost.Tax.VatIncluded, cost.Tax.VatRatePercent, cost.Calculation.MonthlyCost, cost.Calculation.UnitsPerMonth,
             cost.Calculation.ExpectedMonthlyRevenue, cost.Calculation.Expenses, ExportedAt, now);
     }
-
-    private static string Shorten(string path) => path.Length <= 100 ? path.TrimStart('$', '.') : path[..100].TrimStart('$', '.') + "…";
 }
