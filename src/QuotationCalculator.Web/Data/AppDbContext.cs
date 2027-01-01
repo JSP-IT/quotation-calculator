@@ -77,6 +77,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(l => l.Ref).HasMaxLength(80);
             e.Property(l => l.Title).HasMaxLength(200);
             e.Property(l => l.Url).HasMaxLength(500);
+            e.Property(l => l.Code).HasMaxLength(30);
+            e.Property(l => l.ProjectRef).HasMaxLength(80);
         });
 
         modelBuilder.Entity<EndedSession>(e =>

@@ -33,8 +33,8 @@ could be triggered on purpose, and denial of service through a single request.
   PKCE, `state` and `nonce`, and ID tokens are checked for their signature, issuer, audience, expiry and nonce; the
   suite summary endpoint accepts only signed access tokens whose audience includes the application's client.
 - **Calls to other suite apps:** with `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL`, `SUITE_PROJECT_DRAFT_URL`,
-  `SUITE_INVOICE_DRAFT_URL` or `SUITE_DIRECTORY_URL` set, the server calls Price List Builder, Contract Reminder, Project
-  Management, Invoicing or the directory apps with the signed-in person's own access
+  `SUITE_TIME_PROJECT_URL`, `SUITE_INVOICE_DRAFT_URL` or `SUITE_DIRECTORY_URL` set, the server calls Price List Builder,
+  Contract Reminder, Project Management, Timesheet, Invoicing or the directory apps with the signed-in person's own access
   token, and with `SUITE_URL` and single sign-on it asks the suite dashboard for the suite bar the same way
   (`SUITE_INTERNAL_URL`, or `SUITE_URL`; 3-second limit, answers kept for a minute per session, a dismissal only
   from the application's own page: its interactive connection, or a post with the anti-forgery token). The access and refresh tokens are kept in the server's memory only, tied to the

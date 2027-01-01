@@ -190,12 +190,18 @@ public sealed class SuiteExportTests
         db.QuoteLinks.Add(new QuoteLink
         {
             QuotationId = accepted, App = "project-management", Ref = "project:5", Title = "Floor renewal", Url = "https://projects.old.example/projects/5",
-            LinkedAt = new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero),
+            LinkedAt = new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero), Code = "P-2026-005",
         });
         db.QuoteLinks.Add(new QuoteLink
         {
             QuotationId = accepted, App = "invoicing", Ref = "invoice:31", Title = "Floor renewal", Url = "https://invoices.old.example/invoices/31",
             LinkedAt = new DateTimeOffset(2026, 12, 12, 8, 0, 0, TimeSpan.Zero), Rows = [row],
+        });
+        // The project was opened in Timesheet later.
+        db.QuoteLinks.Add(new QuoteLink
+        {
+            QuotationId = accepted, App = "timesheet", Ref = "timesheet-project:8", Title = "Floor renewal", Url = "https://timesheet.old.example/projects/8",
+            LinkedAt = new DateTimeOffset(2026, 12, 13, 8, 0, 0, TimeSpan.Zero), ProjectRef = "project:5",
         });
         await db.SaveChangesAsync(Ct);
         await Save("Draft without a customer", null, QuoteStatus.Draft, anna.Id, q =>
@@ -296,7 +302,9 @@ public sealed class SuiteExportTests
         Assert.Null(quotations[0]!["contractLink"]);
         Assert.Empty(quotations[0]!["links"]!.AsArray());
         var links = quotations[1]!["links"]!.AsArray();
-        Assert.Equal("""{"app":"project-management","ref":"project:5","title":"Floor renewal","url":"https://projects.old.example/projects/5","linkedAt":"2026-12-11T08:00:00\u002B00:00","rows":[]}""", links[0]!.ToJsonString());
+        Assert.Equal("""{"app":"project-management","ref":"project:5","title":"Floor renewal","url":"https://projects.old.example/projects/5","linkedAt":"2026-12-11T08:00:00\u002B00:00","rows":[],"code":"P-2026-005"}""", links[0]!.ToJsonString());
+        Assert.Equal(["app", "ref", "title", "url", "linkedAt", "rows"], links[1]!.AsObject().Select(p => p.Key));
+        Assert.Equal("""{"app":"timesheet","ref":"timesheet-project:8","title":"Floor renewal","url":"https://timesheet.old.example/projects/8","linkedAt":"2026-12-13T08:00:00\u002B00:00","rows":[],"projectRef":"project:5"}""", links[2]!.ToJsonString());
         Assert.Equal((string)quotations[1]!["lines"]![0]!["rowRef"]!, (string)links[1]!["rows"]![0]!);
         Assert.Null(quotations[1]!["lines"]![0]!["catalogItem"]);
         var catalogItem = quotations[1]!["lines"]![2]!["catalogItem"]!;
@@ -473,6 +481,8 @@ public sealed class SuiteExportTests
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![0]!["app"] = "Project Management", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![0]!["title"] = "", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![1]!["rows"] = new JsonArray("row 1"), "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![0]!["code"] = new string('x', 31), "invalid_document");
+        await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"]![2]!["projectRef"] = "project 5", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["links"] = new JsonArray([.. Enumerable.Range(0, 201).Select(_ => d["data"]!["quotations"]![1]!["links"]![0]!.DeepClone())]), "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![0]!["rowRef"] = "a b", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["lines"]![0]!["rowRef"] = (string)d["data"]!["quotations"]![1]!["lines"]![1]!["rowRef"]!, "invalid_document");
@@ -500,14 +510,33 @@ public sealed class SuiteExportTests
             new JsonObject { ["from"] = "https://contracts.old.example/contracts", ["to"] = "https://contracts.new.example/c" },
             new JsonObject { ["from"] = "https://customers.old.example", ["to"] = "https://customers.new.example" },
             new JsonObject { ["from"] = "https://invoices.old.example", ["to"] = "https://invoices.new.example" },
+            new JsonObject { ["from"] = "https://timesheet.old.example", ["to"] = "https://timesheet.new.example" },
         ]);
         Assert.Equal(HttpStatusCode.OK, rewritten.StatusCode);
         var expected = WithoutExportedAt(exported);
         expected["data"]!["quotations"]![1]!["contractLink"]!["url"] = "https://contracts.new.example/c/12";
         expected["data"]!["quotations"]![1]!["links"]![1]!["url"] = "https://invoices.new.example/invoices/31";
+        expected["data"]!["quotations"]![1]!["links"]![2]!["url"] = "https://timesheet.new.example/projects/8";
         expected["data"]!["customers"]![0]!["source"]!["url"] = "https://customers.new.example/customers/12";
         expected["data"]!["customers"]![1]!["source"]!["url"] = "https://contracts.new.example/cr/partners/3";
         Assert.Equal(expected.ToJsonString(), WithoutExportedAt(await target.ExportAsync()).ToJsonString());
+    }
+
+    [Fact]
+    public async Task The_links_of_an_earlier_version_have_no_code_and_no_project()
+    {
+        using var provider = new FakeOidcProvider();
+        await using var source = new SuiteApp(provider);
+        await FillAsync(source);
+        var old = JsonNode.Parse(await source.ExportAsync())!;
+        var links = old["data"]!["quotations"]![1]!["links"]!.AsArray();
+        links.RemoveAt(2);
+        links[0]!.AsObject().Remove("code");
+
+        await using var target = new SuiteApp(provider);
+        Assert.Equal(HttpStatusCode.OK, (await target.ImportAsync(old)).StatusCode);
+        await using var db = target.Db();
+        Assert.Equal([("project-management", null, null), ("invoicing", null, null)], (await db.QuoteLinks.OrderBy(l => l.Id).ToListAsync(Ct)).Select(l => (l.App, l.Code, l.ProjectRef)));
     }
 
     [Fact]

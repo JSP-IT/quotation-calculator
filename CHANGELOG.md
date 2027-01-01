@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Open a made project in Timesheet too.** With `SUITE_TIME_PROJECT_URL`, the form for making a project has a choice that opens the
+  project also in Timesheet, so that hours can be recorded at once. It needs the rights of an administrator there. If it does not
+  succeed, the project is still made and linked, and it can be opened later from its row. The links are in the export and
+  the import, and documents of earlier versions import as before.
+
 ## [0.13.0] - 2027-01-01
 
 ### Added

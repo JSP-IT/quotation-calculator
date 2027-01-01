@@ -120,10 +120,13 @@ public sealed record ExportQuotation(
     List<ExportRecordLink>? Links = null);
 
 /// <summary>
-/// A project or an invoice made from a quotation in another app: the app's id, the record's id there, its name and
-/// address, when it was made and which rows were sent. Optional, so documents of earlier versions import as they are.
+/// A project, an invoice or a Timesheet project made from a quotation in another app: the app's id, the record's id there,
+/// its name and address, when it was made, which rows were sent, a project's code and, for Timesheet, the project in
+/// Project Management that it was opened of. Optional, so documents of earlier versions import as they are.
 /// </summary>
-public sealed record ExportRecordLink(string App, string Ref, string Title, string Url, DateTimeOffset LinkedAt, List<string>? Rows = null);
+public sealed record ExportRecordLink(string App, string Ref, string Title, string Url, DateTimeOffset LinkedAt, List<string>? Rows = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Code = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProjectRef = null);
 
 /// <summary>
 /// The contract draft made from a quotation in Contract Reminder: its id there, its address and when it was made.
@@ -229,7 +232,7 @@ public static class SuiteExportData
             q.ContractRef is { } contractRef && q.ContractUrl is { } contractUrl
                 ? new ExportContractLink(contractRef, contractUrl, q.ContractLinkedAt ?? q.UpdatedAt)
                 : null,
-            [.. links[q.Id].OrderBy(x => x.Id).Select(x => new ExportRecordLink(x.App, x.Ref, x.Title, x.Url, x.LinkedAt, x.Rows))]))
+            [.. links[q.Id].OrderBy(x => x.Id).Select(x => new ExportRecordLink(x.App, x.Ref, x.Title, x.Url, x.LinkedAt, x.Rows, x.Code, x.ProjectRef))]))
             .ToList();
 
         var data = new ExportData(settings, vatRates, customers, quotations);
@@ -497,7 +500,7 @@ public static class SuiteExportData
             {
                 if (links.Count > Suite.QuoteLinks.Max || !links.All(Suite.QuoteLinks.Valid))
                 {
-                    Fail($"{where}: at most {Suite.QuoteLinks.Max} links, each with an app id, a ref of 1 to 80 letters, digits and _ . : -, a title of 1 to 200 characters, an http or https url of at most 500 characters and the rowRefs that were sent");
+                    Fail($"{where}: at most {Suite.QuoteLinks.Max} links, each with an app id, a ref of 1 to 80 letters, digits and _ . : -, a title of 1 to 200 characters, an http or https url of at most 500 characters, the rowRefs that were sent, a code of 1 to 30 characters and a projectRef like a ref");
                 }
 
                 quote.Links = [.. links.Select(x => new QuoteLink
@@ -508,6 +511,8 @@ public static class SuiteExportData
                     Url = RewriteUrl(x.Url, urlRewrites ?? []),
                     LinkedAt = x.LinkedAt,
                     Rows = x.Rows ?? [],
+                    Code = x.Code,
+                    ProjectRef = x.ProjectRef,
                 })];
             }
 

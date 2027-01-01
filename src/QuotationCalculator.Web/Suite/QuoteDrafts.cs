@@ -12,7 +12,7 @@ using QuotationCalculator.Web.Services;
 
 namespace QuotationCalculator.Web.Suite;
 
-/// <summary>Checks of the links from a quotation to the projects and invoices made of it.</summary>
+/// <summary>Checks of the links from a quotation to the projects, invoices and Timesheet projects made of it.</summary>
 public static partial class QuoteLinks
 {
     /// <summary>The most links of one quotation in an import document.</summary>
@@ -24,11 +24,15 @@ public static partial class QuoteLinks
     /// <summary>A row's own id (<see cref="QuoteLine.RowRef"/>).</summary>
     public static bool ValidRow(string? value) => value is not null && RowPattern().IsMatch(value);
 
+    /// <summary>A project's own code, such as "P-2027-005": at most 30 characters, without control characters.</summary>
+    public static bool ValidCode(string? value) => value is { Length: > 0 and <= 30 } && !value.Any(char.IsControl);
+
     public static bool Valid(ExportRecordLink link)
     {
         ArgumentNullException.ThrowIfNull(link);
         return ContractLinks.ValidApp(link.App) && ContractLinks.ValidRef(link.Ref) && link.Title is { Length: > 0 and <= 200 }
-            && ContractLinks.ValidUrl(link.Url) && (link.Rows is null || (link.Rows.Count <= MaxRows && link.Rows.All(ValidRow)));
+            && ContractLinks.ValidUrl(link.Url) && (link.Rows is null || (link.Rows.Count <= MaxRows && link.Rows.All(ValidRow)))
+            && (link.Code is null || ValidCode(link.Code)) && (link.ProjectRef is null || ContractLinks.ValidRef(link.ProjectRef));
     }
 
     [GeneratedRegex(@"^[A-Za-z0-9_-]{1,40}\z")]
@@ -50,7 +54,7 @@ public sealed record InvoicePlan(IReadOnlyList<InvoiceDraftRow> Rows, decimal Ne
 /// <summary>
 /// Makes a project in Project Management (<c>POST /api/suite/project-drafts</c>) and invoice drafts in Invoicing
 /// (<c>POST /api/suite/invoice-drafts</c>) of an accepted quotation, as the signed-in person, and links the quotation to
-/// them. The other app gets what the customer sees on the quotation: never the costs, the margins or the internal notes.
+/// them. A project that was made can be opened in Timesheet too (<c>POST /api/suite/time-projects</c>). The other app gets what the customer sees on the quotation: never the costs, the margins or the internal notes.
 /// </summary>
 public sealed class QuoteDrafts(SuiteSettings suite, SuiteDraftSender sender, QuoteService quotes, IDbContextFactory<AppDbContext> dbFactory, TimeProvider clock)
 {
@@ -60,12 +64,21 @@ public sealed class QuoteDrafts(SuiteSettings suite, SuiteDraftSender sender, Qu
     /// <summary>Invoicing's app id, which is also its client id at the provider.</summary>
     public const string Invoices = "invoicing";
 
+    /// <summary>
+    /// Timesheet's app id, which is also its client id at the provider. Its links are beside those of the projects and
+    /// tell which project they are of (<see cref="QuoteLink.ProjectRef"/>).
+    /// </summary>
+    public const string Timesheet = "timesheet";
+
+    public const string TimeProjectPath = "/api/suite/time-projects";
     public const string ProjectPath = "/api/suite/project-drafts";
     public const string InvoicePath = "/api/suite/invoice-drafts";
     public const int MaxTasks = 100;
     private const decimal MaxHours = 100_000m;
 
     public bool ProjectsEnabled => suite.ProjectsEnabled;
+
+    public bool TimeProjectsEnabled => suite.TimeProjectsEnabled;
 
     public bool InvoicesEnabled => suite.InvoicesEnabled;
 
@@ -119,13 +132,55 @@ public sealed class QuoteDrafts(SuiteSettings suite, SuiteDraftSender sender, Qu
         return await SendAsync(user, quote, Invoices, new Uri(suite.InvoiceDraftUrl + InvoicePath), InvoiceBody(quote, plan, repeat, suite.PublicUrl), rows, ct);
     }
 
+    /// <summary>
+    /// Opens a project that the quotation is linked to in Timesheet, so that hours can be recorded on it. Trying again is
+    /// safe: Timesheet answers with the project that it has already. Whatever comes of it, the project and its link stay.
+    /// </summary>
+    /// <param name="projectRef">The project's id in Project Management, such as "project:5".</param>
+    public async Task<DraftResult> OpenInTimesheetAsync(ClaimsPrincipal user, int quoteId, string projectRef, CancellationToken ct)
+    {
+        if (!TimeProjectsEnabled)
+        {
+            return DraftResult.Of(DraftState.Unsupported);
+        }
+
+        var (quote, problem) = await ReadAsync(quoteId, null, ct);
+        if (quote is null)
+        {
+            return DraftResult.Of(problem);
+        }
+
+        if (quote.Links.LastOrDefault(l => l.App == Projects && l.Ref == projectRef) is not { } project)
+        {
+            return DraftResult.Of(DraftState.Changed);
+        }
+
+        var result = await sender.PostAsync(user, Timesheet, new Uri(suite.TimeProjectUrl + TimeProjectPath), TimeProjectBody(quote, project), null, ct, "project");
+        if (result is { State: DraftState.Made, Draft: { } made })
+        {
+            await LinkAsync(quoteId, Timesheet, made, [], ct, project.Ref);
+        }
+
+        // Timesheet gives the project that it has already as a success, so a conflict is only a refusal.
+        return result.State == DraftState.AlreadyThere ? DraftResult.Of(DraftState.Refused) : result;
+    }
+
+    /// <summary>The project in Timesheet that was opened of a project in Project Management, or null.</summary>
+    public static QuoteLink? TimeLink(Quotation quote, QuoteLink project)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        ArgumentNullException.ThrowIfNull(project);
+        return quote.Links.LastOrDefault(l => l.App == Timesheet && l.ProjectRef == project.Ref);
+    }
+
     /// <summary>Links the quotation to a record that the other app told it has already.</summary>
-    public async Task LinkAsync(int quoteId, string app, DraftRecord record, IReadOnlyCollection<string> rows, CancellationToken ct)
+    /// <param name="projectRef">For a project in Timesheet: the project in Project Management that it was opened of.</param>
+    public async Task LinkAsync(int quoteId, string app, DraftRecord record, IReadOnlyCollection<string> rows, CancellationToken ct, string? projectRef = null)
     {
         ArgumentNullException.ThrowIfNull(record);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var quote = await db.Quotations.AsNoTracking().Where(q => q.Id == quoteId).Select(q => new { q.Title }).SingleOrDefaultAsync(ct);
-        if (quote is null || await db.QuoteLinks.AnyAsync(l => l.QuotationId == quoteId && l.App == app && l.Ref == record.Ref, ct))
+        if (quote is null || await db.QuoteLinks.AnyAsync(l => l.QuotationId == quoteId && l.App == app && l.Ref == record.Ref && l.ProjectRef == projectRef, ct))
         {
             return;
         }
@@ -139,16 +194,18 @@ public sealed class QuoteDrafts(SuiteSettings suite, SuiteDraftSender sender, Qu
             Url = record.Url,
             LinkedAt = clock.GetUtcNow(),
             Rows = [.. rows],
+            Code = record.Code,
+            ProjectRef = projectRef,
         });
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>The saved quotation, or why it cannot be sent.</summary>
-    private async Task<(Quotation? Quote, DraftState Problem)> ReadAsync(int quoteId, string stamp, CancellationToken ct)
+    /// <summary>The saved quotation, or why it cannot be sent. Without a stamp it may have been saved in the meantime.</summary>
+    private async Task<(Quotation? Quote, DraftState Problem)> ReadAsync(int quoteId, string? stamp, CancellationToken ct)
     {
         var quote = await quotes.GetAsync(quoteId, ct);
         return quote is not { Status: QuoteStatus.Accepted } ? (null, DraftState.NotAccepted)
-            : quote.ConcurrencyStamp != stamp ? (null, DraftState.Changed)
+            : stamp is not null && quote.ConcurrencyStamp != stamp ? (null, DraftState.Changed)
             : (quote, DraftState.Made);
     }
 
@@ -209,6 +266,30 @@ public sealed class QuoteDrafts(SuiteSettings suite, SuiteDraftSender sender, Qu
             body["repeat"] = true;
         }
 
+        return body;
+    }
+
+    /// <summary>
+    /// The body for opening a project in Timesheet: the project as Project Management knows it, and the customer without
+    /// contact details. The hours are billable when there is a customer, as in Project Management.
+    /// </summary>
+    public static JsonObject TimeProjectBody(Quotation quote, QuoteLink project)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        ArgumentNullException.ThrowIfNull(project);
+        var opened = new JsonObject { ["app"] = Projects, ["id"] = project.Ref };
+        ContractReminderDrafts.AddText(opened, "code", project.Code, 30);
+        opened["name"] = project.Title;
+        var body = new JsonObject { ["project"] = opened };
+        if (quote.Customer is { } c && !string.IsNullOrWhiteSpace(c.Name))
+        {
+            var customer = ContractReminderDrafts.Reference(c);
+            customer["name"] = ContractReminderDrafts.Limit(PriceListCatalog.Clean(c.Name), 200);
+            ContractReminderDrafts.AddText(customer, "businessId", c.BusinessId, 50);
+            body["customer"] = customer;
+        }
+
+        body["billable"] = body.ContainsKey("customer");
         return body;
     }
 

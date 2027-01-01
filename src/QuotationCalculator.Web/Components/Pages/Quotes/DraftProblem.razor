@@ -1,4 +1,4 @@
-@* Why a project or an invoice draft was not made, and what the person can do. *@
+@* Why a project or an invoice draft was not made, or a project not opened in Timesheet, and what the person can do. *@
 @inject NavigationManager Navigation
 
 <div class="alert alert-warning contract-note">
@@ -59,7 +59,7 @@
 </div>
 
 @code {
-    /// <summary>"project" or "invoice": the first part of the text keys.</summary>
+    /// <summary>"project", "invoice" or "time": the first part of the text keys.</summary>
     [Parameter, EditorRequired] public string Kind { get; set; } = default!;
 
     [Parameter, EditorRequired] public DraftResult Result { get; set; } = default!;

@@ -308,6 +308,7 @@ public sealed class SuiteCashflowItemsTests
         {
             db.QuoteLinks.Add(new QuoteLink { QuotationId = accepted, App = "invoicing", Ref = "invoice:31", Title = "x", Url = "https://invoices.example.test/31" });
             db.QuoteLinks.Add(new QuoteLink { QuotationId = accepted, App = "project-management", Ref = "project:5", Title = "x", Url = "https://projects.example.test/5" });
+            db.QuoteLinks.Add(new QuoteLink { QuotationId = accepted, App = "timesheet", Ref = "timesheet-project:8", Title = "x", Url = "https://timesheet.example.test/8", ProjectRef = "project:5" });
             await db.SaveChangesAsync(Ct);
         }
 

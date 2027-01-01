@@ -467,8 +467,16 @@ namespace QuotationCalculator.Web.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Code")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("LinkedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProjectRef")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("QuotationId")
                         .HasColumnType("INTEGER");

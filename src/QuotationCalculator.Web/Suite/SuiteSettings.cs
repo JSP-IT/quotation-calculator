@@ -4,8 +4,8 @@ namespace QuotationCalculator.Web.Suite;
 /// Single sign-on and Business Suite settings (integration contract 1). They are plain configuration keys, so
 /// the environment variables have the same names as in every other app of the suite: OIDC_ISSUER, OIDC_CLIENT_ID,
 /// OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE), OIDC_PROVIDER_NAME, AUTH_LOCAL_LOGIN, SUITE_URL, SUITE_INTERNAL_URL,
-/// PUBLIC_URL, SUITE_CATALOG_URL, SUITE_CONTRACT_URL, SUITE_PROJECT_DRAFT_URL, SUITE_INVOICE_DRAFT_URL,
-/// SUITE_DIRECTORY_URL and ISOLATED_MODE.
+/// PUBLIC_URL, SUITE_CATALOG_URL, SUITE_CONTRACT_URL, SUITE_PROJECT_DRAFT_URL, SUITE_TIME_PROJECT_URL,
+/// SUITE_INVOICE_DRAFT_URL, SUITE_DIRECTORY_URL and ISOLATED_MODE.
 /// </summary>
 public sealed class SuiteSettings
 {
@@ -17,7 +17,7 @@ public sealed class SuiteSettings
     [
         "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_PROVIDER_NAME",
         "SUITE_URL", "SUITE_INTERNAL_URL", "SUITE_CATALOG_URL", "SUITE_CONTRACT_URL", "SUITE_PROJECT_DRAFT_URL",
-        "SUITE_INVOICE_DRAFT_URL", "SUITE_DIRECTORY_URL",
+        "SUITE_TIME_PROJECT_URL", "SUITE_INVOICE_DRAFT_URL", "SUITE_DIRECTORY_URL",
     ];
 
     /// <summary>The most addresses in SUITE_DIRECTORY_URL: every search asks all of them at the same time.</summary>
@@ -75,6 +75,12 @@ public sealed class SuiteSettings
     public string ProjectDraftUrl { get; init; } = string.Empty;
 
     /// <summary>
+    /// The internal base URL of Timesheet without a trailing slash, or empty. A project that was made of a quotation can
+    /// then be opened there too, for recording hours, with the signed-in person's own access token.
+    /// </summary>
+    public string TimeProjectUrl { get; init; } = string.Empty;
+
+    /// <summary>
     /// The internal base URL of Invoicing without a trailing slash, or empty. An accepted quotation then offers to make
     /// an invoice draft of its rows there, with the signed-in person's own access token.
     /// </summary>
@@ -99,6 +105,9 @@ public sealed class SuiteSettings
     /// <summary>Projects in Project Management are offered: SUITE_PROJECT_DRAFT_URL is set and single sign-on is on.</summary>
     public bool ProjectsEnabled => Enabled && ProjectDraftUrl.Length > 0;
 
+    /// <summary>Opening a project in Timesheet is offered: SUITE_TIME_PROJECT_URL is set and single sign-on is on.</summary>
+    public bool TimeProjectsEnabled => Enabled && TimeProjectUrl.Length > 0;
+
     /// <summary>Invoice drafts in Invoicing are offered: SUITE_INVOICE_DRAFT_URL is set and single sign-on is on.</summary>
     public bool InvoicesEnabled => Enabled && InvoiceDraftUrl.Length > 0;
 
@@ -112,7 +121,7 @@ public sealed class SuiteSettings
     /// Single sign-on sessions keep the person's access and refresh tokens on the server: some feature calls another app
     /// of the suite or the dashboard as the person.
     /// </summary>
-    public bool KeepsTokens => CatalogEnabled || ContractsEnabled || ProjectsEnabled || InvoicesEnabled || DirectoryEnabled || SuiteBarEnabled;
+    public bool KeepsTokens => CatalogEnabled || ContractsEnabled || ProjectsEnabled || TimeProjectsEnabled || InvoicesEnabled || DirectoryEnabled || SuiteBarEnabled;
 
     /// <summary>The dashboard's address for calls from this server: SUITE_INTERNAL_URL, or SUITE_URL without it.</summary>
     public string SuiteApiUrl => SuiteInternalUrl.Length > 0 ? SuiteInternalUrl : SuiteUrl;
@@ -206,6 +215,7 @@ public sealed class SuiteSettings
             CatalogUrl = One("SUITE_CATALOG_URL", "Price List Builder"),
             ContractUrl = One("SUITE_CONTRACT_URL", "Contract Reminder"),
             ProjectDraftUrl = One("SUITE_PROJECT_DRAFT_URL", "Project Management"),
+            TimeProjectUrl = One("SUITE_TIME_PROJECT_URL", "Timesheet"),
             InvoiceDraftUrl = One("SUITE_INVOICE_DRAFT_URL", "Invoicing"),
             DirectoryUrls = directoryUrls,
         };
@@ -260,6 +270,11 @@ public sealed class SuiteSettings
         if (settings.ProjectDraftUrl.Length > 0 && !IsHttpUrl(settings.ProjectDraftUrl))
         {
             errors.Add("SUITE_PROJECT_DRAFT_URL must start with https:// or http://");
+        }
+
+        if (settings.TimeProjectUrl.Length > 0 && !IsHttpUrl(settings.TimeProjectUrl))
+        {
+            errors.Add("SUITE_TIME_PROJECT_URL must start with https:// or http://");
         }
 
         if (settings.InvoiceDraftUrl.Length > 0 && !IsHttpUrl(settings.InvoiceDraftUrl))

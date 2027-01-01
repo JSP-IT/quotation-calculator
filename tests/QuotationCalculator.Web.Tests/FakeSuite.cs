@@ -18,6 +18,7 @@ public sealed class FakeSuite : HttpMessageHandler
     public const string Contracts = "contracts";
     public const string Projects = "projects";
     public const string Invoices = "invoices";
+    public const string Timesheet = "timesheet";
 
     public Dictionary<string, Func<SuiteRequest, HttpResponseMessage>> Hosts { get; } = new(StringComparer.Ordinal);
 
@@ -37,8 +38,23 @@ public sealed class FakeSuite : HttpMessageHandler
         {
             var replay = made.ContainsKey(request.Key!);
             var id = made.GetOrAdd(request.Key!, _ => ++next);
-            return Json($$"""{"contract":1,"app":"x","draft":{"id":"{{kind}}:{{id}}","title":"Club room {{id}}","status":"draft","url":"{{page}}/{{id}}"} }""",
+            return Json($$"""{"contract":1,"app":"x","draft":{"id":"{{kind}}:{{id}}","code":"P-2027-00{{id}}","title":"Club room {{id}}","status":"draft","url":"{{page}}/{{id}}"} }""",
                 replay ? HttpStatusCode.OK : HttpStatusCode.Created);
+        };
+    }
+
+    /// <summary>Timesheet as the contract describes it: each project of Project Management has one project there.</summary>
+    public static Func<SuiteRequest, HttpResponseMessage> TimeProjects()
+    {
+        var opened = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+        var next = 7;
+        return request =>
+        {
+            var project = request.Body.GetProperty("project");
+            var known = opened.ContainsKey(project.GetProperty("id").GetString()!);
+            var id = opened.GetOrAdd(project.GetProperty("id").GetString()!, _ => ++next);
+            return Json($$"""{"contract":1,"app":"timesheet","project":{"id":"timesheet-project:{{id}}","title":"{{project.GetProperty("name").GetString()}}","url":"https://timesheet.example.test/projects/{{id}}"} }""",
+                known ? HttpStatusCode.OK : HttpStatusCode.Created);
         };
     }
 
