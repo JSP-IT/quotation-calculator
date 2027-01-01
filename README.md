@@ -43,7 +43,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 - **Quotations**: number (`Q-2026-0001`), title, customer, issue date, validity, status (draft, sent, accepted,
   rejected; expired is shown automatically), introduction, terms and internal notes. Create, edit, **duplicate**,
-  search, filter by status and delete.
+  search, filter by status and delete. The number of a deleted quotation is never given to another one.
 - **Rows for every kind of sale**: product, material, service and labour rows with quantity, unit, unit cost and
   VAT rate. Up to 500 rows per quotation, reorderable.
 - **Markup and margin kept apart**: price each row with a markup on cost, a margin on price or a fixed price.
@@ -88,7 +88,8 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 - **Suite notifications**: in Business Suite, the dashboard's bell tells about your quotations that are about
   to expire, and the top bar shows the bell and the administrators' messages.
 - **Expected income in the cash flow forecast**: in Business Suite, Cashflow Planner shows the sent and
-  accepted quotations as income on their expected payment dates, linked back to the quotation.
+  accepted quotations as income on their expected payment dates, linked back to the quotation. Without the suite, an
+  administrator [downloads a file](#the-data-as-a-file) for it.
 - **Accessible**: keyboard-operable, labelled fields, errors linked to their fields, statuses shown with text and
   symbols as well as colour, and a responsive layout down to phone width.
 
@@ -187,6 +188,8 @@ to a running installation and remove again.
    total and the margin.
 5. **Save** and **download the PDF**, or **duplicate** the quotation as the basis for a new one. Update the status
    when the customer answers.
+6. **Settings → Download the data** (administrator): saves the customers and quotations as [a file](#the-data-as-a-file), for
+   example for planning the cash flow.
 
 Numbers can be typed with a comma or a dot as the decimal separator.
 
@@ -280,6 +283,7 @@ Every integration is optional, and Quotation Calculator works fully without them
 | Customer Management | Shows the quotations of a customer | Out: the number, title, status and date of the quotations. No amounts | Single sign-on here; `SUITE_CUSTOMER_RECORDS_URLS` in Customer Management |
 | Contract Reminder, [Timesheet](https://github.com/JSP-IT/timesheet) | Find a customer of this application | Out: the same details of the customers here | Single sign-on here; `SUITE_DIRECTORY_URL` in the other app |
 | [Cashflow Planner](https://github.com/JSP-IT/cashflow-planner) | [Expected income in the forecast](#expected-income-in-cashflow-planner) | Out: sent and accepted quotations with their amounts and dates | Single sign-on here; `SUITE_CASHFLOW_URLS` in Cashflow Planner |
+| Cashflow Planner | Accepted and sent quotations as planned income, from [a file](#the-data-as-a-file) | Out: a file that an administrator downloads here and opens there. It has all the data, also costs and margins | None: no connection, no suite and no setting |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Show when quotations expire | Out: the last days of validity of sent quotations | Single sign-on here; `SUITE_AGENDA_URLS` in the other app |
 | [Dashboard of the suite](https://github.com/JSP-IT/jsp-business-suite) | Summary, "Today", bell, example data, moving to another installation | Out: numbers, events and notifications of quotations, and an administrator's export. In: example data and an import | Single sign-on and `PUBLIC_URL` here |
 | Dashboard of the suite | [Bell and administrators' messages](#notifications-and-messages-in-the-suite) in the top bar | In: the number of unread notifications and the messages. Out: a dismissed message | Single sign-on and `SUITE_URL` here |
@@ -682,6 +686,17 @@ roles) can use it; in the other app the person needs a role that sees its custom
   clear note, and the form can be filled in by hand as before. Answers are checked before use: their shape, lengths
   and links; text is shown as text.
 
+### The data as a file
+
+An administrator downloads all the data under **Settings → Download the data**. In Cashflow Planner, *Plan → From Quotation
+Calculator* reads the file and makes expected income of the accepted quotations, and of the sent ones when you choose so.
+It works without the suite and single sign-on, and in isolated mode.
+
+The file (`quotation-calculator-YYYY-MM-DD.json`) is the same document as that of the
+[export](#moving-to-another-suite-installation): all the customers and quotations with their costs, margins and internal
+notes, the company details, the VAT rates, and the users' names and email addresses, but no passwords. Keep it where only those
+who may see the costs can open it. It is not a [backup](#backup-and-restore): only the import of Business Suite reads it back.
+
 ### Moving to another suite installation
 
 The suite can move all of an organization's data from one installation to another, for example from a hosted
@@ -712,7 +727,9 @@ package and feeds it to the apps of the new, empty installation.
   (`source`: `app`, `title`, `url`) and a row's price list product (`catalogItem`: `id`, `price`, `vatIncluded`) and
   the source of an imported cost (`costSource`). So are the id of a customer's source (`source.id`), the billing address
   (`billingAddress`), the rows' own ids (`rowRef`) and the links to projects and invoices (`links`: `app`, `ref`, `title`, `url`,
-  `linkedAt`, `rows`). A document of an earlier version, without them, imports as before.
+  `linkedAt`, `rows`). `quoteNumbers` has the highest number given for each `prefix` and `year`, so that the numbering goes on
+  after the imported quotations and never gives a deleted one's number again. A document of an earlier version, without
+  them, imports as before, and earlier versions leave the new fields unread.
   `urlRewrites` (`{"from": ..., "to": ...}`, the longest matching `from` first) move the addresses of contracts, projects, invoices and sources to the new installation; other addresses are not stored.
 
 ## Architecture
@@ -761,7 +778,7 @@ tests/
   no inline scripts or styles and no external resources.
 - Every amount, quantity and percentage is validated on the server, and logos must be real PNG or JPEG images.
 - The suite export holds all the company's data but no passwords, security stamps or single sign-on subjects; only
-  administrators can export or import, and an import goes only into an empty application.
+  administrators can export, download it as a file or import, and an import goes only into an empty application.
 - The data directory is readable by the application user only. Nothing is sent to
   external services: the server calls only the single sign-on provider and the applications that you have set, and
   nothing at all in [isolated mode](#operating-modes-and-deployment-options).

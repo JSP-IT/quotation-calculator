@@ -49,6 +49,30 @@ public sealed partial class LocalizationTests
     }
 
     [Fact]
+    public void Every_counted_text_has_a_form_for_one()
+    {
+        var en = Table("En");
+        var counted = Directory.EnumerateFiles(SourceDirectory(), "*.razor", SearchOption.AllDirectories)
+            .SelectMany(f => CountedKey().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value)).Distinct().ToList();
+        Assert.Contains("invoice.make", counted);
+        Assert.Empty(counted.SelectMany(k => new[] { k, k + ".one" }).Where(k => !en.ContainsKey(k)));
+        Assert.Equal(counted.Order(), en.Keys.Where(k => k.EndsWith(".one", StringComparison.Ordinal)).Select(k => k[..^4]).Order());
+    }
+
+    [Theory]
+    [InlineData("en-GB", 0, "Make a draft of 0 rows", "Harbor has 0 quotations and cannot be deleted.")]
+    [InlineData("en-GB", 1, "Make a draft of 1 row", "Harbor has 1 quotation and cannot be deleted.")]
+    [InlineData("en-GB", 2, "Make a draft of 2 rows", "Harbor has 2 quotations and cannot be deleted.")]
+    [InlineData("fi-FI", 1, "Tee luonnos 1 rivistä", "Asiakkaalla Harbor on 1 tarjous, joten sitä ei voi poistaa.")]
+    [InlineData("fi-FI", 2, "Tee luonnos 2 rivistä", "Asiakkaalla Harbor on 2 tarjousta, joten sitä ei voi poistaa.")]
+    public void One_is_told_apart_from_many(string culture, int count, string rows, string inUse)
+    {
+        using var _ = new CultureScope(culture);
+        var l = new Localizer();
+        Assert.Equal((rows, inUse), (l.Count("invoice.make", count), l.Count("customers.inUse", count, "Harbor")));
+    }
+
+    [Fact]
     public void Every_enum_value_and_error_code_has_a_text()
     {
         var en = Table("En");
@@ -123,6 +147,9 @@ public sealed partial class LocalizationTests
 
     [GeneratedRegex("""(?:\bL\[|\bt\(|\bT\(|Localizer\.(?:Get|Format)\([^,]+,\s*)"(?<key>[a-zA-Z]+\.[A-Za-z0-9_.]*[A-Za-z0-9_])"(?!\s*\+)""")]
     private static partial Regex UsedKey();
+
+    [GeneratedRegex("""\bL\.Count\("([a-zA-Z.]+)""")]
+    private static partial Regex CountedKey();
 }
 
 public sealed class FormatterTests

@@ -37,7 +37,7 @@ else if (result is { State: CatalogState.Unavailable })
     private Quotation? checkedQuote;
     private CatalogResult? result;
 
-    private string? Announcement => result is { State: CatalogState.Ok } && Hints > 0 ? L["priceCheck.count", Hints] : null;
+    private string? Announcement => result is { State: CatalogState.Ok } && Hints > 0 ? L.Count("priceCheck.count", Hints) : null;
 
     /// <summary>Single sign-on, coming back to this page.</summary>
     private string SignInUrl => SingleSignOn.LoginPath + "?next=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]);

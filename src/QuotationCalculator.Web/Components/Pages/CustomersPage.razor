@@ -236,7 +236,7 @@ else
         deleteError = null;
         if (c.QuotationCount > 0)
         {
-            deleteError = L["customers.inUse", c.Name, c.QuotationCount];
+            deleteError = L.Count("customers.inUse", c.QuotationCount, c.Name);
             return;
         }
 

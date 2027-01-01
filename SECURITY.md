@@ -47,7 +47,8 @@ could be triggered on purpose, and denial of service through a single request.
   directory endpoint offers the customers' contact details read only, to signed access tokens of people with a role
   in the application.
 - **Suite export and import:** only the `admin` role (from a signed access token) can export all the data or import
-  it. The export holds the company's data and the users' email addresses, names and active state, never passwords,
+  it. An administrator's own session can also download the same document as a file (`GET /settings/export`, never
+  cached); other users cannot. The export holds the company's data and the users' email addresses, names and active state, never passwords,
   security stamps or single sign-on subjects. An import goes only into an application without data of its own; the
   whole document is validated before anything is written, in one transaction, and users it creates have no password
   and the lowest role.

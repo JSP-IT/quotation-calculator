@@ -19,7 +19,7 @@
 
     @if (file is not null)
     {
-        <p role="status">@L["costs.summary", file.Costs.Count, file.Source.Scenario, Formatter.Date(DateOnly.FromDateTime(file.ExportedAt.LocalDateTime))]</p>
+        <p role="status">@L.Count("costs.summary", file.Costs.Count, file.Source.Scenario, Formatter.Date(DateOnly.FromDateTime(file.ExportedAt.LocalDateTime)))</p>
         @if (OtherCurrency)
         {
             <div class="alert alert-error" role="alert">@L["costs.otherCurrency", file.Currency, Quote.CurrencyCode]</div>

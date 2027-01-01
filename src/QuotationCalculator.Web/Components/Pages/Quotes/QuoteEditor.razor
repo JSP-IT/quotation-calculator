@@ -778,7 +778,7 @@ else
     {
         costsOpen = false;
         await LoadAsync(quote!.Id);
-        Say(L["costs.imported", count]);
+        Say(L.Count("costs.imported", count));
     }
 
     private async Task CloseCostsAsync()

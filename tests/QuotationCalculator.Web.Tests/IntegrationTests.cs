@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -236,6 +237,7 @@ public sealed class IntegrationTests(AppFactoryFixture fixture) : IClassFixture<
     [InlineData("/quotes/1/pdf")]
     [InlineData("/branding/logo")]
     [InlineData("/settings")]
+    [InlineData("/settings/export")]
     public async Task Anonymous_requests_are_sent_to_the_login_page(string path)
     {
         var response = await app.Client().GetAsync(new Uri(path, UriKind.Relative), Ct);
@@ -308,11 +310,39 @@ public sealed class IntegrationTests(AppFactoryFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task An_administrator_downloads_the_data_as_a_file_without_single_sign_on()
+    {
+        var client = await SignedInAsync();
+        Assert.Contains("href=\"settings/export\" download", await client.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct), StringComparison.Ordinal);
+
+        var file = await client.GetAsync(new Uri("/settings/export", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        Assert.Equal("application/json", file.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("no-store", file.Headers.CacheControl!.ToString());
+        Assert.Equal("attachment", file.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Matches("^quotation-calculator-[0-9]{4}-[0-9]{2}-[0-9]{2}\\.json$", file.Content.Headers.ContentDisposition.FileNameStar!);
+
+        // What Cashflow Planner needs of the file (docs/integrations.md there).
+        var document = JsonNode.Parse(await file.Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal(("quotation-calculator-suite-export", 1), ((string)document["format"]!, (int)document["formatVersion"]!));
+        var customers = document["data"]!["customers"]!.AsArray().ToDictionary(c => (int)c!["id"]!, c => (string)c!["name"]!);
+        var accepted = document["data"]!["quotations"]!.AsArray().Single(q => (string)q!["status"]! == "accepted")!;
+        Assert.Equal("Leipomo Ruiskukka Oy", customers[(int)accepted["customerId"]!]);
+        Assert.Matches("^Q-[0-9]{4}-0002$", (string)accepted["number"]!);
+        Assert.Equal("EUR", (string)accepted["currencyCode"]!);
+        Assert.Matches("^[0-9]{1,13}(\\.[0-9]{1,28})?$", (string)accepted["totalIncludingVat"]!);
+        Assert.All(new[] { "issueDate", "validUntil" }, d => Assert.Matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", (string)accepted[d]!));
+
+        // The costs are there, as the page tells.
+        Assert.NotNull(accepted["lines"]![0]!["unitCost"]);
+    }
+
+    [Fact]
     public async Task Regular_users_cannot_open_administration_pages()
     {
         var client = await SignedInAsync(DemoData.UserEmail, DemoData.UserPassword);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri("/quotes", UriKind.Relative), Ct)).StatusCode);
-        foreach (var path in new[] { "/settings", "/users" })
+        foreach (var path in new[] { "/settings", "/settings/export", "/users" })
         {
             var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);

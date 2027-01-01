@@ -107,7 +107,7 @@
 
     private string? ActiveId => ActiveItem is null ? null : OptionId(active);
 
-    private string? Announcement => announcement ?? (result is { State: CatalogState.Ok } ? L["catalog.count", Items.Count] : null);
+    private string? Announcement => announcement ?? (result is { State: CatalogState.Ok } ? L.Count("catalog.count", Items.Count) : null);
 
     /// <summary>Single sign-on, coming back to this page.</summary>
     private string SignInUrl => SingleSignOn.LoginPath + "?next=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0]);

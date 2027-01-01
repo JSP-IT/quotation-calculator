@@ -507,6 +507,23 @@ namespace QuotationCalculator.Web.Data.Migrations
                     b.ToTable("QuoteLinks");
                 });
 
+            modelBuilder.Entity("QuotationCalculator.Web.Data.QuoteNumberSeries", b =>
+                {
+                    b.Property<string>("Prefix")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Highest")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Prefix", "Year");
+
+                    b.ToTable("QuoteNumbers");
+                });
+
             modelBuilder.Entity("QuotationCalculator.Web.Data.QuoteScenario", b =>
                 {
                     b.Property<int>("Id")

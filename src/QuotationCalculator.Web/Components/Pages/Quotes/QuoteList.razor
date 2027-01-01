@@ -43,7 +43,7 @@ else if (quotes.Count == 0)
 }
 else
 {
-    <p class="visually-hidden" role="status">@L["common.resultCount", quotes.Count]</p>
+    <p class="visually-hidden" role="status">@L.Count("common.resultCount", quotes.Count)</p>
     <div class="table-wrap">
         <table class="data-table">
             <thead>

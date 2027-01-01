@@ -155,6 +155,9 @@ Each scenario is then calculated with exactly the same rules as the quotation. C
 
 ## Expected income for Cashflow Planner
 
+This is about the forecast in Business Suite. From [the file](../README.md#the-data-as-a-file) that an administrator
+downloads, Cashflow Planner works out the dates itself, with a payment term that is chosen there.
+
 With [Business Suite](../README.md#expected-income-in-cashflow-planner), Cashflow Planner shows the money that
 the quotations are expected to bring. Each sent quotation that has not expired and each accepted quotation is one
 payment in, in the company's currency:
