@@ -56,7 +56,7 @@ else
         </div>
     </div>
 
-    <div class="visually-hidden" role="status" aria-live="polite">@notice</div>
+    <div class="visually-hidden" role="status" aria-live="polite">@notice @warning</div>
     @if (DraftShown(QuoteDrafts.Projects))
     {
         <ProjectDraftForm @key="quote" Quote="quote" OnMade="ProjectMadeAsync" OnReload="ReloadAsync" OnClose="() => draftApp = null" />
@@ -68,6 +68,10 @@ else
     @if (notice is not null)
     {
         <div class="alert alert-success" aria-hidden="true">@notice</div>
+        @if (warning is not null)
+        {
+            <div class="alert alert-warning" aria-hidden="true" data-time-warning>@warning</div>
+        }
     }
 
     @if (concurrency)
@@ -508,7 +512,7 @@ else
             }
             @if (quote.Id != 0 && (quote.Links.Count > 0 || Suite.ProjectsEnabled || Suite.InvoicesEnabled))
             {
-                <QuoteLinksPanel Quote="quote" Dirty="dirty" OpenApp="@(DraftShown(draftApp) ? draftApp : null)" OnOpen="OpenDraft" />
+                <QuoteLinksPanel Quote="quote" Dirty="dirty" OpenApp="@(DraftShown(draftApp) ? draftApp : null)" OnOpen="OpenDraft" OnTimeOpened="TimeOpenedAsync" OnReload="ReloadAsync" />
             }
         </aside>
     </div>
@@ -535,6 +539,9 @@ else
     private bool submitted;
     private bool loaded;
     private string? notice;
+
+    /// <summary>What did not succeed of the thing that <see cref="notice"/> tells, shown with it.</summary>
+    private string? warning;
     private int? loadedId;
     private bool catalogOpen;
     private ElementReference catalogButton;
@@ -609,16 +616,19 @@ else
         Recalculate();
     }
 
+    /// <summary>Shows what was done, and what of it did not succeed.</summary>
+    private void Say(string? done, string? failed = null) => (notice, warning) = (done, failed);
+
     private async Task ReloadAsync()
     {
-        notice = null;
+        Say(null);
         await LoadAsync(quote?.Id is > 0 ? quote.Id : null);
     }
 
     private void Changed()
     {
         dirty = true;
-        notice = null;
+        Say(null);
         Recalculate();
     }
 
@@ -760,7 +770,7 @@ else
     {
         CatalogLines.TakePrice(line, now, quote!);
         Changed();
-        notice = L["priceCheck.taken", quote!.Lines.IndexOf(line) + 1];
+        Say(L["priceCheck.taken", quote!.Lines.IndexOf(line) + 1]);
     }
 
     /// <summary>The costs were saved to the quotation: show it as it is now.</summary>
@@ -768,7 +778,7 @@ else
     {
         costsOpen = false;
         await LoadAsync(quote!.Id);
-        notice = L["costs.imported", count];
+        Say(L["costs.imported", count]);
     }
 
     private async Task CloseCostsAsync()
@@ -875,7 +885,7 @@ else
 
         saving = true;
         submitted = true;
-        notice = null;
+        Say(null);
         var user = (await AuthState).User;
         var saved = await Quotes.SaveAsync(quote, user.UserId());
         saving = false;
@@ -896,14 +906,14 @@ else
             await LoadAsync(saved.Value);
         }
 
-        notice = L["quotes.saved"];
+        Say(L["quotes.saved"]);
     }
 
     /// <summary>The contract draft was made in Contract Reminder: the quotation now has its link.</summary>
     private async Task ContractLinkedAsync()
     {
         await LoadAsync(quote!.Id);
-        notice = L["contract.done"];
+        Say(L["contract.done"]);
     }
 
     /// <summary>A draft is made of a saved, accepted quotation only.</summary>
@@ -911,11 +921,19 @@ else
 
     private void OpenDraft(string app)
     {
-        notice = null;
+        Say(null);
         draftApp = app;
     }
 
-    private Task ProjectMadeAsync() => DraftMadeAsync("project.done");
+    /// <param name="time">What came of opening the project in Timesheet, or null when it was not asked for.</param>
+    private async Task ProjectMadeAsync(DraftResult? time)
+    {
+        await DraftMadeAsync(time?.State == DraftState.Made ? "project.doneWithTime" : "project.done");
+        if (time is { State: not DraftState.Made } failed)
+        {
+            Say(notice, L["time.failed", failed.State == DraftState.SignIn ? L["draft.signIn"] : string.Join(' ', L["time.state." + failed.State], failed.Detail).TrimEnd()]);
+        }
+    }
 
     private Task InvoiceMadeAsync() => DraftMadeAsync("invoice.done");
 
@@ -923,7 +941,18 @@ else
     {
         draftApp = null;
         await LoadAsync(quote!.Id);
-        notice = L[message];
+        Say(L[message]);
+    }
+
+    /// <summary>A project was opened in Timesheet from its row. What the person has typed in the meantime stays.</summary>
+    private async Task TimeOpenedAsync()
+    {
+        if (await Quotes.GetAsync(quote!.Id) is { } stored)
+        {
+            quote.Links = stored.Links;
+        }
+
+        Say(L["time.done"]);
     }
 
     private async Task DuplicateAsync()
@@ -934,7 +963,7 @@ else
         if (copy.Succeeded)
         {
             Navigation.NavigateTo($"quotes/{copy.Value}");
-            notice = L["quotes.duplicated", number];
+            Say(L["quotes.duplicated", number]);
         }
         else
         {

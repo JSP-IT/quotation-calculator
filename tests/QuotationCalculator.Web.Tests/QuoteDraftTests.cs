@@ -46,7 +46,18 @@ public sealed class QuoteDraftBodyTests
         Assert.Equal((false, false), (alone.ProjectsEnabled, alone.InvoicesEnabled));
     }
 
+    [Fact]
+    public void Timesheet_is_on_with_its_address_and_single_sign_on()
+    {
+        var on = Load(("SUITE_TIME_PROJECT_URL", "http://timesheet:8080/"));
+        Assert.Equal(("http://timesheet:8080", true, true), (on.TimeProjectUrl, on.TimeProjectsEnabled, on.KeepsTokens));
+        Assert.False(Load().TimeProjectsEnabled);
+        Assert.False(Load(("SUITE_TIME_PROJECT_URL", "http://timesheet:8080"), ("OIDC_ISSUER", "")).TimeProjectsEnabled);
+    }
+
     [Theory]
+    [InlineData("SUITE_TIME_PROJECT_URL", "timesheet:8080", "SUITE_TIME_PROJECT_URL must start with")]
+    [InlineData("SUITE_TIME_PROJECT_URL", "http://a.test,http://b.test", "SUITE_TIME_PROJECT_URL takes the address of one Timesheet")]
     [InlineData("SUITE_PROJECT_DRAFT_URL", "projects:8080", "SUITE_PROJECT_DRAFT_URL must start with")]
     [InlineData("SUITE_PROJECT_DRAFT_URL", "http://a.test,http://b.test", "SUITE_PROJECT_DRAFT_URL takes the address of one Project Management")]
     [InlineData("SUITE_INVOICE_DRAFT_URL", "ftp://invoices", "SUITE_INVOICE_DRAFT_URL must start with")]
@@ -88,6 +99,37 @@ public sealed class QuoteDraftBodyTests
             """{"name":"Club room","customer":{"app":"customer-management","id":"customer:12","name":"Asunto Oy Koivurinne","businessId":"1234567-8","contactPerson":"Anna Laine","email":"anna.laine@example.com","phone":"040 123 4567","address":"Koivukuja 3\n00100 Helsinki"},"startDate":"2027-01-04","endDate":null,"budget":{"amount":"1440.00","currency":"EUR"},"tasks":[{"title":"Cabinets","estimatedHours":null},{"title":"Installation","estimatedHours":"10.00"}],"notes":null,"source":{"app":"quotation-calculator","id":"quote:42","title":"Q-2026-0042 Club room renovation","url":"https://quotes.example.test/quotes/42"}}""",
             body);
         Assert.DoesNotContain(Secrets.Except(["200"]), s => body.Contains(s, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void A_project_for_timesheet_has_what_the_contract_says_and_no_contact_details()
+    {
+        var quote = Accepted();
+        var project = new QuoteLink { App = "project-management", Ref = "project:5", Title = "Club room", Url = "https://projects.example.test/projects/5", Code = "P-2027-005" };
+        Assert.Equal(
+            """{"project":{"app":"project-management","id":"project:5","code":"P-2027-005","name":"Club room"},"customer":{"app":"customer-management","id":"customer:12","name":"Asunto Oy Koivurinne","businessId":"1234567-8"},"billable":true}""",
+            QuoteDrafts.TimeProjectBody(quote, project).ToJsonString());
+
+        // A project linked by an earlier version has no code, and internal work no customer.
+        (quote.Customer, project.Code) = (null, null);
+        Assert.Equal("""{"project":{"app":"project-management","id":"project:5","name":"Club room"},"billable":false}""", QuoteDrafts.TimeProjectBody(quote, project).ToJsonString());
+    }
+
+    [Fact]
+    public void A_link_to_timesheet_is_not_a_project_and_not_an_invoice()
+    {
+        var quote = Accepted();
+        var plan = QuoteDrafts.Plan(quote, ["r2"])!;
+        quote.Links.Add(new QuoteLink { App = "project-management", Ref = "project:5", Title = "Club room", Url = "https://projects.example.test/projects/5" });
+        var keys = (QuoteDrafts.IdempotencyKey(quote, QuoteDrafts.Projects, []), QuoteDrafts.IdempotencyKey(quote, QuoteDrafts.Invoices, []));
+        var invoice = QuoteDrafts.InvoiceBody(quote, plan, repeat: false, "https://quotes.example.test").ToJsonString();
+        quote.Links.Add(new QuoteLink { App = "timesheet", Ref = "timesheet-project:8", Title = "Club room", Url = "https://timesheet.example.test/projects/8", ProjectRef = "project:5" });
+
+        Assert.Equal(keys, (QuoteDrafts.IdempotencyKey(quote, QuoteDrafts.Projects, []), QuoteDrafts.IdempotencyKey(quote, QuoteDrafts.Invoices, [])));
+        Assert.Equal(invoice, QuoteDrafts.InvoiceBody(quote, plan, repeat: false, "https://quotes.example.test").ToJsonString());
+        Assert.Contains("\"id\":\"project:5\"", invoice, StringComparison.Ordinal);
+        Assert.Equal("timesheet-project:8", QuoteDrafts.TimeLink(quote, quote.Links[0])!.Ref);
+        Assert.Null(QuoteDrafts.TimeLink(quote, new QuoteLink { App = "project-management", Ref = "project:6" }));
     }
 
     [Fact]
@@ -182,17 +224,20 @@ public sealed class QuoteDraftPageTests : BunitContext
     private readonly FakeSuite suite = new();
     private readonly SuiteTokenStore tokens;
     private readonly string session;
+    private SuiteSettings settings = Settings();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static SuiteSettings Settings(string timesheet = "") => new()
+    {
+        Issuer = "https://auth.example.test/realms/suite", PublicUrl = "https://quotes.example.test",
+        ProjectDraftUrl = FakeSuite.Address(FakeSuite.Projects), InvoiceDraftUrl = FakeSuite.Address(FakeSuite.Invoices), TimeProjectUrl = timesheet,
+    };
 
     public QuoteDraftPageTests()
     {
         var auth = AddAuthorization();
-        Configure(this, s, suite, new SuiteSettings
-        {
-            Issuer = "https://auth.example.test/realms/suite", PublicUrl = "https://quotes.example.test",
-            ProjectDraftUrl = FakeSuite.Address(FakeSuite.Projects), InvoiceDraftUrl = FakeSuite.Address(FakeSuite.Invoices),
-        });
+        Configure(this, s, suite, () => settings);
         suite.Hosts[FakeSuite.Projects] = FakeSuite.Drafts("project", "https://projects.example.test/projects");
         suite.Hosts[FakeSuite.Invoices] = FakeSuite.Drafts("invoice", "https://invoices.example.test/invoices");
         tokens = Services.GetRequiredService<SuiteTokenStore>();
@@ -201,7 +246,7 @@ public sealed class QuoteDraftPageTests : BunitContext
         auth.SetClaims(new Claim(ClaimTypes.NameIdentifier, "1"), new Claim(SuiteTokenStore.SessionClaim, session));
     }
 
-    private static void Configure(BunitContext context, TestServices s, FakeSuite suite, SuiteSettings settings)
+    private static void Configure(BunitContext context, TestServices s, FakeSuite suite, Func<SuiteSettings> settings)
     {
         context.Services.AddSingleton<Localizer>();
         context.Services.AddSingleton(s.Settings);
@@ -209,7 +254,7 @@ public sealed class QuoteDraftPageTests : BunitContext
         context.Services.AddSingleton(s.Quotes);
         context.Services.AddSingleton(s.DbFactory);
         context.Services.AddSingleton<TimeProvider>(s.Clock);
-        context.Services.AddSingleton(settings);
+        context.Services.AddTransient(_ => settings());
         context.Services.AddLogging();
         context.Services.AddOptions();
         context.Services.AddSingleton<SuiteTokenStore>();
@@ -253,7 +298,7 @@ public sealed class QuoteDraftPageTests : BunitContext
     private static IElement Button(IRenderedComponent<QuoteEditor> cut, string scope, string text) =>
         cut.FindAll(scope + " button").Single(b => b.TextContent.Trim() == text);
 
-    private static Task OpenFormAsync(IRenderedComponent<QuoteEditor> cut, string app) => cut.Find($"[data-links={app}] button").ClickAsync(new());
+    private static Task OpenFormAsync(IRenderedComponent<QuoteEditor> cut, string app) => cut.Find($"[data-links={app}] button[aria-expanded]").ClickAsync(new());
 
     private Task<Quotation?> StoredAsync(int id) => s.Quotes.GetAsync(id, Ct);
 
@@ -345,6 +390,204 @@ public sealed class QuoteDraftPageTests : BunitContext
         Assert.True(suite.Requests.Last().Body.GetProperty("repeat").GetBoolean());
         Assert.Equal(3, suite.Requests.Select(r => r.Key).Distinct().Count());
         Assert.Equal(["project:8", "project:9"], (await StoredAsync(id))!.Links.Select(l => l.Ref));
+    }
+
+    /// <summary>The same page with Timesheet connected too. Its links are followed by the tests below.</summary>
+    private IRenderedComponent<QuoteEditor> OpenWithTimesheet(int id, Func<SuiteRequest, HttpResponseMessage>? timesheet)
+    {
+        settings = Settings(FakeSuite.Address(FakeSuite.Timesheet));
+        if (timesheet is not null)
+        {
+            suite.Hosts[FakeSuite.Timesheet] = timesheet;
+        }
+
+        return Open(id);
+    }
+
+    private static async Task MakeProjectAsync(IRenderedComponent<QuoteEditor> cut, bool timesheet = true)
+    {
+        await OpenFormAsync(cut, "project-management");
+        Assert.False(cut.Find("#project-time").HasAttribute("checked"));
+        if (timesheet)
+        {
+            cut.Find("#project-time").Change(true);
+        }
+
+        await cut.Find(".draft-form .button-row .primary").ClickAsync(new());
+    }
+
+    private static string Row(IRenderedComponent<QuoteEditor> cut) => cut.Find("[data-links=project-management] .record-links").TextContent;
+
+    [Fact]
+    public async Task The_choice_opens_the_made_project_in_timesheet_and_the_row_links_to_it()
+    {
+        var id = await SaveAsync();
+        var cut = OpenWithTimesheet(id, FakeSuite.TimeProjects());
+        await MakeProjectAsync(cut);
+
+        cut.WaitForAssertion(() => Assert.Equal("https://timesheet.example.test/projects/8", cut.Find("[data-time-link='project:5']").GetAttribute("href")));
+        Assert.Equal(["projects", "timesheet"], suite.Requests.Select(r => r.Host));
+        var request = suite.Requests.Last();
+        Assert.Equal(("/api/suite/time-projects", "token-1", null, "en"), (request.Path, request.Token, request.Key, request.Language));
+        Assert.StartsWith("""{"project":{"app":"project-management","id":"project:5","code":"P-2027-005","name":"Club room 5"},"customer":{"app":"quotation-calculator","id":"customer:""", request.Text, StringComparison.Ordinal);
+        Assert.Contains("Project made in Project Management and opened in Timesheet.", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-time-open], [data-time-warning]"));
+        Assert.Contains("In Timesheet: Club room 5", Row(cut), StringComparison.Ordinal);
+        Assert.Single(cut.FindAll("[data-links=project-management] .record-links > li"));
+
+        // It counts as no project and no invoice: the next project and the invoice are as without it.
+        Assert.Equal([("project-management", "project:5", null), ("timesheet", "timesheet-project:8", "project:5")], (await StoredAsync(id))!.Links.Select(l => (l.App, l.Ref, l.ProjectRef)));
+        Assert.Empty(cut.FindAll("[data-links=invoicing] a"));
+        await OpenFormAsync(cut, "invoicing");
+        Assert.All(cut.FindAll("[data-draft-form=invoice] tbody input"), i => Assert.True(i.HasAttribute("checked")));
+        await cut.Find("[data-draft-form=invoice] .button-row .primary").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-links=invoicing] a")));
+        Assert.Equal("project:5", suite.Requests.Last().Body.GetProperty("project").GetProperty("id").GetString());
+        Assert.Contains(":invoice:1:", suite.Requests.Last().Key, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Without_the_choice_or_the_setting_nothing_goes_to_timesheet()
+    {
+        var id = await SaveAsync();
+        var cut = Open(id);
+        await OpenFormAsync(cut, "project-management");
+        Assert.Empty(cut.FindAll("#project-time"));
+        await cut.Find(".draft-form .button-row .primary").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-links=project-management] a")));
+        Assert.Empty(cut.FindAll("[data-time-open]"));
+        Assert.Equal(DraftState.Unsupported, (await Services.GetRequiredService<QuoteDrafts>().OpenInTimesheetAsync(new ClaimsPrincipal(), id, "project:5", Ct)).State);
+        Assert.Equal(["projects"], suite.Requests.Select(r => r.Host));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "{}", "Only an administrator of Timesheet can open projects there. They can take this project from Project Management.")]
+    [InlineData(HttpStatusCode.Unauthorized, "{}", "Only an administrator of Timesheet can open projects there.")]
+    [InlineData(HttpStatusCode.NotFound, "{}", "This version of Timesheet does not take projects from other apps.")]
+    [InlineData(HttpStatusCode.InternalServerError, "{}", "Timesheet is not reachable right now. Try again in a moment")]
+    [InlineData(HttpStatusCode.OK, "not json", "Timesheet is not reachable right now.")]
+    [InlineData(HttpStatusCode.Created, """{"contract":1,"draft":{"id":"timesheet-project:1","url":"https://timesheet.example.test/1"}}""", "Timesheet is not reachable right now.")]
+    [InlineData(HttpStatusCode.Created, """{"contract":1,"project":{"id":"timesheet-project:1","url":"javascript:alert(1)"}}""", "Timesheet is not reachable right now.")]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":"validation","message":"The code is <b>odd</b>."}""", "Timesheet did not accept the project. An administrator of Timesheet can take it from Project Management. The code is <b>odd</b>.")]
+    [InlineData(HttpStatusCode.Conflict, "{}", "Timesheet did not accept the project.")]
+    public async Task The_project_stays_made_and_linked_when_timesheet_does_not_take_it(HttpStatusCode status, string body, string text)
+    {
+        var id = await SaveAsync();
+        var cut = OpenWithTimesheet(id, _ => FakeSuite.Json(body, status));
+        await MakeProjectAsync(cut);
+
+        cut.WaitForAssertion(() => Assert.Contains("The project was not opened in Timesheet. " + text, cut.Find("[data-time-warning]").TextContent, StringComparison.Ordinal));
+        Assert.Contains(text, cut.Find("[role=status].visually-hidden").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Project made in Project Management.", cut.Find(".alert-success").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-draft-form], [data-time-warning] b, [data-time-link]"));
+        Assert.Equal("https://projects.example.test/projects/5", cut.Find("[data-links=project-management] a").GetAttribute("href"));
+        Assert.Equal("project:5", Assert.Single((await StoredAsync(id))!.Links).Ref);
+        Assert.NotEmpty(cut.FindAll("[data-time-open='project:5']"));
+
+        // The warning belongs to that message only.
+        cut.Find("#title").Input("Changed");
+        Assert.Empty(cut.FindAll("[data-time-warning]"));
+    }
+
+    [Fact]
+    public async Task A_project_can_be_opened_in_timesheet_later_from_its_row()
+    {
+        var id = await SaveAsync();
+        var cut = OpenWithTimesheet(id, null);
+        await MakeProjectAsync(cut, timesheet: false);
+        cut.WaitForElement("[data-time-open]");
+        Assert.Empty(cut.FindAll("[data-time-warning]"));
+        Assert.Single(suite.Requests);
+
+        await cut.Find("[data-time-open]").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.Contains("Timesheet is not reachable right now.", cut.Find("[data-links=project-management] .contract-note").TextContent, StringComparison.Ordinal));
+
+        // Timesheet took the project, but the answer did not come in time. Trying again gives the same one.
+        var timesheet = FakeSuite.TimeProjects();
+        suite.Hosts[FakeSuite.Timesheet] = r =>
+        {
+            timesheet(r).Dispose();
+            throw new TaskCanceledException();
+        };
+        await cut.Find("[data-links=project-management] .contract-note button").ClickAsync(new());
+        cut.WaitForElement(".contract-note");
+        suite.Hosts[FakeSuite.Timesheet] = timesheet;
+        await cut.Find("[data-links=project-management] .contract-note button").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.Equal("https://timesheet.example.test/projects/8", cut.Find("[data-time-link]").GetAttribute("href")));
+        Assert.Contains("Project opened in Timesheet.", cut.Find(".alert-success").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".contract-note, [data-time-open]"));
+        Assert.Equal(4, suite.Requests.Count);
+        Assert.Equal("P-2027-005", suite.Requests.Last().Body.GetProperty("project").GetProperty("code").GetString());
+        Assert.Equal(2, (await StoredAsync(id))!.Links.Count);
+    }
+
+    [Fact]
+    public async Task Each_project_of_a_quotation_has_its_own_project_in_timesheet()
+    {
+        var id = await SaveAsync();
+        var cut = OpenWithTimesheet(id, FakeSuite.TimeProjects());
+        await MakeProjectAsync(cut);
+        cut.WaitForElement("[data-time-link='project:5']");
+        await MakeProjectAsync(cut, timesheet: false);
+        cut.WaitForElement("[data-time-open='project:6']");
+        Assert.Contains(":project:2:", suite.Requests.Last().Key, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-time-open='project:5'], [data-time-link='project:6']"));
+
+        await cut.Find("[data-time-open='project:6']").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.Equal(
+            ["https://timesheet.example.test/projects/8", "https://timesheet.example.test/projects/9"],
+            cut.FindAll("[data-time-link]").Select(a => a.GetAttribute("href"))));
+        Assert.Equal(["project:5", "project:6"], (await StoredAsync(id))!.Links.Where(l => l.App == "timesheet").Select(l => l.ProjectRef));
+
+        // An invoice is for the latest project, and not for the one in Timesheet.
+        await OpenFormAsync(cut, "invoicing");
+        await cut.Find("[data-draft-form=invoice] .button-row .primary").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-links=invoicing] a")));
+        Assert.Equal("project:6", suite.Requests.Last().Body.GetProperty("project").GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task A_project_that_was_there_already_is_linked_and_opened_in_timesheet()
+    {
+        var id = await SaveAsync();
+        suite.Hosts[FakeSuite.Projects] = _ => FakeSuite.Json("""{"error":"already_exists","existing":{"id":"project:8","title":"First","url":"https://projects.example.test/projects/8"}}""", HttpStatusCode.Conflict);
+        var cut = OpenWithTimesheet(id, FakeSuite.TimeProjects());
+        await MakeProjectAsync(cut);
+        cut.WaitForElement(".contract-note");
+        Assert.Single(suite.Requests);
+        await Button(cut, ".contract-note", "Link to this quotation").ClickAsync(new());
+        cut.WaitForElement("[data-time-link='project:8']");
+        Assert.Equal("""{"app":"project-management","id":"project:8","name":"First"}""", suite.Requests.Last().Body.GetProperty("project").GetRawText());
+    }
+
+    [Fact]
+    public async Task Opening_later_needs_a_saved_accepted_quotation_that_has_the_project_and_a_sign_in()
+    {
+        var id = await SaveAsync();
+        var cut = OpenWithTimesheet(id, FakeSuite.TimeProjects());
+        await MakeProjectAsync(cut, timesheet: false);
+        cut.WaitForElement("[data-time-open]");
+        var drafts = Services.GetRequiredService<QuoteDrafts>();
+        Assert.Equal(DraftState.Changed, (await drafts.OpenInTimesheetAsync(new ClaimsPrincipal(), id, "project:99", Ct)).State);
+
+        cut.Find("#title").Input("Changed");
+        Assert.True(cut.Find("[data-time-open]").HasAttribute("disabled"));
+        var saved = (await StoredAsync(id))!;
+        saved.Status = QuoteStatus.Sent;
+        Assert.True((await s.Quotes.SaveAsync(saved, null, Ct)).Succeeded);
+        Assert.Equal(DraftState.NotAccepted, (await drafts.OpenInTimesheetAsync(new ClaimsPrincipal(), id, "project:5", Ct)).State);
+        cut = Open(id);
+        Assert.NotEmpty(cut.FindAll("[data-links=project-management] a"));
+        Assert.Empty(cut.FindAll("[data-time-open]"));
+
+        saved = (await StoredAsync(id))!;
+        saved.Status = QuoteStatus.Accepted;
+        Assert.True((await s.Quotes.SaveAsync(saved, null, Ct)).Succeeded);
+        tokens.Remove(session);
+        cut = Open(id);
+        await cut.Find("[data-time-open]").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.StartsWith("/auth/oidc/login?next=", cut.Find(".contract-note a").GetAttribute("href"), StringComparison.Ordinal));
+        Assert.DoesNotContain(suite.Requests, r => r.Host == "timesheet");
     }
 
     [Fact]
@@ -532,7 +775,7 @@ public sealed class QuoteDraftPageTests : BunitContext
         await using var alone = new BunitContext();
         using var handler = new FakeSuite();
         alone.AddAuthorization().SetAuthorized("Aino");
-        Configure(alone, s, handler, new SuiteSettings());
+        Configure(alone, s, handler, () => new SuiteSettings());
         var plain = await SaveAsync();
         var linked = await SaveAsync(withCustomer: false);
         await alone.Services.GetRequiredService<QuoteDrafts>().LinkAsync(linked, "invoicing", new DraftRecord("invoice:3", "", "https://invoices.example.test/invoices/3"), [], Ct);

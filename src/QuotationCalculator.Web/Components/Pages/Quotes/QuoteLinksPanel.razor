@@ -1,13 +1,17 @@
 @*
     "Project" and "Invoices": the records made of the quotation in Project Management and Invoicing, and the buttons that
-    open the form for making one. A link stays also when the setting is later removed.
+    open the form for making one. A project's row has also its project in Timesheet, or the button that opens it there. A
+    link stays also when the setting is later removed.
 *@
 @inject SuiteSettings Suite
+@inject QuoteDrafts Drafts
 
 @foreach (var kind in Kinds)
 {
     var links = Quote.Links.Where(l => l.App == kind.App).ToList();
     var offered = kind.Enabled && Quote is { Id: not 0, Status: QuoteStatus.Accepted };
+    var timeOffered = kind.App == QuoteDrafts.Projects && Suite.TimeProjectsEnabled && Quote is { Id: not 0, Status: QuoteStatus.Accepted }
+        && links.Any(l => QuoteDrafts.TimeLink(Quote, l) is null);
     if (links.Count == 0 && !offered)
     {
         continue;
@@ -23,6 +27,24 @@
                     <li>
                         <a href="@link.Url" target="_blank" rel="noopener noreferrer">@link.Title <span class="visually-hidden">@L["contract.newTab"]</span><span aria-hidden="true">↗</span></a>
                         <span class="muted small">@L[kind.Key + ".made", Formatter.Date(DateOnly.FromDateTime(link.LinkedAt.ToLocalTime().DateTime))]</span>
+                        @if (kind.App == QuoteDrafts.Projects)
+                        {
+                            @if (QuoteDrafts.TimeLink(Quote, link) is { } time)
+                            {
+                                <a class="record-time" href="@time.Url" target="_blank" rel="noopener noreferrer" data-time-link="@link.Ref">@L["time.link", time.Title] <span class="visually-hidden">@L["contract.newTab"]</span><span aria-hidden="true">↗</span></a>
+                            }
+                            else if (timeOffered)
+                            {
+                                <button type="button" class="button small" @onclick="() => OpenInTimesheetAsync(link.Ref)" disabled="@(Dirty || opening is not null)" data-time-open="@link.Ref"
+                                        aria-describedby="@(Dirty ? kind.Key + "-save-first" : null)">@(opening == link.Ref ? L["time.opening"] : L["time.open"]) <span class="visually-hidden">@link.Title</span></button>
+                                <div role="status" aria-live="polite">
+                                    @if (problemOf == link.Ref && problem is { } failed)
+                                    {
+                                        <DraftProblem Kind="time" Result="failed" Working="@(Dirty || opening is not null)" OnRetry="() => OpenInTimesheetAsync(link.Ref)" OnReload="ReloadAsync" />
+                                    }
+                                </div>
+                            }
+                        }
                     </li>
                 }
             </ul>
@@ -32,10 +54,10 @@
             <p class="help">@L[kind.Key + ".help"]</p>
             <button type="button" class="button @(links.Count == 0 ? "primary" : null)" @onclick="() => OnOpen.InvokeAsync(kind.App)" disabled="@Dirty"
                     aria-expanded="@(OpenApp == kind.App ? "true" : "false")" aria-describedby="@(Dirty ? kind.Key + "-save-first" : null)">@L[kind.Key + (links.Count == 0 ? ".open" : ".openAnother")]</button>
-            @if (Dirty)
-            {
-                <p class="help" id="@($"{kind.Key}-save-first")">@L["quotes.saveFirst"]</p>
-            }
+        }
+        @if (Dirty && (offered || timeOffered))
+        {
+            <p class="help" id="@($"{kind.Key}-save-first")">@L["quotes.saveFirst"]</p>
         }
     </section>
 }
@@ -52,6 +74,48 @@
 
     [Parameter] public EventCallback<string> OnOpen { get; set; }
 
+    /// <summary>A project was opened in Timesheet, and the quotation links to it.</summary>
+    [Parameter] public EventCallback OnTimeOpened { get; set; }
+
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    /// <summary>The project that is being opened in Timesheet, or null.</summary>
+    private string? opening;
+    private string? problemOf;
+    private DraftResult? problem;
+
     private (string App, string Key, bool Enabled)[] Kinds =>
         [(QuoteDrafts.Projects, "project", Suite.ProjectsEnabled), (QuoteDrafts.Invoices, "invoice", Suite.InvoicesEnabled)];
+
+    private async Task ReloadAsync()
+    {
+        problem = null;
+        await OnReload.InvokeAsync();
+    }
+
+    private async Task OpenInTimesheetAsync(string project)
+    {
+        if (opening is not null)
+        {
+            return;
+        }
+
+        (opening, problem, problemOf) = (project, null, project);
+        try
+        {
+            problem = await Drafts.OpenInTimesheetAsync((await AuthState).User, Quote.Id, project, CancellationToken.None);
+        }
+        finally
+        {
+            opening = null;
+        }
+
+        if (problem.State == DraftState.Made)
+        {
+            problem = null;
+            await OnTimeOpened.InvokeAsync();
+        }
+    }
 }

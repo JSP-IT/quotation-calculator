@@ -197,11 +197,13 @@ public sealed class Quotation
     public List<QuoteLine> Lines { get; set; } = [];
     public List<QuoteScenario> Scenarios { get; set; } = [];
 
-    /// <summary>The projects and invoices made from this quotation in other apps, oldest first.</summary>
+    /// <summary>The projects, invoices and Timesheet projects made from this quotation in other apps, oldest first.</summary>
     public List<QuoteLink> Links { get; set; } = [];
 }
 
-/// <summary>A record in another app that was made from a quotation: a project or an invoice.</summary>
+/// <summary>
+/// A record in another app that was made from a quotation: a project, an invoice or a project's counterpart in Timesheet.
+/// </summary>
 public sealed class QuoteLink
 {
     public int Id { get; set; }
@@ -223,6 +225,12 @@ public sealed class QuoteLink
 
     /// <summary>The rows that were sent (<see cref="QuoteLine.RowRef"/>). Empty for a project.</summary>
     public List<string> Rows { get; set; } = [];
+
+    /// <summary>The code of a project in Project Management, such as "P-2027-005", when that app told it.</summary>
+    public string? Code { get; set; }
+
+    /// <summary>For a project in Timesheet: the <see cref="Ref"/> of the project in Project Management that it was opened of.</summary>
+    public string? ProjectRef { get; set; }
 }
 
 public sealed class QuoteLine

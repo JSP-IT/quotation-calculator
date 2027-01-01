@@ -1,6 +1,7 @@
 @*
     "Make a project": shows what goes to Project Management and lets the person choose the name, the days and the rows
-    that become tasks. Nothing is sent before the person presses the button.
+    that become tasks. Nothing is sent before the person presses the button. With SUITE_TIME_PROJECT_URL the person can also
+    choose to open the project in Timesheet. If that does not succeed, the project is still made and linked.
 *@
 @inject QuoteDrafts Drafts
 
@@ -36,6 +37,15 @@
         }
     </fieldset>
 
+    @if (Drafts.TimeProjectsEnabled)
+    {
+        <label class="checkbox">
+            <input id="project-time" type="checkbox" @bind="openInTimesheet" disabled="@working" aria-describedby="project-time-help" />
+            <span>@L["project.time"]</span>
+        </label>
+        <p class="help" id="project-time-help">@L["project.timeHelp"]</p>
+    }
+
     <dl class="draft-sent">
         <div><dt>@L["field.CustomerId"]</dt><dd>@(string.IsNullOrWhiteSpace(Quote.Customer?.Name) ? L["draft.noCustomer"] : Quote.Customer.Name)</dd></div>
         <div><dt>@L["project.budget"]</dt><dd>@Formatter.Money(Quote.NetTotal, Quote.CurrencyCode, Quote.CurrencyDecimals)</dd></div>
@@ -59,8 +69,11 @@
     /// <summary>The saved, accepted quotation, as it is in the database.</summary>
     [Parameter, EditorRequired] public Quotation Quote { get; set; } = default!;
 
-    /// <summary>The project is there and linked to the quotation.</summary>
-    [Parameter] public EventCallback OnMade { get; set; }
+    /// <summary>
+    /// The project is there and linked to the quotation. Tells what came of opening it in Timesheet, or null when the
+    /// person did not choose that.
+    /// </summary>
+    [Parameter] public EventCallback<DraftResult?> OnMade { get; set; }
 
     [Parameter] public EventCallback OnReload { get; set; }
 
@@ -75,6 +88,7 @@
     private DateOnly? end;
     private bool working;
     private bool repeated;
+    private bool openInTimesheet;
     private DraftResult? outcome;
 
     protected override void OnInitialized()
@@ -114,9 +128,14 @@
         }
 
         (working, repeated) = (true, repeat);
+        DraftResult? time = null;
         try
         {
             outcome = await Drafts.MakeProjectAsync((await AuthState).User, Quote.Id, Quote.ConcurrencyStamp, new ProjectChoice(name ?? string.Empty, start, end, chosen), repeat, CancellationToken.None);
+            if (outcome is { State: DraftState.Made, Draft: { } project })
+            {
+                time = await OpenInTimesheetAsync(project);
+            }
         }
         finally
         {
@@ -125,13 +144,35 @@
 
         if (outcome.State == DraftState.Made)
         {
-            await OnMade.InvokeAsync();
+            await OnMade.InvokeAsync(time);
         }
     }
 
     private async Task LinkAsync(DraftRecord record)
     {
-        await Drafts.LinkAsync(Quote.Id, QuoteDrafts.Projects, record, [], CancellationToken.None);
-        await OnMade.InvokeAsync();
+        if (working)
+        {
+            return;
+        }
+
+        working = true;
+        DraftResult? time;
+        try
+        {
+            await Drafts.LinkAsync(Quote.Id, QuoteDrafts.Projects, record, [], CancellationToken.None);
+            time = await OpenInTimesheetAsync(record);
+        }
+        finally
+        {
+            working = false;
+        }
+
+        await OnMade.InvokeAsync(time);
     }
+
+    /// <summary>The second step, when the person chose it. The project is made and linked already.</summary>
+    private async Task<DraftResult?> OpenInTimesheetAsync(DraftRecord project) =>
+        openInTimesheet && Drafts.TimeProjectsEnabled
+            ? await Drafts.OpenInTimesheetAsync((await AuthState).User, Quote.Id, project.Ref, CancellationToken.None)
+            : null;
 }

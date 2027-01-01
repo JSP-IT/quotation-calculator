@@ -43,8 +43,8 @@ public enum DraftState
     Invalid,
 }
 
-/// <summary>A record in another app: its id, its name there (maybe empty) and its address.</summary>
-public sealed record DraftRecord(string Ref, string Title, string Url);
+/// <summary>A record in another app: its id, its name there (maybe empty), its address and its code when it has one.</summary>
+public sealed record DraftRecord(string Ref, string Title, string Url, string? Code = null);
 
 /// <param name="Draft">The record that was made, when the state is <see cref="DraftState.Made"/>.</param>
 /// <param name="Detail">The other app's own explanation of a refusal: plain text, at most 500 characters.</param>
@@ -80,8 +80,8 @@ public static partial class ContractLinks
 
 /// <summary>
 /// Sends a draft to another app of the suite (a contract to Contract Reminder, a project to Project Management, an
-/// invoice to Invoicing) as the signed-in person, from the server, with the person's own access token and an
-/// Idempotency-Key. The other app applies the person's own role. Its answers are untrusted input: their size and shape
+/// invoice to Invoicing, a made project to Timesheet) as the signed-in person, from the server, with the person's own
+/// access token and, where the contract has one, an Idempotency-Key. The other app applies the person's own role. Its answers are untrusted input: their size and shape
 /// are checked.
 /// </summary>
 public sealed partial class SuiteDraftSender(SuiteTokenStore tokens, IHttpClientFactory httpClients, ILogger<SuiteDraftSender> logger)
@@ -91,7 +91,9 @@ public sealed partial class SuiteDraftSender(SuiteTokenStore tokens, IHttpClient
     private const int MaxDetail = 500;
 
     /// <param name="app">The other app's id, which is also its client id at the provider.</param>
-    public async Task<DraftResult> PostAsync(ClaimsPrincipal user, string app, Uri address, JsonObject body, string key, CancellationToken ct)
+    /// <param name="key">The Idempotency-Key, or null when the other app needs none.</param>
+    /// <param name="part">The property of the answer that has the record.</param>
+    public async Task<DraftResult> PostAsync(ClaimsPrincipal user, string app, Uri address, JsonObject body, string? key, CancellationToken ct, string part = "draft")
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(body);
@@ -108,7 +110,10 @@ public sealed partial class SuiteDraftSender(SuiteTokenStore tokens, IHttpClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue(Localizer.CurrentLanguage));
-        request.Headers.Add("Idempotency-Key", key);
+        if (key is not null)
+        {
+            request.Headers.Add("Idempotency-Key", key);
+        }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(SuiteTokenStore.CallTimeout);
@@ -145,7 +150,7 @@ public sealed partial class SuiteDraftSender(SuiteTokenStore tokens, IHttpClient
             }
 
             using var document = await ReadAsync(response, timeout.Token);
-            if (document is null || Parse(document.RootElement) is not { } draft)
+            if (document is null || Parse(document.RootElement, part) is not { } draft)
             {
                 LogMalformed(logger, app);
                 return DraftResult.Of(DraftState.Unavailable);
@@ -161,14 +166,14 @@ public sealed partial class SuiteDraftSender(SuiteTokenStore tokens, IHttpClient
     }
 
     /// <summary>
-    /// Checks the shape of an answer (contract 1) and reads the draft's id, name and address. Returns null when it is not
-    /// a draft or its address is not an http or https address.
+    /// Checks the shape of an answer (contract 1) and reads the record's id, name and address from its property
+    /// <paramref name="part"/>. Returns null when it is not there or its address is not an http or https address.
     /// </summary>
-    public static DraftRecord? Parse(JsonElement root) =>
+    public static DraftRecord? Parse(JsonElement root, string part = "draft") =>
         root.ValueKind == JsonValueKind.Object
         && root.TryGetProperty("contract", out var contract) && contract.ValueKind == JsonValueKind.Number
         && contract.TryGetInt32(out var version) && version == 1
-        && root.TryGetProperty("draft", out var draft)
+        && root.TryGetProperty(part, out var draft)
             ? Record(draft)
             : null;
 
@@ -199,7 +204,8 @@ public sealed partial class SuiteDraftSender(SuiteTokenStore tokens, IHttpClient
         }
 
         var title = e.TryGetProperty("title", out var name) && name.ValueKind == JsonValueKind.String ? PriceListCatalog.Clean(name.GetString()!) : string.Empty;
-        return new DraftRecord(id.GetString()!, SuiteFeed.Limit(title, 200), new Uri(url.GetString()!).AbsoluteUri);
+        var code = e.TryGetProperty("code", out var given) && given.ValueKind == JsonValueKind.String ? PriceListCatalog.Clean(given.GetString()!) : null;
+        return new DraftRecord(id.GetString()!, SuiteFeed.Limit(title, 200), new Uri(url.GetString()!).AbsoluteUri, QuoteLinks.ValidCode(code) ? code : null);
     }
 
     /// <summary>The body as JSON, or null when it is too large or not JSON.</summary>

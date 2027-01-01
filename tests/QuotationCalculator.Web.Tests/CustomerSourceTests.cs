@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using QuotationCalculator.Web.Components.Pages;
 using QuotationCalculator.Web.Localization;
@@ -306,6 +307,14 @@ public sealed class CustomerRecordsTests
             Assert.True((await quotes.SaveAsync(quote, null, Ct)).Succeeded);
         }
 
+        // A project in Timesheet that was opened of a quotation says nothing about its customer.
+        await using (var db = await app.Service<IDbContextFactory<AppDbContext>>().CreateDbContextAsync(Ct))
+        {
+            var ids = await db.Quotations.Where(q => q.CustomerId == sameName.Id).Select(q => q.Id).ToListAsync(Ct);
+            db.QuoteLinks.AddRange(ids.Select(id => new QuoteLink { QuotationId = id, App = "timesheet", Ref = "timesheet-project:8", Title = "x", Url = "https://timesheet.example.test/projects/8", ProjectRef = "project:5" }));
+            await db.SaveChangesAsync(Ct);
+        }
+
         async Task<HttpResponseMessage> Get(string query, string? token, string language = "en")
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(CustomerRecords.Path + query, UriKind.Relative));
@@ -325,7 +334,7 @@ public sealed class CustomerRecordsTests
 
         // The customer of this app that was brought to Customer Management, which has no business ID.
         Assert.Equal(HttpStatusCode.Unauthorized, (await Get($"?customer=customer:99&refs=quotation-calculator/customer:{sameName.Id}", null)).StatusCode);
-        foreach (var (refs, total) in new[] { ($"quotation-calculator/customer:{sameName.Id}", 1), ($"quotation-calculator%2Fcustomer%3A{sameName.Id}%2Ccustomer-management%2Fcustomer%3A12", 2), ("quotation-calculator/customer:999", 0),
+        foreach (var (refs, total) in new[] { ($"quotation-calculator/customer:{sameName.Id}", 1), ($"quotation-calculator%2Fcustomer%3A{sameName.Id}%2Ccustomer-management%2Fcustomer%3A12", 2), ("quotation-calculator/customer:999", 0), ("timesheet/timesheet-project:8", 0),
             (string.Join(',', Enumerable.Range(1001, 50).Select(i => $"timesheet/customer:{i}")), 0) })
         {
             var found = await (await Get("?customer=customer:99&refs=" + refs, user)).Content.ReadFromJsonAsync<JsonElement>(Ct);

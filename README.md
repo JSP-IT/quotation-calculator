@@ -274,6 +274,7 @@ Every integration is optional, and Quotation Calculator works fully without them
 | [Price List Builder](https://github.com/JSP-IT/price-list-builder) | [Products for the rows of a quotation](#products-from-price-lists) | In: products, units and prices. Out: only the search words and the ids of the products to check | Single sign-on and `SUITE_CATALOG_URL` here |
 | [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Makes a contract draft from an accepted quotation](#contracts-from-accepted-quotations) | Out: the title, number, customer, dates, total without VAT and a link. In: the draft's link | Single sign-on and `SUITE_CONTRACT_URL` here |
 | [Project Management](https://github.com/JSP-IT/project-management) | [Makes a project from an accepted quotation](#projects-and-invoices-from-accepted-quotations) | Out: the name, customer, dates, total without VAT, chosen rows as tasks and a link. In: the project's link | Single sign-on and `SUITE_PROJECT_DRAFT_URL` here |
+| [Timesheet](https://github.com/JSP-IT/timesheet) | [Opens a made project there too](#projects-and-invoices-from-accepted-quotations), for recording hours | Out: the project's id, code and name, and the customer's name, business ID and record. In: the link of the project there | Single sign-on, and `SUITE_TIME_PROJECT_URL` here. A version of Timesheet that has the endpoint |
 | [Invoicing](https://github.com/JSP-IT/invoicing) | [Makes an invoice draft of the chosen rows](#projects-and-invoices-from-accepted-quotations) | Out: the customer, the rows with their selling prices, discounts and VAT, and a link. In: the draft's link | Single sign-on and `SUITE_INVOICE_DRAFT_URL` here |
 | [Customer Management](https://github.com/JSP-IT/customer-management), Contract Reminder | [Finds a new customer's details](#customers-from-other-apps) and compares a saved one with them | In: the name, business id, contact person, email, phone and addresses. Out: the search words, or the id of the customer | Single sign-on and `SUITE_DIRECTORY_URL` here |
 | Customer Management | Shows the quotations of a customer | Out: the number, title, status and date of the quotations. No amounts | Single sign-on here; `SUITE_CUSTOMER_RECORDS_URLS` in Customer Management |
@@ -377,6 +378,7 @@ Settings are read from `appsettings.json` and environment variables (`QuotationC
 | `SUITE_CATALOG_URL` | – | Internal base URL of Price List Builder, for example `http://pricelists:8080`. With single sign-on on, the quotation editor offers **Add from price list**. Empty: no button. See [Products from price lists](#products-from-price-lists). |
 | `SUITE_CONTRACT_URL` | – | Internal base URL of Contract Reminder, for example `http://contracts:8080`. With single sign-on on, an accepted quotation offers **Make a contract draft**. Empty: no button. See [Contracts from accepted quotations](#contracts-from-accepted-quotations). |
 | `SUITE_PROJECT_DRAFT_URL` | – | Internal base URL of Project Management, for example `http://projects:8080`. With single sign-on on, an accepted quotation offers **Make a project**. Empty: no button. See [Projects and invoices](#projects-and-invoices-from-accepted-quotations). |
+| `SUITE_TIME_PROJECT_URL` | – | Internal base URL of Timesheet, for example `http://timesheet:8080`. With single sign-on on, a project that was made of a quotation can be opened in Timesheet too. Empty: not offered. See [Projects and invoices](#projects-and-invoices-from-accepted-quotations). |
 | `SUITE_INVOICE_DRAFT_URL` | – | Internal base URL of Invoicing, for example `http://invoices:8080`. With single sign-on on, an accepted quotation offers **Make an invoice draft**. Empty: no button. See [Projects and invoices](#projects-and-invoices-from-accepted-quotations). |
 | `SUITE_DIRECTORY_URL` | – | Internal base URLs of the apps whose directories the customer form searches, separated by commas (at most 10), for example `http://customers:8080,http://contracts:8080`. The results are shown in this order. With single sign-on on, a new customer offers **Find in another app**. Empty: no search. See [Customers from other apps](#customers-from-other-apps). |
 
@@ -391,6 +393,7 @@ Company details, branding, VAT rates, currency and pricing defaults are set in t
 | Add rows from Price List Builder's price lists (with `SUITE_CATALOG_URL`) | ✓ | ✓ |
 | Make a contract draft of an accepted quotation in Contract Reminder (with `SUITE_CONTRACT_URL`) | ✓ | ✓ |
 | Make a project or an invoice draft of an accepted quotation (with `SUITE_PROJECT_DRAFT_URL`, `SUITE_INVOICE_DRAFT_URL`) | ✓ | ✓ |
+| Open a made project in Timesheet (with `SUITE_TIME_PROJECT_URL`, and as an administrator of Timesheet) | ✓ | ✓ |
 | Create, edit and delete customers | ✓ | ✓ |
 | Fill in a new customer from another app's directory, and compare a saved one with it (with `SUITE_DIRECTORY_URL`) | ✓ | ✓ |
 | Company details, branding, VAT rates and pricing defaults | | ✓ |
@@ -631,6 +634,12 @@ roles) can use them; in the other application the person needs a role that may a
 - **The project** (`POST /api/suite/project-drafts`) gets a name (the quotation's title), the start and end that you choose,
   the customer, the total excluding VAT as its budget and the rows that you choose as its tasks; service and labour rows are
   chosen to begin with. A row whose unit is `h`, `hour`, `tunti` or the like gives the estimated hours. At most 100 tasks.
+- **The project in Timesheet** (`POST /api/suite/time-projects`, with `SUITE_TIME_PROJECT_URL`). The form has **Open the project in
+  Timesheet too**, which is not chosen to begin with. When you choose it, the project is made first and then opened in Timesheet with
+  its name and code, so that hours can be recorded at once. Of the customer go the name, the business ID and the reference to its
+  record. Only an administrator of Timesheet may open projects there. If this second step does not succeed, the project stays made and linked, the
+  page tells what happened, and the project's row has a button for trying again later. Timesheet opens the same project only once. An
+  administrator of Timesheet can also take the project from Project Management.
 - **The invoice draft** (`POST /api/suite/invoice-drafts`) gets the customer with the billing address, the rows that you choose
   with their quantity, unit, selling price, discount and VAT rate, and the project if there is one. The rows' share of a
   discount of the whole quotation is a row of its own for each VAT rate, so invoices of a part each add up to
@@ -739,8 +748,8 @@ tests/
   signature, issuer, audience, expiry and nonce. The summary endpoint accepts only signed access tokens for the
   application's client. With single sign-on on, the session cookie is `SameSite=Lax`, because the session starts
   on the provider's cross-site redirect back to the application.
-- With `SUITE_URL`, `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL`, `SUITE_PROJECT_DRAFT_URL`, `SUITE_INVOICE_DRAFT_URL` or
-  `SUITE_DIRECTORY_URL`, the person's access and refresh tokens stay in the server's
+- With `SUITE_URL`, `SUITE_CATALOG_URL`, `SUITE_CONTRACT_URL`, `SUITE_PROJECT_DRAFT_URL`, `SUITE_TIME_PROJECT_URL`,
+  `SUITE_INVOICE_DRAFT_URL` or `SUITE_DIRECTORY_URL`, the person's access and refresh tokens stay in the server's
   memory, refreshed and discarded as described in [Products from price lists](#products-from-price-lists); the
   session cookie holds only a random id for them. Calls to the other apps and the suite
   dashboard follow no redirects and their answers are validated; the suite bar's text is shown as text.
