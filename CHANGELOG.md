@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Open a draft of a quotation from a file.** *Quotations → Open a draft file* reads a file that was saved in AI Workflow Toolkit,
+  with the title, the customer's name, a description, a deadline and the rows. You correct it, leave out rows and choose
+  the customer, and only then is a draft quotation made. The file never has prices: the rows start at the price 0, and the
+  quotation tells how many are missing. The deadline goes to the internal notes, which are never printed. The same
+  draft makes a second quotation only when you ask for it. The format is in
+  [docs/quotation-draft-file.md](docs/quotation-draft-file.md). Everything works without AI Workflow Toolkit as before.
+
 ## [0.14.0] - 2027-01-01
 
 ### Added

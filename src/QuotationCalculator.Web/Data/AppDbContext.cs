@@ -55,6 +55,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(q => q.ConcurrencyStamp).IsConcurrencyToken();
             e.Property(q => q.ContractRef).HasMaxLength(80);
             e.Property(q => q.ContractUrl).HasMaxLength(500);
+            e.Property(q => q.SourceApp).HasMaxLength(40);
+            e.Property(q => q.SourceRef).HasMaxLength(80);
+            e.HasIndex(q => q.SourceRef);
             e.HasOne(q => q.Customer).WithMany(c => c.Quotations).HasForeignKey(q => q.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(q => q.CreatedBy).WithMany().HasForeignKey(q => q.CreatedById).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(q => q.Lines).WithOne().HasForeignKey(l => l.QuotationId).OnDelete(DeleteBehavior.Cascade);

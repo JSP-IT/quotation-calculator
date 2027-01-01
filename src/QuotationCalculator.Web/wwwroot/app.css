@@ -395,6 +395,15 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
 .line-cost-source { margin-top: .5rem; font-size: .85rem; color: var(--muted); }
 .line-cost-source summary { cursor: pointer; }
 
+/* "Open a draft file": the rows of the file before a quotation is made from it. */
+.draft-preview .checkbox { overflow-wrap: anywhere; }
+.draft-fields { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 7rem 7rem; gap: .6rem; margin-top: .6rem; }
+@media (max-width: 640px) {
+    .draft-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .draft-fields .kind, .draft-fields .description { grid-column: span 2; }
+}
+.line-item.left-out .draft-fields { opacity: .55; }
+
 /* "Find in another app" on the new-customer form: details from another app's directory. */
 .directory-lookup { margin: 0 0 1rem; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .directory-lookup h3 { margin: 0 0 .5rem; }

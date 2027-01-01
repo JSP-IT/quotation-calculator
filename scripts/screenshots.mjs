@@ -115,6 +115,20 @@ async function costFile(language) {
   return Buffer.from(text);
 }
 
+// The example of docs/quotation-draft-file.md; in Finnish with Finnish texts.
+const draftTexts = {
+  'Website with online orders': 'Verkkosivut ja verkkotilaukset', 'Green Valley Bakery': 'Leipomo Vihreä laakso',
+  'A new website with online orders for the bakery.': 'Leipomolle uudet verkkosivut, joilla voi myös tilata.',
+  "The orders go to the bakery's own email.": 'Tilaukset tulevat leipomon omaan sähköpostiin.',
+  'Design and building of the website': 'Verkkosivujen suunnittelu ja toteutus', 'Logo on the front page': 'Logo etusivulle',
+  'Training for the staff': 'Henkilöstön koulutus', '"pcs"': '"kpl"',
+};
+async function draftFile(language) {
+  let text = await readFile(new URL('../docs/quotation-draft-v1.json', import.meta.url), 'utf8');
+  if (language === 'fi') for (const [en, fi] of Object.entries(draftTexts)) text = text.replaceAll(en, fi);
+  return Buffer.from(text);
+}
+
 // The same views in both languages; Finnish ones go to fi/ with the same names.
 const mainQuote = { en: 'Meeting room renovation', fi: 'Neuvotteluhuoneen remontti' };
 async function views(s, language) {
@@ -143,6 +157,15 @@ async function views(s, language) {
   await s.page.locator('.cost-import').screenshot({ path: file(`${dir}cost-import.png`) });
   await s.page.setViewportSize({ width: 1440, height: 900 });
   console.log('saved', `${dir}cost-import.png`);
+
+  // The preview of a draft file from AI Workflow Toolkit. No quotation is made.
+  await shot(s, '/quotes/from-file', `${dir}quotation-draft.png`, {
+    fullPage: true,
+    before: async (p) => {
+      await p.setInputFiles('#draft-file', { name: 'quotation-draft.json', mimeType: 'application/json', buffer: await draftFile(language) });
+      await p.waitForSelector('.draft-preview .line-item');
+    },
+  });
 
   // PDF of the same quotation, in the quotation's own language.
   const pdf = await s.page.request.get(`${s.base}/${quote}/pdf`);
