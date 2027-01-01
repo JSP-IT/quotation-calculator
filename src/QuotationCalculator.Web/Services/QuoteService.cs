@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using QuotationCalculator.Core.Pricing;
 using QuotationCalculator.Web.Data;
@@ -350,7 +349,7 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         return true;
     }
 
-    /// <summary>Assigns the next number of the year (PREFIX-YYYY-NNNN) to a new quotation and saves, retrying if another save took it.</summary>
+    /// <summary>Saves, and gives a new quotation the next number of the year (PREFIX-YYYY-NNNN) in the same transaction.</summary>
     private async Task SaveWithNumberAsync(AppDbContext db, Quotation quote, CancellationToken ct)
     {
         if (quote.Id != 0 || quote.Number.Length > 0)
@@ -360,30 +359,10 @@ public sealed class QuoteService(IDbContextFactory<AppDbContext> dbFactory, Sett
         }
 
         var prefix = (await settings.GetAsync(ct)).QuoteNumberPrefix;
-        for (var attempt = 0; ; attempt++)
-        {
-            quote.Number = await NextNumberAsync(db, prefix, quote.IssueDate.Year, ct);
-            try
-            {
-                await db.SaveChangesAsync(ct);
-                return;
-            }
-            catch (DbUpdateException) when (attempt < 4)
-            {
-                // Another quotation got the same number first; try the next one.
-            }
-        }
-    }
-
-    internal static async Task<string> NextNumberAsync(AppDbContext db, string prefix, int year, CancellationToken ct)
-    {
-        var start = $"{prefix}-{year.ToString(CultureInfo.InvariantCulture)}-";
-        // Demo quotations have numbers of their own and never move the real numbering.
-        var numbers = await db.Quotations.AsNoTracking().Where(q => !q.IsDemo && q.Number.StartsWith(start)).Select(q => q.Number).ToListAsync(ct);
-        var max = numbers
-            .Select(n => int.TryParse(n.AsSpan(start.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : 0)
-            .DefaultIfEmpty(0)
-            .Max();
-        return start + (max + 1).ToString("0000", CultureInfo.InvariantCulture);
+        // SQLite's write lock is taken here, before the numbers are read: a save at the same moment waits for its turn.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        quote.Number = await QuoteNumbers.NextAsync(db, prefix, quote.IssueDate.Year, ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 }

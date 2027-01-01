@@ -74,7 +74,7 @@
     /// <summary>What every app answered, for a screen reader: also that one of them did not.</summary>
     private string Announcement => string.Join(' ', results
         .Where(r => r.AppName.Length > 0 && (r.State == DirectoryState.Ok || results.Count > 1))
-        .Select(r => r.State == DirectoryState.Ok ? L["directory.count", r.Items.Count, r.AppName] + "." : L["directory.failed", r.AppName]));
+        .Select(r => r.State == DirectoryState.Ok ? L.Count("directory.count", r.Items.Count, r.AppName) + "." : L["directory.failed", r.AppName]));
 
     private async Task SearchAsync()
     {

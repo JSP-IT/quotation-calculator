@@ -100,6 +100,8 @@ public sealed class SuiteDemoNumberTests
         }
 
         Assert.Equal("Q-2026-0003", await SaveRealAsync(s));
+        await using var after = await s.DbFactory.CreateDbContextAsync(Ct);
+        Assert.Equal(("Q", 2026, 3), (await after.QuoteNumbers.ToListAsync(Ct)).Select(n => (n.Prefix, n.Year, n.Highest)).Single());
     }
 }
 

@@ -605,7 +605,7 @@ public sealed class QuoteDraftPageTests : BunitContext
         Assert.Contains("€1,116.00", cut.Find("[data-draft-form=invoice] .draft-sent").TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("€200.00", cut.Find("[data-draft-form=invoice]").TextContent, StringComparison.Ordinal);
         Assert.Empty(suite.Requests);
-        await Button(cut, "[data-draft-form]", "Make a draft of 1 rows").ClickAsync(new());
+        await Button(cut, "[data-draft-form]", "Make a draft of 1 row").ClickAsync(new());
 
         cut.WaitForAssertion(() => Assert.Equal("https://invoices.example.test/invoices/5", cut.Find("[data-links=invoicing] a").GetAttribute("href")));
         var sent = Assert.Single(suite.Requests).Body.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).ToList();

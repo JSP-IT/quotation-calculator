@@ -20,6 +20,10 @@ public sealed class Localizer
     public string this[string key, params object?[] args] =>
         string.Format(CultureInfo.CurrentCulture, Get(CurrentLanguage, key), args);
 
+    /// <summary>A text that counts something, the count as its first placeholder: "key.one" when there is one, otherwise "key".</summary>
+    public string Count(string key, int count, params object?[] args) =>
+        this[count == 1 ? key + ".one" : key, [count, .. args]];
+
     public static string Get(string language, string key)
     {
         var table = language == Finnish ? Strings.Fi : Strings.En;

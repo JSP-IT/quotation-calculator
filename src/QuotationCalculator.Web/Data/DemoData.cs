@@ -171,6 +171,7 @@ public static class DemoData
         }
 
         db.Quotations.AddRange(office, bakeryQuote, studioQuote);
+        await QuoteNumbers.RecordAsync(db, QuoteNumbers.Of([office, bakeryQuote, studioQuote]), ct);
         await db.SaveChangesAsync(ct);
     }
 }

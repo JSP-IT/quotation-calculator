@@ -13,6 +13,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<QuoteLine> QuoteLines => Set<QuoteLine>();
     public DbSet<QuoteScenario> QuoteScenarios => Set<QuoteScenario>();
     public DbSet<QuoteLink> QuoteLinks => Set<QuoteLink>();
+    public DbSet<QuoteNumberSeries> QuoteNumbers => Set<QuoteNumberSeries>();
     public DbSet<EndedSession> EndedSessions => Set<EndedSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -79,6 +80,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(l => l.Url).HasMaxLength(500);
             e.Property(l => l.Code).HasMaxLength(30);
             e.Property(l => l.ProjectRef).HasMaxLength(80);
+        });
+
+        modelBuilder.Entity<QuoteNumberSeries>(e =>
+        {
+            e.HasKey(n => new { n.Prefix, n.Year });
+            e.Property(n => n.Prefix).HasMaxLength(40);
         });
 
         modelBuilder.Entity<EndedSession>(e =>

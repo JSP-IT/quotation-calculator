@@ -134,8 +134,15 @@ public sealed record ExportRecordLink(string App, string Ref, string Title, stri
 /// </summary>
 public sealed record ExportContractLink(string Ref, string Url, DateTimeOffset LinkedAt);
 
+/// <summary>
+/// The highest quotation number given with a prefix in a year, also when that quotation has been deleted. Optional: earlier
+/// versions do not read it, and their documents import as they are.
+/// </summary>
+public sealed record ExportQuoteNumbers(string Prefix, int Year, int Highest);
+
 /// <summary>The app's own content: the <c>data</c> of the export document.</summary>
-public sealed record ExportData(ExportSettings Settings, List<ExportVatRate> VatRates, List<ExportCustomer> Customers, List<ExportQuotation> Quotations);
+public sealed record ExportData(ExportSettings Settings, List<ExportVatRate> VatRates, List<ExportCustomer> Customers, List<ExportQuotation> Quotations,
+    List<ExportQuoteNumbers>? QuoteNumbers = null);
 
 /// <summary>The export document of <c>GET /api/suite/export</c> (integration contract 1).</summary>
 public sealed record ExportDocument(
@@ -235,7 +242,10 @@ public static class SuiteExportData
             [.. links[q.Id].OrderBy(x => x.Id).Select(x => new ExportRecordLink(x.App, x.Ref, x.Title, x.Url, x.LinkedAt, x.Rows, x.Code, x.ProjectRef))]))
             .ToList();
 
-        var data = new ExportData(settings, vatRates, customers, quotations);
+        var numbers = (await db.QuoteNumbers.AsNoTracking().ToListAsync(ct)).OrderBy(n => n.Prefix, StringComparer.Ordinal).ThenBy(n => n.Year)
+            .Select(n => new ExportQuoteNumbers(n.Prefix, n.Year, n.Highest)).ToList();
+
+        var data = new ExportData(settings, vatRates, customers, quotations, numbers);
         return new ExportDocument(1, Suite.SuiteSummary.App, Format, FormatVersion, AppVersion,
             now.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), exportUsers, data, Counts(data));
     }
@@ -523,7 +533,15 @@ public static class SuiteExportData
         UniqueIds("quotations", quotations.Select(q => q.Quote.Id));
         UniqueIds("quotations[].lines", quotations.SelectMany(q => q.Quote.Lines).Select(l => l.Id));
         UniqueIds("quotations[].scenarios", quotations.SelectMany(q => q.Quote.Scenarios).Select(x => x.Id));
-        return new ImportPlan(users, settings, vatRates, customers, quotations);
+
+        var given = data.QuoteNumbers ?? [];
+        if (!given.All(n => n is { Prefix.Length: >= 1 and <= 40, Year: >= 1 and <= 9999, Highest: >= 1 and <= QuoteNumbers.Max }))
+        {
+            Fail($"quoteNumbers: each needs a prefix of 1 to 40 characters, a year and a highest number of 1 to {QuoteNumbers.Max}");
+        }
+
+        return new ImportPlan(users, settings, vatRates, customers, quotations,
+            [.. given.Select(n => new QuoteNumberSeries { Prefix = n.Prefix, Year = n.Year, Highest = n.Highest })]);
     }
 
     /// <summary>
@@ -603,6 +621,8 @@ public static class SuiteExportData
             db.Quotations.Add(quote);
         }
 
+        // The numbering goes on after the imported quotations and after the numbers that were given before the move.
+        await QuoteNumbers.RecordAsync(db, plan.QuoteNumbers.Concat(QuoteNumbers.Of(plan.Quotations.Select(q => q.Quote))), ct);
         await db.SaveChangesAsync(ct);
         return new ImportOutcome(
             new() { ["customers"] = plan.Customers.Count, ["quotations"] = plan.Quotations.Count }, matched, created);
@@ -694,4 +714,5 @@ public sealed record ImportPlan(
     CompanySettings Settings,
     List<VatRate> VatRates,
     List<Customer> Customers,
-    List<(Quotation Quote, string? CreatedBy)> Quotations);
+    List<(Quotation Quote, string? CreatedBy)> Quotations,
+    List<QuoteNumberSeries> QuoteNumbers);

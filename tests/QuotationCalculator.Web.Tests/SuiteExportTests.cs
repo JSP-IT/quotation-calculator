@@ -311,6 +311,8 @@ public sealed class SuiteExportTests
         Assert.Equal(["id", "price", "vatIncluded"], catalogItem.AsObject().Select(p => p.Key));
         Assert.Equal(("list-8:row-3", 4.90m, true), ((string)catalogItem["id"]!,
             decimal.Parse((string)catalogItem["price"]!, System.Globalization.CultureInfo.InvariantCulture), (bool)catalogItem["vatIncluded"]!));
+        // The deleted quotation had Q-2026-0005.
+        Assert.Equal("""[{"prefix":"Q","year":2026,"highest":6}]""", data["quoteNumbers"]!.ToJsonString());
         Assert.Equal(2, (int)document["counts"]!["customers"]!);
         Assert.Equal(5, (int)document["counts"]!["quotations"]!);
 
@@ -467,6 +469,9 @@ public sealed class SuiteExportTests
         await RefusedAsync(d => d["data"]!["settings"]!["logo"]!["contentType"] = "image/jpeg", "invalid_document");
         await RefusedAsync(d => d["users"]![1]!["email"] = d["users"]![0]!["email"]!.DeepClone(), "invalid_document");
         await RefusedAsync(d => d["data"] = null, "invalid_document");
+        await RefusedAsync(d => d["data"]!["quoteNumbers"]![0]!["highest"] = 0, "invalid_document");
+        await RefusedAsync(d => d["data"]!["quoteNumbers"]![0]!["prefix"] = "", "invalid_document");
+        await RefusedAsync(d => d["data"]!["quoteNumbers"]![0] = null, "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![2]!["lines"]![1]!["costSource"]!["unitCost"] = "-1.00", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["ref"] = "contract 12", "invalid_document");
         await RefusedAsync(d => d["data"]!["quotations"]![1]!["contractLink"]!["url"] = "javascript:alert(1)", "invalid_document");
@@ -520,6 +525,66 @@ public sealed class SuiteExportTests
         expected["data"]!["customers"]![0]!["source"]!["url"] = "https://customers.new.example/customers/12";
         expected["data"]!["customers"]![1]!["source"]!["url"] = "https://contracts.new.example/cr/partners/3";
         Assert.Equal(expected.ToJsonString(), WithoutExportedAt(await target.ExportAsync()).ToJsonString());
+    }
+
+    [Fact]
+    public async Task The_numbering_goes_on_after_the_imported_quotations()
+    {
+        using var provider = new FakeOidcProvider();
+        await using var source = new SuiteApp(provider);
+        await FillAsync(source);
+        var newest = Assert.Single(await source.Service<QuoteService>().ListAsync("For a demo customer", ct: Ct));
+        Assert.Equal("Q-2026-0006", newest.Number);
+        Assert.True(await source.Service<QuoteService>().DeleteAsync(newest.Id, Ct));
+        var document = JsonNode.Parse(await source.ExportAsync())!;
+
+        // The number of a quotation that was deleted before the move is not given again after it.
+        await using var target = new SuiteApp(provider);
+        Assert.Equal(HttpStatusCode.OK, (await target.ImportAsync(document)).StatusCode);
+        Assert.Equal("Q-2026-0007", await SaveAsync(target));
+
+        // An earlier version tells only the quotations, of which Q-2026-0004 is the newest. An app that has given higher
+        // numbers itself goes on after them.
+        document["data"]!.AsObject().Remove("quoteNumbers");
+        await using var old = new SuiteApp(provider);
+        Assert.Equal(HttpStatusCode.OK, (await old.ImportAsync(document)).StatusCode);
+        var imported = Assert.Single(await old.Service<QuoteService>().ListAsync("Q-2026-0004", ct: Ct));
+        Assert.True(await old.Service<QuoteService>().DeleteAsync(imported.Id, Ct));
+        Assert.Equal("Q-2026-0005", await SaveAsync(old));
+
+        await using var used = new SuiteApp(provider);
+        for (var i = 0; i < 5; i++)
+        {
+            await SaveAsync(used, delete: true);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await used.ImportAsync(document)).StatusCode);
+        Assert.Equal("Q-2026-0006", await SaveAsync(used));
+
+        static async Task<string> SaveAsync(SuiteApp app, bool delete = false)
+        {
+            var quotes = app.Service<QuoteService>();
+            var id = (await quotes.SaveAsync(TestServices.SampleQuote(), null, Ct)).Value;
+            var number = (await quotes.GetAsync(id, Ct))!.Number;
+            Assert.True(!delete || await quotes.DeleteAsync(id, Ct));
+            return number;
+        }
+    }
+
+    [Fact]
+    public async Task The_file_of_the_settings_page_has_the_same_document_as_the_endpoint()
+    {
+        using var provider = new FakeOidcProvider();
+        await using var app = new AppFactory { Provider = provider, Settings = FakeOidcProvider.Settings(localLogin: true) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(SuiteExport.ExportPath, UriKind.Relative));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", provider.Sign(FakeOidcProvider.Person(SuiteApp.Admin, "export-admin@example.com", "admin")));
+        var endpoint = await app.Client().SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.OK, endpoint.StatusCode);
+
+        var client = app.Client();
+        Assert.Equal(HttpStatusCode.Redirect, (await IntegrationTests.PostLoginAsync(client, DemoData.AdminEmail, DemoData.AdminPassword)).StatusCode);
+        var file = await client.GetStringAsync(new Uri("/settings/export", UriKind.Relative), Ct);
+        Assert.Equal(WithoutExportedAt(await endpoint.Content.ReadAsStringAsync(Ct)).ToJsonString(), WithoutExportedAt(file).ToJsonString());
     }
 
     [Fact]

@@ -86,7 +86,7 @@
             }
         </div>
         <div class="button-row">
-            <button type="button" class="button primary" @onclick="() => SendAsync(false)" disabled="@(working || Blocker is not null)">@(working ? L["invoice.making"] : L["invoice.make", chosen.Count])</button>
+            <button type="button" class="button primary" @onclick="() => SendAsync(false)" disabled="@(working || Blocker is not null)">@(working ? L["invoice.making"] : L.Count("invoice.make", chosen.Count))</button>
             <button type="button" class="button" @onclick="() => OnClose.InvokeAsync()">@L["action.cancel"]</button>
         </div>
     }

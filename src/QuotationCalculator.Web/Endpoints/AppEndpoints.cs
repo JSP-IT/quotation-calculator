@@ -1,7 +1,10 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using QuotationCalculator.Web.Auth;
+using QuotationCalculator.Web.Data;
 using QuotationCalculator.Web.Localization;
 using QuotationCalculator.Web.Pdf;
 using QuotationCalculator.Web.Services;
@@ -73,6 +76,16 @@ public static class AppEndpoints
             var pdf = QuotePdfRenderer.Render(quote, result, await settings.GetAsync(ct), language);
             return Results.File(pdf, "application/pdf", download == true ? FileName(quote.Number) : null);
         }).RequireAuthorization();
+
+        // The document of GET /api/suite/export as a file for an administrator's own session, also without single sign-on.
+        app.MapGet("/settings/export", async (HttpContext http, IDbContextFactory<AppDbContext> dbFactory, TimeProvider clock, CancellationToken ct) =>
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            var document = await SuiteExportData.ExportAsync(db, clock.GetUtcNow(), ct);
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.File(JsonSerializer.SerializeToUtf8Bytes(document, SuiteExportData.Json), "application/json",
+                $"quotation-calculator-{clock.GetLocalNow():yyyy-MM-dd}.json");
+        }).RequireAuthorization(policy => policy.RequireRole(AppClaims.AdminRole));
     }
 
     /// <summary>
