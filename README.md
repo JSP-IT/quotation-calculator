@@ -19,7 +19,7 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 
 ![Quotation editor with rows, live totals, VAT breakdown and margin indicator](docs/screenshots/quote-editor.png)
 
-> **Status: v0.12.1.** One language and one sign-out with the suite, and an isolated mode for closed networks. Single sign-on (OpenID Connect) and [Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, customers are shared with Contract Reminder, and the dashboard's bell tells about your quotations that are about to expire. New in 0.10.0: Cashflow Planner can show the sent and accepted quotations as expected income in its forecast; in 0.10.1 a quotation made into a contract draft in Contract Reminder is left out, as the contract carries its payments. New in 0.11.0: Finnish sample data and a phone layout fix. See the [changelog](CHANGELOG.md).
+> **Status: v0.13.0.** An accepted quotation becomes a project in Project Management and invoice drafts in Invoicing, customers come from several apps, and costs can be imported from Expense Calculator. Single sign-on (OpenID Connect) and [Business Suite](https://github.com/JSP-IT/jsp-business-suite) integration: the suite dashboard shows the calculator's numbers and, in its feed, the quotations whose validity ends today and those sent or accepted today. The suite can read the quotations' deadlines for its calendars, add or remove marked demo data and move all the calculator's data to another installation, rows can be added from the price lists of Price List Builder, an accepted quotation becomes a contract draft in Contract Reminder, customers are shared with Contract Reminder, and the dashboard's bell tells about your quotations that are about to expire. New in 0.10.0: Cashflow Planner can show the sent and accepted quotations as expected income in its forecast; in 0.10.1 a quotation made into a contract draft in Contract Reminder is left out, as the contract carries its payments. New in 0.11.0: Finnish sample data and a phone layout fix. See the [changelog](CHANGELOG.md).
 
 ## Contents
 
@@ -124,19 +124,19 @@ To try the application with sample data, set `QuotationCalculator__SeedDemoData:
 before the first start (see [Sample data](#sample-data)).
 
 Ready-made images for `linux/amd64` and `linux/arm64` are published with each release as
-`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.12.1`, or `0.12` for the latest 0.12 release).
+`ghcr.io/jsp-it/quotation-calculator:<version>` (for example `0.13.0`, or `0.13` for the latest 0.13 release).
 
 ### From a release
 
 Requires the [ASP.NET Core Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 or later for the
 latest security fixes.
 
-1. Download `quotation-calculator-v0.12.1.tar.gz` (or `.zip`) from the
+1. Download `quotation-calculator-v0.13.0.tar.gz` (or `.zip`) from the
    [releases page](https://github.com/JSP-IT/quotation-calculator/releases) and check it against `SHA256SUMS`.
 2. Extract it and start the application:
 
    ```bash
-   cd quotation-calculator-v0.12.1
+   cd quotation-calculator-v0.13.0
    ASPNETCORE_URLS=http://127.0.0.1:8080 dotnet QuotationCalculator.Web.dll
    ```
 
@@ -273,10 +273,10 @@ Every integration is optional, and Quotation Calculator works fully without them
 | --- | --- | --- | --- |
 | [Price List Builder](https://github.com/JSP-IT/price-list-builder) | [Products for the rows of a quotation](#products-from-price-lists) | In: products, units and prices. Out: only the search words and the ids of the products to check | Single sign-on and `SUITE_CATALOG_URL` here |
 | [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Makes a contract draft from an accepted quotation](#contracts-from-accepted-quotations) | Out: the title, number, customer, dates, total without VAT and a link. In: the draft's link | Single sign-on and `SUITE_CONTRACT_URL` here |
-| Project Management \* | [Makes a project from an accepted quotation](#projects-and-invoices-from-accepted-quotations) | Out: the name, customer, dates, total without VAT, chosen rows as tasks and a link. In: the project's link | Single sign-on and `SUITE_PROJECT_DRAFT_URL` here |
-| Invoicing \* | [Makes an invoice draft of the chosen rows](#projects-and-invoices-from-accepted-quotations) | Out: the customer, the rows with their selling prices, discounts and VAT, and a link. In: the draft's link | Single sign-on and `SUITE_INVOICE_DRAFT_URL` here |
-| Customer Management \*, Contract Reminder | [Finds a new customer's details](#customers-from-other-apps) and compares a saved one with them | In: the name, business id, contact person, email, phone and addresses. Out: the search words, or the id of the customer | Single sign-on and `SUITE_DIRECTORY_URL` here |
-| Customer Management \* | Shows the quotations of a customer | Out: the number, title, status and date of the quotations. No amounts | Single sign-on here; `SUITE_CUSTOMER_RECORDS_URLS` in Customer Management |
+| [Project Management](https://github.com/JSP-IT/project-management) | [Makes a project from an accepted quotation](#projects-and-invoices-from-accepted-quotations) | Out: the name, customer, dates, total without VAT, chosen rows as tasks and a link. In: the project's link | Single sign-on and `SUITE_PROJECT_DRAFT_URL` here |
+| [Invoicing](https://github.com/JSP-IT/invoicing) | [Makes an invoice draft of the chosen rows](#projects-and-invoices-from-accepted-quotations) | Out: the customer, the rows with their selling prices, discounts and VAT, and a link. In: the draft's link | Single sign-on and `SUITE_INVOICE_DRAFT_URL` here |
+| [Customer Management](https://github.com/JSP-IT/customer-management), Contract Reminder | [Finds a new customer's details](#customers-from-other-apps) and compares a saved one with them | In: the name, business id, contact person, email, phone and addresses. Out: the search words, or the id of the customer | Single sign-on and `SUITE_DIRECTORY_URL` here |
+| Customer Management | Shows the quotations of a customer | Out: the number, title, status and date of the quotations. No amounts | Single sign-on here; `SUITE_CUSTOMER_RECORDS_URLS` in Customer Management |
 | Contract Reminder, [Timesheet](https://github.com/JSP-IT/timesheet) | Find a customer of this application | Out: the same details of the customers here | Single sign-on here; `SUITE_DIRECTORY_URL` in the other app |
 | [Cashflow Planner](https://github.com/JSP-IT/cashflow-planner) | [Expected income in the forecast](#expected-income-in-cashflow-planner) | Out: sent and accepted quotations with their amounts and dates | Single sign-on here; `SUITE_CASHFLOW_URLS` in Cashflow Planner |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Show when quotations expire | Out: the last days of validity of sent quotations | Single sign-on here; `SUITE_AGENDA_URLS` in the other app |
@@ -285,7 +285,7 @@ Every integration is optional, and Quotation Calculator works fully without them
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | Unit costs and hourly costs for the rows of a draft quotation | In: a [file](docs/unit-cost-file.md) that a person exports there and imports here: the name, unit, cost, VAT and calculation of each cost. Out: nothing | None: no connection, no suite and no setting. A version of Expense Calculator that has *Unit costs* |
 | Customers, without any application | PDF in Finnish or English | Out: the quotation | None |
 
-\* These applications have not been released yet. Their connections follow the
+The connections to Customer Management, Project Management and Invoicing follow the
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md#customers-projects-and-invoices) and are off without their addresses.
 
 - **From price list to contract.** You quote the renovation of a club room: the flooring and paint come from the price
