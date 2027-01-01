@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.13.0] - 2027-01-01
+
 ### Added
 
 - **Projects and invoices from accepted quotations** in Business Suite. *Make a project* sends the customer, the
@@ -384,7 +386,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.1...v0.11.2
