@@ -55,7 +55,7 @@ public sealed partial class LocalizationTests
         var counted = Directory.EnumerateFiles(SourceDirectory(), "*.razor", SearchOption.AllDirectories)
             .SelectMany(f => CountedKey().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value)).Distinct().ToList();
         Assert.Contains("invoice.make", counted);
-        Assert.Empty(counted.SelectMany(k => new[] { k, k + ".one" }).Where(k => !en.ContainsKey(k)));
+        Assert.All(counted, k => Assert.True(en.ContainsKey(k) && en.ContainsKey(k + ".one"), k));
         Assert.Equal(counted.Order(), en.Keys.Where(k => k.EndsWith(".one", StringComparison.Ordinal)).Select(k => k[..^4]).Order());
     }
 
