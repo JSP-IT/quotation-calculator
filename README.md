@@ -105,8 +105,10 @@ Runs on your own server with a single SQLite file. No paid services, external AP
 | **In Finnish**: the whole interface, numbers and dates. | **Settings**: company details, branding, VAT rates and pricing defaults. |
 | ![Customers](docs/screenshots/customers.png) | ![Editor on a phone](docs/screenshots/mobile-editor.png) |
 | **Customers** with their preferred quotation language. | **Responsive** layout on a phone. |
-| ![Preview of a cost import](docs/screenshots/cost-import.png) | |
-| **Import costs**: what every cost of a file does to the draft, before anything is saved. | |
+| ![Preview of a cost import](docs/screenshots/cost-import.png) | ![Making a project of an accepted quotation, with the choice to open it in Timesheet too](docs/screenshots/project-draft.png) |
+| **Import costs**: what every cost of a file does to the draft, before anything is saved. | **Make a project** of an accepted quotation in Project Management, and in Timesheet too if you choose so. |
+| ![Choosing the rows of an accepted quotation for an invoice draft](docs/screenshots/invoice-draft.png) | |
+| **Make an invoice draft** in Invoicing of the rows you choose. | |
 
 ## Quick start
 
