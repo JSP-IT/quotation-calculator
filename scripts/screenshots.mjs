@@ -18,8 +18,8 @@ const [base = 'http://localhost:5221', fiBase] = process.argv.slice(2);
 const out = new URL('../docs/screenshots/', import.meta.url);
 await mkdir(new URL('fi/', out), { recursive: true });
 
-// Date inputs follow the browser's own language, so each language gets its own browser.
-const launch = (locale) => chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', args: [`--lang=${locale}`] });
+// Date and file inputs follow the browser's own language, so each language gets its own browser. On Linux Chrome takes it from LANGUAGE.
+const launch = (locale) => chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', args: [`--lang=${locale}`], env: { ...process.env, LANGUAGE: locale.replace('-', '_') } });
 const browsers = { en: await launch('en-GB'), fi: await launch('fi-FI') };
 const browser = browsers.en;
 const problems = [];

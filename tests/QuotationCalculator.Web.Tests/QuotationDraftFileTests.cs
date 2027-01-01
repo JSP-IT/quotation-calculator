@@ -485,7 +485,7 @@ public sealed class QuotationDraftPageTests : BunitContext
 
     [Theory]
     [InlineData("en-GB", "This is not a draft of a quotation from AI Workflow Toolkit.", "Update Quotation Calculator.", "The place: rows[0].quantity", "The file is too large.")]
-    [InlineData("fi-FI", "Tämä ei ole AI Workflow Toolkitissa tehty tarjouksen luonnos.", "Päivitä Tarjouslaskuri.", "Kohta: rows[0].quantity", "Tiedosto on liian suuri.")]
+    [InlineData("fi-FI", "Tämä ei ole Tekoälytyönkulut-sovelluksessa tehty tarjouksen luonnos.", "Päivitä Tarjouslaskuri.", "Kohta: rows[0].quantity", "Tiedosto on liian suuri.")]
     public async Task A_wrong_file_is_explained_and_shows_no_preview(string language, string other, string version, string place, string tooLarge)
     {
         using var culture = new CultureScope(language);
