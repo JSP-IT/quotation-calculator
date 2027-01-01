@@ -429,7 +429,7 @@ public sealed class QuoteDraftPageTests : BunitContext
         Assert.Equal(["projects", "timesheet"], suite.Requests.Select(r => r.Host));
         var request = suite.Requests.Last();
         Assert.Equal(("/api/suite/time-projects", "token-1", null, "en"), (request.Path, request.Token, request.Key, request.Language));
-        Assert.StartsWith("""{"project":{"app":"project-management","id":"project:5","code":"P-2027-005","name":"Club room 5"},"customer":{"app":"quotation-calculator","id":"customer:""", request.Text, StringComparison.Ordinal);
+        Assert.StartsWith("""{"project":{"app":"project-management","id":"project:5","code":"P-2027-005","name":"Club room 5","url":"https://projects.example.test/projects/5"},"customer":{"app":"quotation-calculator","id":"customer:""", request.Text, StringComparison.Ordinal);
         Assert.Contains("Project made in Project Management and opened in Timesheet.", cut.Markup, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-time-open], [data-time-warning]"));
         Assert.Contains("In Timesheet: Club room 5", Row(cut), StringComparison.Ordinal);
@@ -557,7 +557,7 @@ public sealed class QuoteDraftPageTests : BunitContext
         Assert.Single(suite.Requests);
         await Button(cut, ".contract-note", "Link to this quotation").ClickAsync(new());
         cut.WaitForElement("[data-time-link='project:8']");
-        Assert.Equal("""{"app":"project-management","id":"project:8","name":"First"}""", suite.Requests.Last().Body.GetProperty("project").GetRawText());
+        Assert.Equal("""{"app":"project-management","id":"project:8","name":"First","url":"https://projects.example.test/projects/8"}""", suite.Requests.Last().Body.GetProperty("project").GetRawText());
     }
 
     [Fact]
