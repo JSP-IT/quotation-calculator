@@ -533,7 +533,8 @@ public sealed class SuiteExportTests
         using var provider = new FakeOidcProvider();
         await using var source = new SuiteApp(provider);
         await FillAsync(source);
-        var newest = Assert.Single(await source.Service<QuoteService>().ListAsync("Q-2026-0006", ct: Ct));
+        var newest = Assert.Single(await source.Service<QuoteService>().ListAsync("For a demo customer", ct: Ct));
+        Assert.Equal("Q-2026-0006", newest.Number);
         Assert.True(await source.Service<QuoteService>().DeleteAsync(newest.Id, Ct));
         var document = JsonNode.Parse(await source.ExportAsync())!;
 
