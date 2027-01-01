@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.14.0] - 2027-01-01
+
 ### Added
 
 - **Open a made project in Timesheet too.** With `SUITE_TIME_PROJECT_URL`, the form for making a project has a choice that opens the
@@ -404,7 +406,8 @@ First release.
 - Calculation, service, component, PDF and HTTP integration tests; GitHub Actions CI with build, tests,
   vulnerable-package check, license check, migration check and Docker smoke test; tag-triggered release workflow.
 
-[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quotation-calculator/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/JSP-IT/quotation-calculator/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/JSP-IT/quotation-calculator/compare/v0.11.2...v0.12.0
