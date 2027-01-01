@@ -636,8 +636,8 @@ roles) can use them; in the other application the person needs a role that may a
   chosen to begin with. A row whose unit is `h`, `hour`, `tunti` or the like gives the estimated hours. At most 100 tasks.
 - **The project in Timesheet** (`POST /api/suite/time-projects`, with `SUITE_TIME_PROJECT_URL`). The form has **Open the project in
   Timesheet too**, which is not chosen to begin with. When you choose it, the project is made first and then opened in Timesheet with
-  its name and code, so that hours can be recorded at once. Of the customer go the name, the business ID and the reference to its
-  record. Only an administrator of Timesheet may open projects there. If this second step does not succeed, the project stays made and linked, the
+  its name, code and link, so that hours can be recorded at once. Of the customer go the name, the business ID and the reference and
+  link to its record. Only an administrator of Timesheet may open projects there. If this second step does not succeed, the project stays made and linked, the
   page tells what happened, and the project's row has a button for trying again later. Timesheet opens the same project only once. An
   administrator of Timesheet can also take the project from Project Management.
 - **The invoice draft** (`POST /api/suite/invoice-drafts`) gets the customer with the billing address, the rows that you choose

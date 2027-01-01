@@ -271,7 +271,7 @@ public sealed class QuoteDrafts(SuiteSettings suite, SuiteDraftSender sender, Qu
 
     /// <summary>
     /// The body for opening a project in Timesheet: the project as Project Management knows it, and the customer without
-    /// contact details. The hours are billable when there is a customer, as in Project Management.
+    /// contact details, both with the address of their own page. The hours are billable when there is a customer, as in Project Management.
     /// </summary>
     public static JsonObject TimeProjectBody(Quotation quote, QuoteLink project)
     {
@@ -280,12 +280,18 @@ public sealed class QuoteDrafts(SuiteSettings suite, SuiteDraftSender sender, Qu
         var opened = new JsonObject { ["app"] = Projects, ["id"] = project.Ref };
         ContractReminderDrafts.AddText(opened, "code", project.Code, 30);
         opened["name"] = project.Title;
+        opened["url"] = project.Url;
         var body = new JsonObject { ["project"] = opened };
         if (quote.Customer is { } c && !string.IsNullOrWhiteSpace(c.Name))
         {
             var customer = ContractReminderDrafts.Reference(c);
             customer["name"] = ContractReminderDrafts.Limit(PriceListCatalog.Clean(c.Name), 200);
             ContractReminderDrafts.AddText(customer, "businessId", c.BusinessId, 50);
+            if (c is { SourceRef: not null, SourceUrl: { } url })
+            {
+                customer["url"] = url;
+            }
+
             body["customer"] = customer;
         }
 
